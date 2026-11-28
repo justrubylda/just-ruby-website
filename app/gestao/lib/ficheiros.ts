@@ -28,37 +28,53 @@ function unzip(buf: Buffer): Map<string, Buffer> {
   }
   if (fimDir < 0) throw new Error("Ficheiro .xlsx inválido.");
   const total = buf.readUInt16LE(fimDir + 10);
-  let p = buf.readUInt32LE(fimDir + 16);
+  const totalDisco = buf.readUInt16LE(fimDir + 8);
+  const tamanhoDir = buf.readUInt32LE(fimDir + 12);
+  const inicioDir = buf.readUInt32LE(fimDir + 16);
+  let p = inicioDir;
+  if (total !== totalDisco || inicioDir + tamanhoDir > fimDir || inicioDir > buf.length)
+    throw new Error("Diretório ZIP inválido.");
   if (total > MAX_ENTRADAS_ZIP) throw new Error("O Excel contém demasiados componentes.");
   for (let n = 0; n < total; n++) {
-    if (p < 0 || p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50)
+    if (p < inicioDir || p + 46 > inicioDir + tamanhoDir || buf.readUInt32LE(p) !== 0x02014b50)
       throw new Error("Estrutura ZIP do Excel inválida.");
+    const flags = buf.readUInt16LE(p + 8);
     const metodo = buf.readUInt16LE(p + 10);
     const tamComp = buf.readUInt32LE(p + 20);
+    const tamOriginal = buf.readUInt32LE(p + 24);
     const lenNome = buf.readUInt16LE(p + 28);
     const lenExtra = buf.readUInt16LE(p + 30);
     const lenComent = buf.readUInt16LE(p + 32);
     const local = buf.readUInt32LE(p + 42);
-    if (local + 30 > buf.length) throw new Error("Componente ZIP inválido.");
+    const fimEntradaDir = p + 46 + lenNome + lenExtra + lenComent;
+    if (fimEntradaDir > inicioDir + tamanhoDir || (flags & 1) !== 0)
+      throw new Error("Componente ZIP inválido ou encriptado.");
     const nome = buf.toString("utf8", p + 46, p + 46 + lenNome);
+    if (local + 30 > inicioDir || buf.readUInt32LE(local) !== 0x04034b50)
+      throw new Error("Cabeçalho local ZIP inválido.");
     const lnNome = buf.readUInt16LE(local + 26);
     const lnExtra = buf.readUInt16LE(local + 28);
+    const nomeLocal = buf.toString("utf8", local + 30, local + 30 + lnNome);
     const ini = local + 30 + lnNome + lnExtra;
-    if (ini + tamComp > buf.length || ini < 0) throw new Error("Dados ZIP incompletos.");
+    if (nomeLocal !== nome || ini > inicioDir || tamComp > inicioDir - ini)
+      throw new Error("Dados ZIP incompletos ou inconsistentes.");
     const dados = buf.subarray(ini, ini + tamComp);
     let descomprimido: Buffer;
     if (metodo === 8) {
-      descomprimido = inflateRawSync(dados, { maxOutputLength: MAX_DESCOMPRIMIDO - totalDescomprimido });
+      const restante = MAX_DESCOMPRIMIDO - totalDescomprimido;
+      descomprimido = inflateRawSync(dados, { maxOutputLength: Math.max(1, restante) });
     } else if (metodo === 0) {
       descomprimido = Buffer.from(dados);
     } else {
       throw new Error("O Excel usa um método de compressão não suportado.");
     }
     totalDescomprimido += descomprimido.length;
-    if (totalDescomprimido > MAX_DESCOMPRIMIDO) throw new Error("O Excel é demasiado grande depois de descomprimido.");
+    if (totalDescomprimido > MAX_DESCOMPRIMIDO || descomprimido.length !== tamOriginal)
+      throw new Error("O Excel excede os limites ou contém dados ZIP inconsistentes.");
     ficheiros.set(nome, descomprimido);
-    p += 46 + lenNome + lenExtra + lenComent;
+    p = fimEntradaDir;
   }
+  if (p !== inicioDir + tamanhoDir) throw new Error("Diretório ZIP incompleto.");
   return ficheiros;
 }
 
