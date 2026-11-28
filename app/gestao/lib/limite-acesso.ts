@@ -9,8 +9,12 @@ const JANELA_MINUTOS = 15;
 /** Usa o IP fornecido pelo proxy da Vercel; guarda apenas um hash, nunca o IP. */
 async function chaveAcesso(ambito: string) {
   const h = await headers();
-  const ip = h.get("x-real-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim() || "desconhecido";
-  return createHash("sha256").update(`jr-login-v1:${ambito}:${ip}`).digest("hex");
+  // Na Vercel, x-real-ip é definido pelo proxy. O x-forwarded-for é fallback
+  // para ambientes locais/proxies alternativos; nunca agrupar todos os pedidos
+  // sem IP numa única chave global (isso permitiria bloquear todos os utilizadores).
+  const ip = h.get("x-real-ip")?.trim() || h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const identidadeFallback = ip || `sem-ip:${h.get("user-agent") ?? ""}:${h.get("accept-language") ?? ""}`;
+  return createHash("sha256").update(`jr-login-v1:${ambito}:${identidadeFallback}`).digest("hex");
 }
 
 export async function acessoBloqueado(ambito: string) {
@@ -29,6 +33,8 @@ export async function acessoBloqueado(ambito: string) {
 export async function registarFalhaAcesso(ambito: string) {
   await garantirTabelas();
   const chave = await chaveAcesso(ambito);
+  // Limpeza oportunista para a tabela não crescer indefinidamente.
+  await sql()`delete from tentativas_acesso where inicio < now() - interval '1 day'`;
   await sql()`
     insert into tentativas_acesso (chave, tentativas, inicio)
     values (${chave}, 1, now())
