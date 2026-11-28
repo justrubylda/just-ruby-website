@@ -34,15 +34,15 @@ export async function registarFalhaAcesso(ambito: string) {
     values (${chave}, 1, now())
     on conflict (chave) do update set
       tentativas = case
-        when tentativas_acesso.inicio < now() - (${JANELA_MINUTOS} || ' minutes')::interval then 1
+        when tentativas_acesso.inicio < now() - interval '15 minutes' then 1
         else tentativas_acesso.tentativas + 1
       end,
       inicio = case
-        when tentativas_acesso.inicio < now() - (${JANELA_MINUTOS} || ' minutes')::interval then now()
+        when tentativas_acesso.inicio < now() - interval '15 minutes' then now()
         else tentativas_acesso.inicio
       end,
       bloqueado_ate = case
-        when tentativas_acesso.inicio < now() - (${JANELA_MINUTOS} || ' minutes')::interval then null
+        when tentativas_acesso.inicio < now() - interval '15 minutes' then null
         when tentativas_acesso.tentativas + 1 >= ${LIMITE} then now() + interval '15 minutes'
         else tentativas_acesso.bloqueado_ate
       end
