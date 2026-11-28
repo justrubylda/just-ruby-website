@@ -292,6 +292,8 @@ export async function importarFicheiro(_: Relatorio | null, f: FormData): Promis
   await exigirSessao();
   const ficheiro = f.get("ficheiro");
   if (!(ficheiro instanceof File) || ficheiro.size === 0) return { ok: false, titulo: "Escolha um ficheiro.", linhas: [] };
+  if (ficheiro.size > 10 * 1024 * 1024)
+    return { ok: false, titulo: "O ficheiro excede o limite de 10 MB.", linhas: [] };
   try {
     const folhas = lerFicheiro(Buffer.from(await ficheiro.arrayBuffer()));
     const als = (await listarAlojamentos()).map((a) => a.nome);
