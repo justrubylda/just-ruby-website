@@ -10,8 +10,15 @@ export type Celula = { v: string | number | null; f: boolean }; // f = a célula
 export type Folha = { nome: string; linhas: Celula[][] };
 
 // ---------- zip ----------
+const MAX_ENTRADA = 10 * 1024 * 1024;
+const MAX_DESCOMPRIMIDO = 40 * 1024 * 1024;
+const MAX_ENTRADAS_ZIP = 500;
+const MAX_LINHAS = 50_000;
+const MAX_CELULAS = 1_000_000;
+
 function unzip(buf: Buffer): Map<string, Buffer> {
   const ficheiros = new Map<string, Buffer>();
+  let totalDescomprimido = 0;
   let fimDir = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65_557); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) {
@@ -22,20 +29,34 @@ function unzip(buf: Buffer): Map<string, Buffer> {
   if (fimDir < 0) throw new Error("Ficheiro .xlsx inválido.");
   const total = buf.readUInt16LE(fimDir + 10);
   let p = buf.readUInt32LE(fimDir + 16);
+  if (total > MAX_ENTRADAS_ZIP) throw new Error("O Excel contém demasiados componentes.");
   for (let n = 0; n < total; n++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) break;
+    if (p < 0 || p + 46 > buf.length || buf.readUInt32LE(p) !== 0x02014b50)
+      throw new Error("Estrutura ZIP do Excel inválida.");
     const metodo = buf.readUInt16LE(p + 10);
     const tamComp = buf.readUInt32LE(p + 20);
     const lenNome = buf.readUInt16LE(p + 28);
     const lenExtra = buf.readUInt16LE(p + 30);
     const lenComent = buf.readUInt16LE(p + 32);
     const local = buf.readUInt32LE(p + 42);
+    if (local + 30 > buf.length) throw new Error("Componente ZIP inválido.");
     const nome = buf.toString("utf8", p + 46, p + 46 + lenNome);
     const lnNome = buf.readUInt16LE(local + 26);
     const lnExtra = buf.readUInt16LE(local + 28);
     const ini = local + 30 + lnNome + lnExtra;
+    if (ini + tamComp > buf.length || ini < 0) throw new Error("Dados ZIP incompletos.");
     const dados = buf.subarray(ini, ini + tamComp);
-    ficheiros.set(nome, metodo === 8 ? inflateRawSync(dados) : Buffer.from(dados));
+    let descomprimido: Buffer;
+    if (metodo === 8) {
+      descomprimido = inflateRawSync(dados, { maxOutputLength: MAX_DESCOMPRIMIDO - totalDescomprimido });
+    } else if (metodo === 0) {
+      descomprimido = Buffer.from(dados);
+    } else {
+      throw new Error("O Excel usa um método de compressão não suportado.");
+    }
+    totalDescomprimido += descomprimido.length;
+    if (totalDescomprimido > MAX_DESCOMPRIMIDO) throw new Error("O Excel é demasiado grande depois de descomprimido.");
+    ficheiros.set(nome, descomprimido);
     p += 46 + lenNome + lenExtra + lenComent;
   }
   return ficheiros;
@@ -158,12 +179,23 @@ function lerHtml(texto: string): Folha {
 
 export function lerFicheiro(buf: Buffer): Folha[] {
   if (buf.length < 4) throw new Error("O ficheiro está vazio.");
-  if (buf[0] === 0x50 && buf[1] === 0x4b) return lerXlsx(buf);
+  if (buf.length > MAX_ENTRADA) throw new Error("O ficheiro excede o limite de 10 MB.");
+  let folhas: Folha[];
+  if (buf[0] === 0x50 && buf[1] === 0x4b) folhas = lerXlsx(buf);
+  else {
   if (buf[0] === 0xd0 && buf[1] === 0xcf)
     throw new Error("Este é um .xls antigo. Abra-o e guarde como .xlsx ou .csv, e volte a carregar.");
   let texto: string;
   if (buf[0] === 0xff && buf[1] === 0xfe) texto = buf.subarray(2).toString("utf16le");
   else texto = buf.toString("utf8");
-  if (/<table\b/i.test(texto)) return [lerHtml(texto)];
-  return [lerCsv(texto)];
+  folhas = /<table\b/i.test(texto) ? [lerHtml(texto)] : [lerCsv(texto)];
+  }
+  let linhas = 0, celulas = 0;
+  for (const folha of folhas) {
+    linhas += folha.linhas.length;
+    for (const linha of folha.linhas) celulas += linha.length;
+    if (linhas > MAX_LINHAS || celulas > MAX_CELULAS)
+      throw new Error("O ficheiro contém demasiadas linhas ou células para ser importado com segurança.");
+  }
+  return folhas;
 }
