@@ -21,6 +21,7 @@ import {
   versaoAtual,
 } from "./lib/palavra";
 import { COOKIE, DIAS_SESSAO, criarToken } from "./lib/sessao";
+import { acessoBloqueado, limparFalhasAcesso, registarFalhaAcesso } from "./lib/limite-acesso";
 import { sincronizar } from "./lib/sincronizar";
 import { conciliar, guardarDocs, guardarRecibos, lerRecibos, lerVendas } from "./lib/centralgest";
 
@@ -41,11 +42,14 @@ async function abrirSessao(versao: string) {
 
 export async function entrar(_: string | null, form: FormData): Promise<string | null> {
   if (!(await palavraPasseDefinida())) return "Falta definir a palavra-passe na Vercel (variável GESTAO_PALAVRA_PASSE).";
+  if (await acessoBloqueado("palavra-passe")) return "Demasiadas tentativas. Aguarde 15 minutos antes de voltar a tentar.";
   const ok = await palavraPasseCerta(String(form.get("palavra") ?? ""));
   if (!ok) {
+    await registarFalhaAcesso("palavra-passe");
     await travar();
     return "Palavra-passe errada.";
   }
+  await limparFalhasAcesso("palavra-passe");
   await abrirSessao(await versaoAtual());
   redirect("/gestao");
 }
@@ -68,10 +72,13 @@ export async function opcoesDigital() {
 }
 
 export async function entrarComDigital(resposta: AuthenticationResponseJSON): Promise<EstadoPalavra> {
+  if (await acessoBloqueado("passkey")) return { erro: "Demasiadas tentativas. Aguarde 15 minutos antes de voltar a tentar." };
   if (!(await digitalCerta(resposta))) {
+    await registarFalhaAcesso("passkey");
     await travar();
     return { erro: "Não foi possível confirmar a impressão digital neste aparelho." };
   }
+  await limparFalhasAcesso("passkey");
   await abrirSessao(await versaoAtual());
   redirect("/gestao");
 }
@@ -84,10 +91,13 @@ export async function reporComDigital(
 ): Promise<EstadoPalavra> {
   const erro = erroNova(nova, repetida);
   if (erro) return { erro };
+  if (await acessoBloqueado("recuperacao-passkey")) return { erro: "Demasiadas tentativas. Aguarde 15 minutos antes de voltar a tentar." };
   if (!(await digitalCerta(resposta))) {
+    await registarFalhaAcesso("recuperacao-passkey");
     await travar();
     return { erro: "Não foi possível confirmar a impressão digital neste aparelho." };
   }
+  await limparFalhasAcesso("recuperacao-passkey");
   await abrirSessao(await definirPalavraPasse(nova));
   redirect("/gestao/conta?reposta=1");
 }
@@ -98,10 +108,13 @@ export async function reporComVercel(_: EstadoPalavra, form: FormData): Promise<
   const nova = String(form.get("nova") ?? "");
   const erro = erroNova(nova, String(form.get("repetir") ?? ""));
   if (erro) return { erro };
+  if (await acessoBloqueado("recuperacao-vercel")) return { erro: "Demasiadas tentativas. Aguarde 15 minutos antes de voltar a tentar." };
   if (!(await palavraVercelCerta(String(form.get("vercel") ?? "").trim()))) {
+    await registarFalhaAcesso("recuperacao-vercel");
     await travar();
     return { erro: "A palavra-passe da Vercel não está certa." };
   }
+  await limparFalhasAcesso("recuperacao-vercel");
   await abrirSessao(await definirPalavraPasse(nova));
   redirect("/gestao/conta?reposta=1");
 }
