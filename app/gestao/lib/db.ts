@@ -91,6 +91,13 @@ insert into alojamentos (nome, ordem, antes_entrada, antes_saida, final) values
   ('Torras', 3, 'Santarém - Cedência temporária de espaço - período de', ' a', '')
 on conflict (nome) do nothing;
 
+create table if not exists tentativas_acesso (
+  chave text primary key,
+  tentativas integer not null default 0,
+  inicio timestamptz not null default now(),
+  bloqueado_ate timestamptz
+);
+
 create table if not exists config (
   chave text primary key,
   valor text
@@ -228,8 +235,12 @@ create unique index if not exists movimentos_chave on movimentos (chave);
 alter table movimentos add column if not exists parte_de integer;
 -- recebimento de uma estadia faturada que não entrou na conta da empresa (a título particular)
 alter table reservas add column if not exists recebido_por text;
+-- false = só uma referência (ex.: "provável: conta em comum") que o Bruno tem de confirmar no site
+alter table reservas add column if not exists recebido_confirmado boolean not null default true;
 -- IVA que se pode deduzir, quando não é o IVA todo da fatura (ex.: viatura a GPL, 50%)
 alter table despesas add column if not exists iva_dedutivel numeric(12,2);
+-- localidade da compra (filtro nas despesas, para as associar a um alojamento)
+alter table despesas add column if not exists cidade text;
 create index if not exists movimentos_data on movimentos (data);
 
 -- regras para classificar os movimentos pelo texto da descrição
