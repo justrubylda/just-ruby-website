@@ -202,7 +202,8 @@ function deExcel(f: Folha, cab: Cabecalho): NovaReserva[] {
       comissao: numero(g(l, "comissao")?.v),
       recebido: recebC && !recebC.f ? numero(recebC.v) : null,
       limpeza: numero(g(l, "limpeza")?.v),
-      taxa_iva: taxa == null ? 0.06 : taxa > 1 ? taxa / 100 : taxa,
+      // IVA sempre a 6 %: uma taxa vazia ou 0 na folha passa a 6 %.
+      taxa_iva: !taxa ? 0.06 : taxa > 1 ? taxa / 100 : taxa,
       fatura: fatura || null,
       recibo: texto(g(l, "n recibo")) || null,
       notas: texto(g(l, "notas")) || null,

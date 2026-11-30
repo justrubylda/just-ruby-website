@@ -234,7 +234,8 @@ export async function marcarFatura(f: FormData) {
   const semFatura = f.get("sem") === "1";
   const fatura = semFatura ? "Sem fatura" : txt(f, "fatura");
   if (id && fatura) {
-    await atualizarReserva(id, semFatura ? { fatura, taxa_iva: 0 } : { fatura });
+    // O IVA fica sempre a 6 %, mesmo nas marcadas "Sem fatura" (pedido do Bruno, 30/11/2026).
+    await atualizarReserva(id, { fatura });
   }
   revalidatePath("/gestao", "layout");
 }
