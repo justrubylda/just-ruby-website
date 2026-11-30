@@ -1,12 +1,21 @@
 import Link from "next/link";
 import { exigirSessao } from "../lib/acesso";
-import { MESES, eur, hojeISO } from "../lib/calculos";
+import { MESES, calcular, eur, hojeISO } from "../lib/calculos";
 import { CLASSES_RECEITA, dedutivel } from "../lib/contas-comum";
 import { listarDespesas, listarMovimentos } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
 import { listarReservas } from "../lib/reservas";
 import { SelectAuto } from "../componentes/Filtros";
 import { SemBaseDados, Titulo, botaoSec, cartao } from "../componentes/ui";
+
+function Kpi({ rotulo, valor, destaque = false }: { rotulo: string; valor: string; destaque?: boolean }) {
+  return (
+    <div className={`rounded-lg p-3 sm:p-4 ${destaque ? "bg-preto text-white" : "bg-white shadow-sm"}`}>
+      <div className={`text-xs ${destaque ? "text-nevoa" : "text-cinza"}`}>{rotulo}</div>
+      <div className={`mt-1 text-lg font-bold sm:text-xl ${destaque ? "text-ouro-claro" : "text-xisto"}`}>{valor}</div>
+    </div>
+  );
+}
 
 export default async function Resumo({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await exigirSessao();
@@ -31,6 +40,18 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
   const gasto = (m: (typeof movs)[number]) => m.montante < 0 && ["Despesa", "Impostos e Estado", "Por classificar"].includes(m.classe);
   const soma = <T,>(l: T[], f: (x: T) => number) => l.reduce((s, x) => s + f(x), 0);
 
+  // Lucro estimado: receita líquida das estadias (como no painel — depois de comissões, IVA e
+  // limpeza) menos despesas, sem o IVA dedutível nem a compra de equipamento (investimento, não
+  // despesa do ano). É uma aproximação para dar noção da evolução; não substitui as contas do
+  // Dr. Paulo.
+  const anoNum = Number(ano);
+  const reservasAno = reservas.filter((r) => !r.cancelada).map((r) => calcular(r, hoje)).filter((c) => c.ano === anoNum);
+  const custoDespesas = (ds: typeof despAno) =>
+    soma(
+      ds.filter((d) => d.categoria !== "Compra de viatura"),
+      (d) => d.total - dedutivel(d)
+    );
+
   const semFatura = movAno.filter((m) => m.montante < 0 && m.classe === "Despesa" && m.categoria !== "Banco" && !ligadas.has(m.id));
   const semDoc = despAno.filter((d) => d.origem === "banco" && !d.documento);
   const recebidoSemFatura = movAno.filter((m) => {
@@ -45,12 +66,20 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
     const p = `${ano}-${String(i + 1).padStart(2, "0")}`;
     const ms = movAno.filter((m) => m.data.startsWith(p));
     const ds = despAno.filter((d) => d.data!.startsWith(p));
+    const receitaLiq = soma(
+      reservasAno.filter((c) => c.mes === i + 1),
+      (c) => c.liquido
+    );
+    const custoLiq = custoDespesas(ds);
     return {
       nome,
       entradas: soma(ms.filter(receita), (m) => m.montante),
       saidas: Math.abs(soma(ms.filter(gasto), (m) => m.montante)),
       faturas: soma(ds, (d) => d.total),
       iva: soma(ds, (d) => dedutivel(d)),
+      receitaLiq,
+      custoLiq,
+      lucro: receitaLiq - custoLiq,
     };
   });
   const tot = {
@@ -58,6 +87,9 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
     saidas: soma(meses, (m) => m.saidas),
     faturas: soma(meses, (m) => m.faturas),
     iva: soma(meses, (m) => m.iva),
+    receitaLiq: soma(meses, (m) => m.receitaLiq),
+    custoLiq: soma(meses, (m) => m.custoLiq),
+    lucro: soma(meses, (m) => m.lucro),
   };
 
   const casas = [...new Set(despAno.map((d) => d.casa || "Sem casa"))].sort();
@@ -105,6 +137,50 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
           </Link>
         ))}
       </div>
+
+      <section className={`${cartao} overflow-x-auto`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-xl">Lucro (estimado)</h2>
+          <p className="max-w-md text-xs text-cinza">
+            Receita líquida das estadias (depois de comissões, IVA e taxa de limpeza) menos despesas, sem o IVA
+            dedutível nem a compra de equipamento (ex.: a viatura). Só para teres noção durante o ano — quem fecha as
+            contas é o Dr. Paulo.
+          </p>
+        </div>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Kpi rotulo="Receita líquida" valor={eur(tot.receitaLiq)} />
+          <Kpi rotulo="Despesas" valor={eur(tot.custoLiq)} />
+          <Kpi rotulo={`Lucro em ${ano}`} valor={eur(tot.lucro)} destaque />
+        </div>
+        <table className="mt-4 w-full min-w-[480px] text-sm">
+          <thead className="border-b border-black/10 text-xs uppercase tracking-wide text-cinza">
+            <tr>
+              <th className="px-3 py-2 text-left font-semibold">Mês</th>
+              <th className={th}>Receita líquida</th>
+              <th className={th}>Despesas</th>
+              <th className={th}>Lucro</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-black/5">
+            {meses.map((m) => (
+              <tr key={m.nome}>
+                <td className="px-3 py-1.5">{m.nome}</td>
+                <td className={td}>{m.receitaLiq ? eur(m.receitaLiq) : "—"}</td>
+                <td className={td}>{m.custoLiq ? eur(m.custoLiq) : "—"}</td>
+                <td className={`${td} font-semibold`}>{m.receitaLiq || m.custoLiq ? eur(m.lucro) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot className="border-t border-black/10 font-semibold">
+            <tr>
+              <td className="px-3 py-2">Total</td>
+              <td className={td}>{eur(tot.receitaLiq)}</td>
+              <td className={td}>{eur(tot.custoLiq)}</td>
+              <td className={td}>{eur(tot.lucro)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </section>
 
       <section className={`${cartao} overflow-x-auto`}>
         <h2 className="font-display text-xl">Por mês</h2>
