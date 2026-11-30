@@ -91,6 +91,13 @@ insert into alojamentos (nome, ordem, antes_entrada, antes_saida, final) values
   ('Torras', 3, 'Santarém - Cedência temporária de espaço - período de', ' a', '')
 on conflict (nome) do nothing;
 
+create table if not exists tentativas_acesso (
+  chave text primary key,
+  tentativas integer not null default 0,
+  inicio timestamptz not null default now(),
+  bloqueado_ate timestamptz
+);
+
 create table if not exists config (
   chave text primary key,
   valor text
