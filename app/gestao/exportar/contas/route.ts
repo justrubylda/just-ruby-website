@@ -83,6 +83,7 @@ export async function GET(request: Request) {
       { titulo: "Pagamento no banco", tipo: "data", largura: 13 },
       { titulo: "Reposto em", tipo: "data", largura: 11 },
       { titulo: "Ficheiro", tipo: "texto", largura: 36 },
+      { titulo: "Itens", tipo: "texto", largura: 40 },
       { titulo: "Notas", tipo: "texto", largura: 40 },
     ];
     for (const d of desp) {
@@ -96,7 +97,7 @@ export async function GET(request: Request) {
         d.data, d.fornecedor, d.nif_fornecedor, d.documento, d.nif_cliente, d.cidade, d.casa, d.categoria,
         d.base ?? (d.iva != null ? d.total - d.iva : null), d.iva, dedutivel(d) || null, d.total, d.pago_por, d.estado,
         d.movimento_id ? mov.get(d.movimento_id)?.data ?? null : null, d.reposicao_id ? mov.get(d.reposicao_id)?.data ?? null : null,
-        d.ficheiro, d.notas,
+        d.ficheiro, d.itens ? d.itens.replace(/\n/g, "; ") : null, d.notas,
       ]);
     }
     nome = `despesas-${ano === "Todos" ? "todas" : ano}${mes !== "Todos" ? `-${mes.padStart(2, "0")}` : ""}`;

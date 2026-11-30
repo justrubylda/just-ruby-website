@@ -149,6 +149,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                   <div className="truncate text-xs text-cinza">
                     {dataPT(d.data)} · {d.documento || "sem nº"} · {d.cidade || "sem cidade"} · {d.casa || "sem casa"} · {d.categoria || "sem categoria"}
                     {d.pago_por !== "Empresa" && ` · pago por ${d.pago_por}`}
+                    {d.itens && ` · ${d.itens.split("\n").filter(Boolean).length} item(s)`}
                   </div>
                 </div>
                 <div className="text-right">

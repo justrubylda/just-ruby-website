@@ -241,6 +241,8 @@ alter table reservas add column if not exists recebido_confirmado boolean not nu
 alter table despesas add column if not exists iva_dedutivel numeric(12,2);
 -- localidade da compra (filtro nas despesas, para as associar a um alojamento)
 alter table despesas add column if not exists cidade text;
+-- o que foi comprado nesta fatura, um item por linha (texto livre)
+alter table despesas add column if not exists itens text;
 create index if not exists movimentos_data on movimentos (data);
 
 -- regras para classificar os movimentos pelo texto da descrição

@@ -120,6 +120,17 @@ export default function FormDespesa({
         {C({ nome: "ficheiro", texto: "Ficheiro (pasta do OneDrive)", placeholder: "08_Faturas Despesas Ago26/…pdf" })}
       </div>
       <label className="block">
+        <span className={rotulo}>O que foi comprado (um item por linha)</span>
+        <textarea
+          name="itens"
+          rows={4}
+          defaultValue={despesa.itens ?? ""}
+          placeholder={"2x Leite UHT 1L\n1x Detergente loiça"}
+          className={campo}
+        />
+        <span className="mt-0.5 block text-xs text-cinza">Opcional — para veres depois o que foi comprado sem abrir a fatura.</span>
+      </label>
+      <label className="block">
         <span className={rotulo}>Notas</span>
         <textarea name="notas" rows={2} defaultValue={despesa.notas ?? ""} className={campo} />
       </label>
