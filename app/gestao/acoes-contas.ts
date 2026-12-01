@@ -78,6 +78,7 @@ export async function guardarDespesaAcao(_: string | null, f: FormData): Promise
     nif_cliente: txt(f, "nif_cliente")?.replace(/\D/g, "") || null,
     casa: txt(f, "casa"),
     categoria: txt(f, "categoria"),
+    combustivel: txt(f, "combustivel"),
     total,
     iva,
     iva_dedutivel: num(f, "iva_dedutivel"),

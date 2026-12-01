@@ -241,6 +241,10 @@ alter table reservas add column if not exists recebido_confirmado boolean not nu
 alter table despesas add column if not exists iva_dedutivel numeric(12,2);
 -- localidade da compra (filtro nas despesas, para as associar a um alojamento)
 alter table despesas add column if not exists cidade text;
+-- tipo de combustível (Gasolina/Gasóleo/GPL), só para a categoria "Combustível (viatura)": decide
+-- a dedução automática do IVA (ver dedutivel em contas-comum.ts). Despesas antigas da categoria
+-- "Gás e combustível" (junta gás doméstico e combustível) ficam como estavam: não se adivinha.
+alter table despesas add column if not exists combustivel text;
 create index if not exists movimentos_data on movimentos (data);
 
 -- regras para classificar os movimentos pelo texto da descrição
@@ -253,6 +257,9 @@ create table if not exists regras_banco (
   casa text,
   ordem integer not null default 100
 );
+-- regras de bombas de combustível (cartão na bomba, nunca gás doméstico): já não é "Gás e combustível"
+update regras_banco set categoria = 'Combustível (viatura)'
+  where categoria = 'Gás e combustível' and texto in ('REPSOL', 'GALP', 'PRIO', 'ECOBRENT');
 
 -- mapas de deslocações dos sócios-gerentes (km e ajudas de custo)
 create table if not exists deslocacoes (
