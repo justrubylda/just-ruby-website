@@ -245,6 +245,8 @@ alter table despesas add column if not exists cidade text;
 -- a dedução automática do IVA (ver dedutivel em contas-comum.ts). Despesas antigas da categoria
 -- "Gás e combustível" (junta gás doméstico e combustível) ficam como estavam: não se adivinha.
 alter table despesas add column if not exists combustivel text;
+-- o que foi comprado nesta fatura, um item por linha (texto livre)
+alter table despesas add column if not exists itens text;
 create index if not exists movimentos_data on movimentos (data);
 
 -- regras para classificar os movimentos pelo texto da descrição

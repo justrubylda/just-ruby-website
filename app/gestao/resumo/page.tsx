@@ -242,16 +242,33 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
             <tbody className="divide-y divide-black/5">
               {cats.map((cat) => (
                 <tr key={cat}>
-                  <td className="px-3 py-1.5">{cat}</td>
+                  <td className="px-3 py-1.5">
+                    <Link href={`/gestao/despesas?ano=${ano}&categoria=${encodeURIComponent(cat)}`} className="hover:text-ouro hover:underline">
+                      {cat}
+                    </Link>
+                  </td>
                   {casas.map((c) => {
                     const v = celula(cat, c);
                     return (
                       <td key={c} className={td}>
-                        {v ? eur(v) : "—"}
+                        {v ? (
+                          <Link
+                            href={`/gestao/despesas?ano=${ano}&categoria=${encodeURIComponent(cat)}&casa=${encodeURIComponent(c)}`}
+                            className="hover:text-ouro hover:underline"
+                          >
+                            {eur(v)}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
                       </td>
                     );
                   })}
-                  <td className={`${td} font-semibold`}>{eur(soma(despAno.filter((d) => (d.categoria || "Sem categoria") === cat), (d) => d.total))}</td>
+                  <td className={`${td} font-semibold`}>
+                    <Link href={`/gestao/despesas?ano=${ano}&categoria=${encodeURIComponent(cat)}`} className="hover:text-ouro hover:underline">
+                      {eur(soma(despAno.filter((d) => (d.categoria || "Sem categoria") === cat), (d) => d.total))}
+                    </Link>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -260,10 +277,16 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
                 <td className="px-3 py-2">Total</td>
                 {casas.map((c) => (
                   <td key={c} className={td}>
-                    {eur(soma(despAno.filter((d) => (d.casa || "Sem casa") === c), (d) => d.total))}
+                    <Link href={`/gestao/despesas?ano=${ano}&casa=${encodeURIComponent(c)}`} className="hover:text-ouro hover:underline">
+                      {eur(soma(despAno.filter((d) => (d.casa || "Sem casa") === c), (d) => d.total))}
+                    </Link>
                   </td>
                 ))}
-                <td className={td}>{eur(tot.faturas)}</td>
+                <td className={td}>
+                  <Link href={`/gestao/despesas?ano=${ano}`} className="hover:text-ouro hover:underline">
+                    {eur(tot.faturas)}
+                  </Link>
+                </td>
               </tr>
             </tfoot>
           </table>

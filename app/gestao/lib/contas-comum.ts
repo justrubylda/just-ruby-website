@@ -74,6 +74,8 @@ export type Despesa = {
   movimento_id: number | null;
   reposicao_id: number | null;
   ficheiro: string | null;
+  /** O que foi comprado nesta fatura, um item por linha. Escrito à mão ou extraído mais tarde. */
+  itens: string | null;
   notas: string | null;
   origem: string | null;
 };

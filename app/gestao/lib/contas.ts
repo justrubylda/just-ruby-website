@@ -156,7 +156,7 @@ export async function classificar() {
 
 export const CAMPOS_DESPESA = [
   "data", "fornecedor", "nif_fornecedor", "documento", "nif_cliente", "casa", "categoria", "combustivel", "base", "iva", "iva_dedutivel",
-  "total", "pago_por", "estado", "movimento_id", "reposicao_id", "ficheiro", "notas", "origem", "cidade",
+  "total", "pago_por", "estado", "movimento_id", "reposicao_id", "ficheiro", "itens", "notas", "origem", "cidade",
 ] as const;
 export type NovaDespesa = Partial<Pick<Despesa, (typeof CAMPOS_DESPESA)[number]>>;
 
@@ -284,6 +284,7 @@ export async function importarDespesasLote(lista: NovaDespesa[], origem: string)
           categoria = coalesce(categoria, ${d.categoria ?? null}),
           ficheiro = coalesce(ficheiro, ${d.ficheiro ?? null}),
           cidade = coalesce(cidade, ${d.cidade ?? null}),
+          itens = coalesce(itens, ${d.itens ?? null}),
           atualizado_em = now()
           where id = ${c.id}`;
         existentes++;
@@ -301,7 +302,8 @@ export async function importarDespesasLote(lista: NovaDespesa[], origem: string)
         nif_cliente = coalesce(despesas.nif_cliente, excluded.nif_cliente),
         ficheiro = coalesce(despesas.ficheiro, excluded.ficheiro),
         notas = coalesce(despesas.notas, excluded.notas),
-        cidade = coalesce(despesas.cidade, excluded.cidade)
+        cidade = coalesce(despesas.cidade, excluded.cidade),
+        itens = coalesce(despesas.itens, excluded.itens)
       returning (xmax = 0) as nova`;
     if (r?.nova) novas++;
     else existentes++;
@@ -543,6 +545,7 @@ function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | null {
       notas: /observa|^notas?$|comentar|reparo/,
       descricao: /^descri/,
       cidade: /^cidade|localidade|^local( da compra)?$/,
+      itens: /^itens|artigos|produtos|o que foi comprado/,
     }
   );
   if (!cab) return null;
@@ -575,6 +578,7 @@ function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | null {
           : "Empresa",
       estado: estado ?? "Pendente",
       ficheiro: g("ficheiro") || null,
+      itens: g("itens") ? g("itens").replace(/\s*;\s*/g, "\n") : null,
       notas: [g("descricao"), g("notas")].filter(Boolean).join(" — ") || null,
       cidade: cidadeDeTexto(g("cidade")),
     });

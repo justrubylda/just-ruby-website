@@ -87,6 +87,7 @@ export async function guardarDespesaAcao(_: string | null, f: FormData): Promise
     estado: pago_por !== "Empresa" && estado === "Pago pela empresa" ? ("Por repor" as EstadoDespesa) : estado,
     movimento_id: movimento ? Math.round(movimento) : null,
     ficheiro: txt(f, "ficheiro"),
+    itens: txt(f, "itens"),
     notas: txt(f, "notas"),
     cidade: txt(f, "cidade"),
   };
