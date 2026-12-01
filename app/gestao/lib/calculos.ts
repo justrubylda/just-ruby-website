@@ -88,6 +88,9 @@ export function calcular(r: Reserva, hoje = hojeISO()): Calculo {
   if (r.cancelada) estado = "Cancelada";
   else if (semFatura(r.fatura)) estado = "Sem fatura";
   else if ((r.fatura ?? "").trim()) estado = "Faturado";
+  // "Direto" = entrada que não passa pela empresa (pedido do Bruno, 01/12/2026): sem IVA e
+  // nunca por faturar, fica só na base de dados — a não ser que já tenha nº de fatura à mão.
+  else if (r.plataforma === "Direto") estado = "Sem fatura";
   else if ((r.checkout ?? r.checkin ?? "9999") > hoje || (r.checkin ?? "9999") > hoje) estado = "Futura";
   else estado = "Por faturar";
   return {

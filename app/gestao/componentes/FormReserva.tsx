@@ -56,8 +56,9 @@ export default function FormReserva({
   const [v, setV] = useState<Valores>(() => {
     const o: Valores = {};
     for (const [k, x] of Object.entries(reserva)) o[k] = paraTexto(x);
-    if (!o.taxa_iva) o.taxa_iva = "0.06";
     if (!o.plataforma) o.plataforma = "Direto";
+    // "Direto" = entrada que não passa pela empresa: sem IVA por omissão (pedido do Bruno, 01/12/2026).
+    if (!o.taxa_iva) o.taxa_iva = o.plataforma === "Direto" ? "0" : "0.06";
     return o;
   });
   const [cancelada, setCancelada] = useState(Boolean(reserva.cancelada));
@@ -131,11 +132,25 @@ export default function FormReserva({
         </label>
         <label className="col-span-2 block sm:col-span-2">
           <span className={rotulo}>Plataforma</span>
-          <select name="plataforma" value={v.plataforma ?? ""} onChange={(e) => set("plataforma", e.target.value)} className={campo}>
+          <select
+            name="plataforma"
+            value={v.plataforma ?? ""}
+            onChange={(e) => {
+              const p = e.target.value;
+              set("plataforma", p);
+              // "Direto" = entrada que não passa pela empresa: sem IVA, nunca por faturar.
+              if (p === "Direto" && v.taxa_iva === "0.06") set("taxa_iva", "0");
+              if (p !== "Direto" && v.taxa_iva === "0") set("taxa_iva", "0.06");
+            }}
+            className={campo}
+          >
             {PLATAFORMAS.map((p) => (
               <option key={p}>{p}</option>
             ))}
           </select>
+          {v.plataforma === "Direto" && (
+            <span className="mt-0.5 block text-xs text-cinza">Entrada sem ser pela empresa: sem IVA, fica só na base de dados.</span>
+          )}
         </label>
       </fieldset>
 
@@ -147,7 +162,14 @@ export default function FormReserva({
       </fieldset>
 
       <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-        <Campo nome="total" texto="Total c/ IVA (€)" v={v} set={set} inputMode="decimal" dica="Valor da estadia faturado" />
+        <Campo
+          nome="total"
+          texto="Total c/ IVA (€)"
+          v={v}
+          set={set}
+          inputMode="decimal"
+          dica="Estadia + limpeza (o valor de limpeza tem de estar incluído aqui, em todas as faturas)"
+        />
         <Campo nome="comissao" texto="Comissão (€)" v={v} set={set} inputMode="decimal" />
         <Campo
           nome="recebido"

@@ -15,7 +15,9 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
   await garantirTabelas();
   const sp = await searchParams;
   const als = await listarAlojamentos();
-  const inicial: Partial<Reserva> = { taxa_iva: 0.06, plataforma: "Direto" };
+  // "Direto" = entrada que não passa pela empresa (pedido do Bruno, 01/12/2026): sem IVA por
+  // omissão. As outras plataformas (ex.: "Site", vindo de um pedido) ficam a 6 %.
+  const inicial: Partial<Reserva> = { taxa_iva: 0, plataforma: "Direto" };
   const pedidoId = Number(sp.pedido);
   if (pedidoId) {
     const [p] = await sql()`select * from pedidos where id = ${pedidoId}`;
@@ -26,6 +28,7 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
         checkout: p.partida,
         al: AL_DO_SLUG[p.casa as string] ?? casa?.nome ?? null,
         plataforma: "Site",
+        taxa_iva: 0.06,
         hospede: p.nome,
         hospedes: p.hospedes,
         notas: p.mensagem ? `Pedido do site: ${p.mensagem}` : "Pedido do site",
