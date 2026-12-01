@@ -194,7 +194,26 @@ export default function FormReserva({
       </fieldset>
 
       <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Campo nome="fatura" texto="Nº Fatura" v={v} set={set} dica='Ou escreva "Sem fatura"' />
+        <label className="block">
+          <span className={rotulo}>Nº Fatura</span>
+          <div className="flex gap-1.5">
+            <input
+              name="fatura"
+              type="text"
+              value={v.fatura ?? ""}
+              onChange={(e) => set("fatura", e.target.value)}
+              className={campo}
+            />
+            <button
+              type="button"
+              onClick={() => set("fatura", "Sem fatura")}
+              className="shrink-0 rounded-md border border-pedra px-2 text-xs font-semibold text-cinza hover:bg-pedra/60"
+              title='Marca este campo como "Sem fatura"'
+            >
+              SEM FATURA
+            </button>
+          </div>
+        </label>
         <Campo nome="recibo" texto="Nº Recibo" v={v} set={set} />
         <label className="col-span-2 block">
           <span className={rotulo}>Notas</span>
