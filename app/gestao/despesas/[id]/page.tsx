@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { apagarDespesaAcao } from "../../acoes-contas";
 import { exigirSessao } from "../../lib/acesso";
 import { dataPT, eur } from "../../lib/calculos";
-import { GERAL } from "../../lib/contas-comum";
+import { CORES_ESTADO, GERAL } from "../../lib/contas-comum";
 import { listarDespesas, listarMovimentos, obterDespesa } from "../../lib/contas";
 import { temBaseDados } from "../../lib/db";
 import { listarAlojamentos } from "../../lib/reservas";
@@ -41,6 +41,68 @@ export default async function EditarDespesa({ params }: { params: Promise<{ id: 
       >
         {d.fornecedor || "Despesa"}
       </Titulo>
+
+      <div className={`${cartao} mb-4`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">Data</dt>
+              <dd>{dataPT(d.data) || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">Nº documento</dt>
+              <dd>{d.documento || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">NIF fornecedor</dt>
+              <dd>{d.nif_fornecedor || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">Cidade</dt>
+              <dd>{d.cidade || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">Casa</dt>
+              <dd>{d.casa || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">Categoria</dt>
+              <dd>{d.categoria || "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">Total</dt>
+              <dd className="font-semibold tabular-nums">{eur(d.total)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs uppercase tracking-wide text-cinza">Estado</dt>
+              <dd>
+                <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${CORES_ESTADO[d.estado] ?? ""}`}>{d.estado}</span>
+              </dd>
+            </div>
+          </dl>
+          {d.ficheiro && (
+            <span className="shrink-0 text-xs text-cinza" title={d.ficheiro}>
+              📎 {d.ficheiro.split("/").pop()}
+            </span>
+          )}
+        </div>
+        {d.itens && (
+          <div className="mt-4 border-t border-black/5 pt-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-cinza">O que foi comprado</h3>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm">
+              {d.itens
+                .split("\n")
+                .map((i) => i.trim())
+                .filter(Boolean)
+                .map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+            </ul>
+          </div>
+        )}
+        {d.notas && <p className="mt-3 border-t border-black/5 pt-3 text-sm text-cinza">{d.notas}</p>}
+      </div>
+
       <div className={cartao}>
         <FormDespesa despesa={d} casas={casas} movimentos={opcoesPagamento(d, movs, ocupados)} />
       </div>
