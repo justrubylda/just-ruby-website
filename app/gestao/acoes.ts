@@ -240,6 +240,19 @@ export async function marcarFatura(f: FormData) {
   revalidatePath("/gestao", "layout");
 }
 
+/**
+ * O Bruno confirma, por estadia, que os dados estão prontos para emitir a fatura no
+ * CentralGest (pedido do Bruno, 01/12/2026: confirmar aqui em vez de autorizar cada
+ * lote na conversa). A tarefa agendada só emite as reservas com esta marca a true.
+ */
+export async function confirmarFaturaAcao(f: FormData) {
+  await exigirSessao();
+  const id = num(f, "id");
+  const pronta = f.get("pronta") === "1";
+  if (id) await atualizarReserva(id, { pronta_faturar: pronta });
+  revalidatePath("/gestao", "layout");
+}
+
 // ---------- conferência com o CentralGest ----------
 
 export type ResultadoCG = { ok: boolean; texto: string };

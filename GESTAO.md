@@ -70,8 +70,11 @@ Em /gestao/alojamentos (campos "Rede Wi-Fi" e "Palavra-passe Wi-Fi"). O guia lê
 ## Faturação
 
 /gestao/faturar lista as estadias terminadas sem nº de fatura, com a descrição pronta a
-copiar para o CentralGest Cloud. A emissão automática fica para quando houver acesso à
-API do CentralGest.
+copiar para o CentralGest Cloud (sem API, não há emissão automática por integração direta).
+Cada estadia tem um botão **"Confirmar para faturar"**: quando o Bruno confirma que os dados
+estão certos, fica marcada `pronta_faturar` e uma tarefa agendada no portátil do Bruno (navegador
+integrado, sessão do CentralGest já aberta) emite sozinha a FR 2.1/FT correspondente e escreve
+o número de volta na reserva — sem precisar de autorização por mensagem a cada lote.
 
 ## Despesas, banco e resumo
 

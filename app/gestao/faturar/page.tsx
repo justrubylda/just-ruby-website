@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { associarFatura, marcarFatura } from "../acoes";
+import { associarFatura, confirmarFaturaAcao, marcarFatura } from "../acoes";
 import { candidatas, conciliar, docsDaReserva, listarDocs } from "../lib/centralgest";
 import { exigirSessao } from "../lib/acesso";
 import {
@@ -42,6 +42,7 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
     .filter(({ r, c }) => c.estado === "Por faturar" && (ano === "Todos" || r.checkin?.slice(0, 4) === ano));
   const anos = [...new Set(todas.map((r) => r.checkin?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
   const soma = pendentes.reduce((s, x) => s + (x.r.total ?? 0), 0);
+  const prontas = pendentes.filter(({ r }) => r.pronta_faturar).length;
   // dinheiro que entrou no banco e não está ligado a nenhuma reserva: pode ser uma estadia por faturar
   const entradasSoltas = (await listarMovimentos()).filter(
     (m) => m.montante > 0 && !m.reserva_id && (m.classe === "Por classificar" || CLASSES_RECEITA.includes(m.classe))
@@ -49,15 +50,20 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
 
   return (
     <div>
-      <Titulo sub={`${pendentes.length} estadia(s) já terminadas sem nº de fatura · ${eur(soma)}`}>Por faturar</Titulo>
+      <Titulo
+        sub={`${pendentes.length} estadia(s) já terminadas sem nº de fatura · ${eur(soma)}${prontas ? ` · ${prontas} pronta(s) a emitir sozinhas` : ""}`}
+      >
+        Por faturar
+      </Titulo>
       <form className="mb-5 max-w-xs">
         <SelectAuto name="ano" rotulo="Ano" value={ano} opcoes={["Todos", ...anos].map((a) => ({ valor: a, texto: a }))} />
       </form>
       <div className="mb-5 max-w-3xl space-y-3 text-sm text-cinza">
         <p>
-          Para cada estadia: no CentralGest Cloud, em <strong>Clientes → Vendas → Novo</strong>, escolha{" "}
-          <strong>Fatura-Recibo</strong> (série FR 2.1), cole os campos abaixo e finalize. Depois escreva aqui o número da
-          fatura.
+          Quando os dados de uma estadia estiverem certos, carregue em <strong>Confirmar para faturar</strong>: a tarefa
+          diária emite sozinha a fatura no CentralGest e escreve aqui o número, sem precisar de autorizar cada lote na
+          conversa. Para emitir já, à mão: no CentralGest Cloud, em <strong>Clientes → Vendas → Novo</strong>, escolha{" "}
+          <strong>Fatura-Recibo</strong> (série FR 2.1), cole os campos abaixo e finalize, e depois escreva aqui o número.
         </p>
         <a href={CENTRALGEST_VENDAS} target="_blank" rel="noopener noreferrer" className={`${botaoSec} inline-block`}>
           Abrir o CentralGest ↗
@@ -181,6 +187,28 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
                 <CampoCG rotulo="IVA" valor={`${Math.round(r.taxa_iva * 100)} % · ${eur(c.iva)}`} />
                 <CampoCG rotulo="Total a confirmar" valor={eur(r.total)} forte />
               </dl>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {r.pronta_faturar ? (
+                  <>
+                    <span className="inline-block rounded-full bg-[#e3f1e5] px-2.5 py-0.5 text-xs font-semibold text-[#1f5f2b]">
+                      Pronta para faturar · a tarefa diária emite sozinha
+                    </span>
+                    <form action={confirmarFaturaAcao}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <input type="hidden" name="pronta" value="0" />
+                      <button className={botaoSec}>Desconfirmar</button>
+                    </form>
+                  </>
+                ) : (
+                  <form action={confirmarFaturaAcao}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="pronta" value="1" />
+                    <button className={botao} disabled={c.faltaValor || !(r.hospede ?? "").trim()}>
+                      Confirmar para faturar
+                    </button>
+                  </form>
+                )}
+              </div>
               <form action={marcarFatura} className="mt-3 flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={r.id} />
                 <label className="w-full min-w-0 sm:w-auto sm:flex-1">

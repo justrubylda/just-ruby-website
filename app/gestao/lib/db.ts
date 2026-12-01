@@ -237,6 +237,9 @@ alter table movimentos add column if not exists parte_de integer;
 alter table reservas add column if not exists recebido_por text;
 -- false = só uma referência (ex.: "provável: conta em comum") que o Bruno tem de confirmar no site
 alter table reservas add column if not exists recebido_confirmado boolean not null default true;
+-- o Bruno confirmou no site que os dados (nome/NIF/morada/datas) estão prontos para emitir a
+-- fatura; a tarefa agendada só emite no CentralGest as reservas com esta marca a true.
+alter table reservas add column if not exists pronta_faturar boolean not null default false;
 -- IVA que se pode deduzir, quando não é o IVA todo da fatura (ex.: viatura a GPL, 50%)
 alter table despesas add column if not exists iva_dedutivel numeric(12,2);
 -- localidade da compra (filtro nas despesas, para as associar a um alojamento)

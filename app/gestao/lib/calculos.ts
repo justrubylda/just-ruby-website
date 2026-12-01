@@ -34,6 +34,8 @@ export type Reserva = {
   recebido_por?: string | null;
   /** false: quem recebeu é só uma referência, ainda por confirmar. */
   recebido_confirmado?: boolean;
+  /** O Bruno confirmou no site que os dados estão prontos para emitir a fatura no CentralGest. */
+  pronta_faturar?: boolean;
 };
 
 export type Estado = "Faturado" | "Por faturar" | "Futura" | "Sem fatura" | "Cancelada";

@@ -5,7 +5,7 @@ import type { Alojamento, Reserva } from "./calculos";
 export const CAMPOS = [
   "checkin", "checkout", "noites", "al", "plataforma", "hospede", "nif", "morada", "cod_reserva",
   "hospedes", "total", "comissao", "recebido", "limpeza", "taxa_iva", "fatura", "recibo", "notas",
-  "origem", "fonte", "ical_uid", "pedido_id", "cancelada",
+  "origem", "fonte", "ical_uid", "pedido_id", "cancelada", "pronta_faturar",
 ] as const;
 export type Campo = (typeof CAMPOS)[number];
 export type NovaReserva = Partial<Pick<Reserva, Campo>>;

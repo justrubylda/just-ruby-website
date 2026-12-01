@@ -26,7 +26,11 @@ Mapa dos ficheiros: `README.md` (site) e `GESTAO.md` (área /gestao). Ler esses 
 - Não usar `dynamicParams = false` (o site regenera as 4 línguas com `revalidatePath("/", "layout")`).
 - Nunca escrever nem guardar palavras-passe do Bruno. Ele inicia sessão nos sítios e dá as autorizações.
 - Preços, reservas, faturas e despesas: não inventar valores. Perguntar.
-- Emitir faturas e comunicar à AT só com confirmação explícita do Bruno na conversa.
+- Emitir faturas só com confirmação explícita do Bruno: desde 01/12/2026, essa confirmação é o
+  botão "Confirmar para faturar" em /gestao/faturar (marca `pronta_faturar` na reserva), não uma
+  mensagem na conversa — a tarefa agendada emite sozinha as reservas marcadas, sem perguntar.
+  Comunicar à AT (ou qualquer outra ação fora do CentralGest/site) continua a exigir confirmação
+  explícita na conversa.
 
 ## Conhecimento partilhado (fora deste repositório)
 O estado atual do projeto, as decisões do Bruno, a faturação (CentralGest), a contabilidade, as deslocações e as ideias em estudo estão no repositório **privado** `justrubylda/just-ruby-conhecimento` (ver o `AGENTS.md` dele). **Ler antes de começar** uma tarefa nova e **atualizar no fim**: o que mudou, o que ficou decidido e o que falta. Se não tiveres acesso a esse repositório, pede ao Bruno o resumo em vez de adivinhar.
