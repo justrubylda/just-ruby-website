@@ -93,7 +93,11 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
           name="categoria"
           rotulo="Categoria"
           value={categoria}
-          opcoes={["Todas", ...CATEGORIAS, "Sem categoria"].map((a) => ({ valor: a, texto: a }))}
+          opcoes={[
+            "Todas",
+            ...new Set([...CATEGORIAS, ...(todas.map((d) => d.categoria).filter(Boolean) as string[])]),
+            "Sem categoria",
+          ].map((a) => ({ valor: a, texto: a }))}
         />
         <SelectAuto name="estado" rotulo="Estado" value={estado} opcoes={["Todos", ...ESTADOS_DESPESA].map((a) => ({ valor: a, texto: a }))} />
         <SelectAuto

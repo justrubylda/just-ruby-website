@@ -7,7 +7,8 @@ export const CATEGORIAS = [
   "Limpeza e lavandaria",
   "Eletricidade",
   "Água",
-  "Gás e combustível",
+  "Gás doméstico",
+  "Combustível (viatura)",
   "Telecomunicações",
   "Seguros",
   "Obras e manutenção",
@@ -62,6 +63,8 @@ export type Despesa = {
   cidade: string | null;
   casa: string | null;
   categoria: string | null;
+  /** Só para a categoria "Combustível (viatura)": decide a dedução automática do IVA (ver `dedutivel`). */
+  combustivel: string | null;
   base: number | null;
   iva: number | null;
   /** IVA dedutível quando não é o IVA todo da fatura (vazio = regra normal). */
@@ -114,12 +117,28 @@ export const CORES_ESTADO: Record<EstadoDespesa, string> = {
   Reposto: "bg-[#e3ecf7] text-[#1f4e79]",
 };
 
+/** Tipos de combustível para a categoria "Combustível (viatura)" — decide a dedução automática do IVA. */
+export const TIPOS_COMBUSTIVEL = ["Gasolina", "Gasóleo", "GPL"] as const;
+
 /**
  * IVA que a empresa pode deduzir: só faturas com o NIF da empresa; o valor indicado na despesa
- * quando é só uma parte (ex.: viatura ligeira a GPL, 50% — art. 21.º do CIVA).
+ * quando é só uma parte (ex.: viatura ligeira a GPL, 50% — art. 21.º do CIVA), ou, na categoria
+ * "Combustível (viatura)" sem valor indicado à mão, pela regra do art. 21.º n.º 1 al. b) e n.º 2
+ * al. d)/g): gasolina não é dedutível, gasóleo e GPL são dedutíveis a 50%. Gás doméstico (outra
+ * categoria) segue sempre a regra normal.
  */
-export const dedutivel = (d: Pick<Despesa, "nif_cliente" | "iva"> & { iva_dedutivel?: number | null }) =>
-  (d.nif_cliente ?? "").replace(/\D/g, "") === NIF_EMPRESA ? d.iva_dedutivel ?? d.iva ?? 0 : 0;
+export const dedutivel = (
+  d: Pick<Despesa, "nif_cliente" | "iva" | "categoria" | "combustivel"> & { iva_dedutivel?: number | null }
+) => {
+  if ((d.nif_cliente ?? "").replace(/\D/g, "") !== NIF_EMPRESA) return 0;
+  if (d.iva_dedutivel != null) return d.iva_dedutivel;
+  const iva = d.iva ?? 0;
+  if (d.categoria === "Combustível (viatura)") {
+    if (d.combustivel === "Gasolina") return 0;
+    if (d.combustivel === "Gasóleo" || d.combustivel === "GPL") return Math.round((iva / 2) * 100) / 100;
+  }
+  return iva;
+};
 
 /** Texto normalizado para comparar descrições (maiúsculas, sem acentos nem pontuação). */
 export function normalizar(s: string | null | undefined) {

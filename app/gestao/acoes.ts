@@ -23,7 +23,7 @@ import {
 import { COOKIE, DIAS_SESSAO, criarToken } from "./lib/sessao";
 import { acessoBloqueado, limparFalhasAcesso, registarFalhaAcesso } from "./lib/limite-acesso";
 import { sincronizar } from "./lib/sincronizar";
-import { conciliar, guardarDocs, guardarRecibos, lerRecibos, lerVendas } from "./lib/centralgest";
+import { conciliar, conciliarRecibos, guardarDocs, guardarRecibos, lerRecibos, lerVendas } from "./lib/centralgest";
 
 // ---------- entrar / sair / palavra-passe ----------
 
@@ -254,7 +254,9 @@ export async function conferirCentralGest(_: ResultadoCG | null, f: FormData): P
     return { ok: false, texto: "Não encontrei faturas no texto. Copie a lista de Vendas do CentralGest (com os nºs FR/FT) ou a de Recebimentos (RG)." };
   if (docs.length) await guardarDocs(docs);
   if (recibos.length) await guardarRecibos(recibos);
-  const c = await conciliar(await listarReservas());
+  const reservasAtuais = await listarReservas();
+  const c = await conciliar(reservasAtuais);
+  const cr = await conciliarRecibos(reservasAtuais);
   revalidatePath("/gestao", "layout");
   return {
     ok: true,
@@ -262,6 +264,7 @@ export async function conferirCentralGest(_: ResultadoCG | null, f: FormData): P
       `${docs.length} documento(s) e ${recibos.length} recibo(s) lidos do CentralGest. ${c.ligadas.length} fatura(s) ligadas agora às reservas` +
       (c.porConfirmar.length ? `, ${c.porConfirmar.length} por confirmar` : "") +
       (c.repetidas.length ? `, ${c.repetidas.length} nº repetido(s)` : "") +
+      (cr.ligados.length ? `, ${cr.ligados.length} recibo(s) ligado(s) automaticamente` : "") +
       ".",
   };
 }

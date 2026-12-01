@@ -216,3 +216,54 @@ export async function conciliar(reservas: Reserva[]): Promise<Conferencia> {
   }
   return res;
 }
+
+export type ConferenciaRecibos = {
+  ligados: { doc: string; reserva: Reserva }[];
+  porConfirmar: { recibo: ReciboCG; reservas: Reserva[] }[];
+  semReserva: ReciboCG[];
+};
+
+/**
+ * Liga cada recibo (RG) à reserva da fatura FT que ele paga (uma FT fica "por receber" até
+ * ter um RG; a FR já é fatura-recibo e não precisa disto). Só escreve quando não há dúvida:
+ * o valor bate certo com o da FT e o recibo não é anterior a ela; o nome do cliente desempata
+ * quando há mais do que uma reserva possível. O resto fica "por confirmar".
+ */
+export async function conciliarRecibos(reservas: Reserva[]): Promise<ConferenciaRecibos> {
+  const [recibosTodos, docs] = await Promise.all([listarRecibos(), listarDocs()]);
+  const porDoc = new Map(docs.map((d) => [d.doc, d]));
+  const res: ConferenciaRecibos = { ligados: [], porConfirmar: [], semReserva: [] };
+
+  const ativas = reservas.filter((r) => !r.cancelada);
+  const jaLigados = new Set(ativas.map((r) => (r.recibo ?? "").trim().toUpperCase()).filter(Boolean));
+  const alvos = ativas
+    .filter((r) => !(r.recibo ?? "").trim())
+    .map((r) => ({ r, doc: docsDaReserva(r.fatura).map((d) => porDoc.get(d)).find((d) => d?.doc.startsWith("FT")) }))
+    .filter((a): a is { r: Reserva; doc: DocCG } => Boolean(a.doc));
+
+  const livres = recibosTodos.filter((rb) => !rb.anulado && rb.total > 0 && !jaLigados.has(rb.doc));
+  for (const rb of livres.sort((a, b) => a.data.localeCompare(b.data))) {
+    const cands = alvos.filter(({ doc }) => {
+      const dias = diasEntre(doc.data, rb.data);
+      return Math.abs(doc.total - rb.total) < 0.05 && dias >= 0 && dias <= 150;
+    });
+    if (!cands.length) {
+      res.semReserva.push(rb);
+      continue;
+    }
+    const fortes = cands.filter(({ r, doc }) => nomeParecido(rb.cliente, r.hospede) || nomeParecido(rb.cliente, doc.cliente));
+    const escolhida = cands.length === 1 ? cands[0] : fortes.length === 1 ? fortes[0] : null;
+    if (!escolhida) {
+      res.porConfirmar.push({ recibo: rb, reservas: cands.map((c) => c.r) });
+      continue;
+    }
+    const nota = `Recibo ${rb.doc} ligado automaticamente pela conferência com o CentralGest (${rb.cliente}).`;
+    await sql()`update reservas set recibo = ${rb.doc},
+      notas = case when coalesce(notas, '') = '' then ${nota} else notas || E'\n' || ${nota} end,
+      atualizado_em = now() where id = ${escolhida.r.id} and coalesce(recibo, '') = ''`;
+    escolhida.r.recibo = rb.doc;
+    alvos.splice(alvos.indexOf(escolhida), 1); // não voltar a usar esta reserva noutro recibo desta mesma conferência
+    res.ligados.push({ doc: rb.doc, reserva: escolhida.r });
+  }
+  return res;
+}

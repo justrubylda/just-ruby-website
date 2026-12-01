@@ -2,7 +2,7 @@ import Link from "next/link";
 import { guardarRecebimentoAcao } from "../acoes-contas";
 import { exigirSessao } from "../lib/acesso";
 import { calcular, dataPT, diasEntre, eur, hojeISO, type Reserva } from "../lib/calculos";
-import { docsDaReserva, listarDocs, listarRecibos, type DocCG, type ReciboCG } from "../lib/centralgest";
+import { conciliarRecibos, docsDaReserva, listarDocs, listarRecibos, type DocCG, type ReciboCG } from "../lib/centralgest";
 import { CLASSES_RECEITA, RECEBIDO_POR, normalizar, type Movimento } from "../lib/contas-comum";
 import { listarDespesas, listarMovimentos } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
@@ -31,13 +31,18 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
   await exigirSessao();
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
-  const [reservas, movs, docsTodos, recibos, desp] = await Promise.all([
+  const [reservasAntes, movs, docsTodos, recibosAntes, desp] = await Promise.all([
     listarReservas(),
     listarMovimentos(),
     listarDocs(),
     listarRecibos(),
     listarDespesas(),
   ]);
+  // liga os recibos (RG) às faturas FT ainda sem recibo, quando não há dúvida (valor e data)
+  const confRecibos = await conciliarRecibos(reservasAntes);
+  const [reservas, recibos] = confRecibos.ligados.length
+    ? await Promise.all([listarReservas(), listarRecibos()])
+    : [reservasAntes, recibosAntes];
   const hoje = hojeISO();
 
   const docs = docsTodos.filter((d) => d.total > 0 && /^(FR|FT|FS)\s/.test(d.doc)); // anulados ficam a 0
@@ -130,6 +135,35 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
           </div>
         ))}
       </div>
+
+      {confRecibos.porConfirmar.length > 0 && (
+        <div className={`${cartao} border-[#e3b23c]`}>
+          <h2 className="font-display text-xl">Recibos (RG) com mais do que uma fatura FT possível</h2>
+          <p className="mt-1 text-sm text-cinza">Escolha à mão em cada reserva, no campo &quot;Nº Recibo&quot;.</p>
+          <ul className="mt-2 text-sm">
+            {confRecibos.porConfirmar.map((x) => (
+              <li key={x.recibo.doc}>
+                {x.recibo.doc} · {dataPT(x.recibo.data)} · {x.recibo.cliente} · {eur(x.recibo.total)} — pode ser{" "}
+                {x.reservas.map((r) => `${r.hospede} (${dataPT(r.checkin)})`).join(" ou ")}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {confRecibos.semReserva.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-semibold">
+            {confRecibos.semReserva.length} recibo(s) (RG) sem fatura FT correspondente
+          </summary>
+          <ul className="mt-1 list-disc pl-5 text-cinza">
+            {confRecibos.semReserva.map((rb) => (
+              <li key={rb.doc}>
+                {rb.doc} · {dataPT(rb.data)} · {rb.cliente} · {eur(rb.total)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {semRecibo.length > 0 && (
         <div className={`${cartao} border-[#e3b23c]`}>

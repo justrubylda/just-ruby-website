@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { guardarDespesaAcao } from "../acoes-contas";
 import { eur } from "../lib/calculos";
-import { CATEGORIAS, ESTADOS_DESPESA, NIF_EMPRESA, NOMES_LOCALIDADES, PAGO_POR, type Despesa } from "../lib/contas-comum";
+import { CATEGORIAS, ESTADOS_DESPESA, NIF_EMPRESA, NOMES_LOCALIDADES, PAGO_POR, TIPOS_COMBUSTIVEL, type Despesa } from "../lib/contas-comum";
 import { botao, campo, rotulo } from "./ui";
 
 const num = (s: string) => {
@@ -27,6 +27,7 @@ export default function FormDespesa({
   const [total, setTotal] = useState(paraTexto(despesa.total));
   const [iva, setIva] = useState(paraTexto(despesa.iva));
   const [pagoPor, setPagoPor] = useState(despesa.pago_por ?? "Empresa");
+  const [categoria, setCategoria] = useState(despesa.categoria ?? "");
   const t = num(total);
   const i = num(iva);
   // função (não componente) para os inputs não se recriarem a cada letra escrita no total/IVA
@@ -58,13 +59,28 @@ export default function FormDespesa({
         </label>
         <label className="block">
           <span className={rotulo}>Categoria</span>
-          <select name="categoria" defaultValue={despesa.categoria ?? ""} className={campo}>
+          <select name="categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className={campo}>
             <option value="">—</option>
             {[...new Set([...CATEGORIAS, ...(despesa.categoria ? [despesa.categoria] : [])])].map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
         </label>
+        {categoria === "Combustível (viatura)" && (
+          <label className="block">
+            <span className={rotulo}>Tipo de combustível</span>
+            <select name="combustivel" defaultValue={despesa.combustivel ?? ""} className={campo}>
+              <option value="">— não sei —</option>
+              {TIPOS_COMBUSTIVEL.map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+            <span className="mt-0.5 block text-xs text-cinza">
+              Gasolina: IVA não dedutível. Gasóleo/GPL: 50% dedutível (art. 21.º do CIVA). Sem escolha, conta tudo como
+              dedutível.
+            </span>
+          </label>
+        )}
         <label className="block">
           <span className={rotulo}>Total c/ IVA</span>
           <input name="total" inputMode="decimal" value={total} onChange={(e) => setTotal(e.target.value)} required className={campo} />

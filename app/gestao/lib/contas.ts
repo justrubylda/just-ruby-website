@@ -70,10 +70,10 @@ const REGRAS_INICIAIS: RegraInicial[] = [
   ["INTERMARCHE", null, "Despesa", "Consumíveis e supermercado", null, 60],
   ["ALDI", null, "Despesa", "Consumíveis e supermercado", null, 60],
   ["MINIPRECO", null, "Despesa", "Consumíveis e supermercado", null, 60],
-  ["REPSOL", null, "Despesa", "Gás e combustível", null, 60],
-  ["GALP", null, "Despesa", "Gás e combustível", null, 60],
-  ["PRIO", null, "Despesa", "Gás e combustível", null, 60],
-  ["ECOBRENT", null, "Despesa", "Gás e combustível", null, 60],
+  ["REPSOL", null, "Despesa", "Combustível (viatura)", null, 60],
+  ["GALP", null, "Despesa", "Combustível (viatura)", null, 60],
+  ["PRIO", null, "Despesa", "Combustível (viatura)", null, 60],
+  ["ECOBRENT", null, "Despesa", "Combustível (viatura)", null, 60],
   ["LEROY MERLIN", null, "Despesa", "Obras e manutenção", null, 60],
   ["AKI", null, "Despesa", "Obras e manutenção", null, 60],
   ["BRICOMARCHE", null, "Despesa", "Obras e manutenção", null, 60],
@@ -155,8 +155,8 @@ export async function classificar() {
 // ---------- despesas ----------
 
 export const CAMPOS_DESPESA = [
-  "data", "fornecedor", "nif_fornecedor", "documento", "nif_cliente", "casa", "categoria", "base", "iva", "iva_dedutivel", "total",
-  "pago_por", "estado", "movimento_id", "reposicao_id", "ficheiro", "itens", "notas", "origem", "cidade",
+  "data", "fornecedor", "nif_fornecedor", "documento", "nif_cliente", "casa", "categoria", "combustivel", "base", "iva", "iva_dedutivel",
+  "total", "pago_por", "estado", "movimento_id", "reposicao_id", "ficheiro", "itens", "notas", "origem", "cidade",
 ] as const;
 export type NovaDespesa = Partial<Pick<Despesa, (typeof CAMPOS_DESPESA)[number]>>;
 
@@ -427,7 +427,11 @@ const PALAVRAS_CATEGORIA: [RegExp, string][] = [
   [/LIMPEZ|LAVAND|ENGOMAD/, "Limpeza e lavandaria"],
   [/ELETRIC|ELECTRIC|\bLUZ\b|ENDESA|\bEDP\b|IBERDROLA|GOLDENERGY/, "Eletricidade"],
   [/\bAGUA|AGUAS|TEJO AMBIENTE|SANEAMENTO/, "Água"],
-  [/COMBUST|GASOLEO|GASOLINA|\bGPL\b|\bGAS\b|REPSOL|GALP|ECOBRENT|\bPRIO\b/, "Gás e combustível"],
+  // combustível do carro: palavra explícita ou o nome de uma bomba — nunca "GAS" sozinho, que também
+  // aparece em garrafas de gás doméstico (ex.: "GALP GÁS", "REPSOLGÁS"); essas ficam sem categoria
+  // automática, para o Bruno escolher "Combustível (viatura)" ou "Gás doméstico" à mão.
+  [/COMBUST|GASOLEO|GASOLINA|\bGPL\b|REPSOL|GALP|ECOBRENT|\bPRIO\b/, "Combustível (viatura)"],
+  [/\bBUTANO\b|\bPROPANO\b/, "Gás doméstico"],
   [/TELECOM|INTERNET|\bNOS\b|\bMEO\b|VODAFONE|DIGI\b/, "Telecomunicações"],
   [/SEGURO|TRANQUILIDADE|FIDELIDADE|ALLIANZ|GENERALI/, "Seguros"],
   [/OBRA|MANUTEN|REPARA|ELETRICISTA|CANALIZ|PINTUR|LEROY|\bAKI\b|BRICO|MATERIAIS/, "Obras e manutenção"],
