@@ -148,10 +148,15 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
                 </Link>
                 <span className="text-lg font-bold tabular-nums">{c.faltaValor ? <span className="text-[#7a4b00]">falta valor</span> : eur(r.total)}</span>
               </div>
-              <p className="text-xs text-cinza">
-                {dataPT(r.checkin)} → {dataPT(r.checkout)} · {c.noites} noite(s) · {r.al} · {r.plataforma}
-                {r.cod_reserva && ` · ${r.cod_reserva}`}
-              </p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-cinza">
+                  {dataPT(r.checkin)} → {dataPT(r.checkout)} · {c.noites} noite(s) · {r.al} · {r.plataforma}
+                  {r.cod_reserva && ` · ${r.cod_reserva}`}
+                </p>
+                <Link href={`/gestao/faturar/${r.id}`} className="text-xs font-semibold text-xisto hover:underline">
+                  Pré-visualizar fatura (PDF) ↗
+                </Link>
+              </div>
               {jaEmitidas.length > 0 && (
                 <div className="mt-3 rounded-md bg-[#f6e0dd] p-3 text-sm text-[#8a2b1f]">
                   <p className="font-semibold">Atenção: pode já estar faturada no CentralGest</p>
