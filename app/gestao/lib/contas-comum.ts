@@ -21,6 +21,7 @@ export const CATEGORIAS = [
   "Impostos e taxas",
   "Deslocações",
   "Compra de viatura",
+  "Formação",
   "Refeições",
   "Rendas",
   "Outros",
