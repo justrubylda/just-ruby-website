@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
 import { noitesEntre } from "@/app/lib/orcamento";
 import { apagarBloqueioDisponibilidadeAcao, marcarBloqueioAcao, marcarPrecoPeriodoAcao } from "../acoes";
@@ -35,12 +36,14 @@ function Mensagem({ estado }: { estado: string | null }) {
 const dataPT = (iso: string) => iso.split("-").reverse().join("/");
 
 export type BloqueioSite = { id: number; inicio: string; fim: string };
+export type ReservaSite = { id: number; inicio: string; fim: string; resumo: string };
 
 export default function CalendarioGestao({
   al,
   hoje,
   periodos,
   bloqueiosSite,
+  reservasSite,
   precos,
 }: {
   al: string;
@@ -49,6 +52,8 @@ export default function CalendarioGestao({
   periodos: Periodo[];
   /** Só os bloqueios feitos no site, com o id, para se poderem desbloquear a partir daqui. */
   bloqueiosSite: BloqueioSite[];
+  /** Reservas diretas (não Airbnb/Booking) que também aparecem a dourado, mas não se apagam aqui. */
+  reservasSite: ReservaSite[];
   /** Preço de cada noite livre (AAAA-MM-DD → €), já calculado no servidor. */
   precos: Record<string, number>;
 }) {
@@ -59,6 +64,7 @@ export default function CalendarioGestao({
   const [preco, setPreco] = useState("");
   const [minimo, setMinimo] = useState("");
   const [bloqueioAberto, setBloqueioAberto] = useState<BloqueioSite | null>(null);
+  const [reservaAberta, setReservaAberta] = useState<ReservaSite | null>(null);
 
   const [erroPreco, acaoPreco, aEnviarPreco] = useActionState(marcarPrecoPeriodoAcao, null);
   const [erroBloqueio, acaoBloqueio, aEnviarBloqueio] = useActionState(marcarBloqueioAcao, null);
@@ -68,6 +74,7 @@ export default function CalendarioGestao({
     return PRIORIDADE.find((o) => aqui.includes(o)) ?? null;
   };
   const bloqueioNoDia = (iso: string) => bloqueiosSite.find((b) => iso >= b.inicio && iso < b.fim) ?? null;
+  const reservaNoDia = (iso: string) => reservasSite.find((r) => iso >= r.inicio && iso < r.fim) ?? null;
 
   const aEscolherPartida = Boolean(chegada && !partida);
 
@@ -78,7 +85,17 @@ export default function CalendarioGestao({
     if (b) {
       setChegada("");
       setPartida("");
+      setReservaAberta(null);
       setBloqueioAberto(b);
+      return;
+    }
+    // Uma reserva direta é dourada como um bloqueio, mas não se apaga aqui: diz-se onde geri-la.
+    const r = reservaNoDia(iso);
+    if (r) {
+      setChegada("");
+      setPartida("");
+      setBloqueioAberto(null);
+      setReservaAberta(r);
       return;
     }
     const o = origemDoDia(iso);
@@ -242,6 +259,28 @@ export default function CalendarioGestao({
             Fechar
           </button>
         </form>
+      )}
+
+      {reservaAberta && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-ouro-escuro/30 bg-[#fdf8ee] p-4">
+          <p className="text-sm font-semibold">
+            Reserva direta: {dataPT(reservaAberta.inicio)} → {dataPT(reservaAberta.fim)} ({reservaAberta.resumo})
+          </p>
+          <p className="text-sm text-cinza">
+            Para alterar ou cancelar, use a página{" "}
+            <Link href="/gestao/reservas" className="font-semibold underline underline-offset-2">
+              Reservas
+            </Link>
+            .
+          </p>
+          <button
+            type="button"
+            onClick={() => setReservaAberta(null)}
+            className="ml-auto text-sm font-semibold underline underline-offset-2"
+          >
+            Fechar
+          </button>
+        </div>
       )}
 
       {chegada && (

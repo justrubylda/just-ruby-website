@@ -38,13 +38,13 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
         const p = precoDaNoite(iso, casa, periodosPrecos);
         if (p) precos[iso] = p.preco;
       }
-      return {
-        slug,
-        al,
-        periodos,
-        precos,
-        bloqueiosSite: bloqueiosTodos.filter((b) => b.al === al).map((b) => ({ id: b.id, inicio: b.inicio, fim: b.fim })),
-      };
+      // "site" cobre tanto bloqueios (apagáveis aqui) como reservas diretas (geridas em
+      // Reservas): o uid de ocupadoNoSite diz qual é cada um ("bloqueio-<id>" ou "reserva-<id>").
+      const bloqueiosSite = bloqueiosTodos.filter((b) => b.al === al).map((b) => ({ id: b.id, inicio: b.inicio, fim: b.fim }));
+      const reservasSite = site
+        .filter((o) => o.uid.startsWith("reserva-"))
+        .map((o) => ({ id: Number(o.uid.replace(/^reserva-(\d+)@.*$/, "$1")), inicio: o.inicio, fim: o.fim, resumo: o.resumo }));
+      return { slug, al, periodos, precos, bloqueiosSite, reservasSite };
     }),
   );
 
@@ -69,6 +69,7 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
             hoje={hoje}
             periodos={c.periodos}
             bloqueiosSite={c.bloqueiosSite}
+            reservasSite={c.reservasSite}
             precos={c.precos}
           />
         </section>
