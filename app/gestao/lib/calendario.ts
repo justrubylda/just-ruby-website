@@ -204,7 +204,13 @@ export async function periodosDasPlataformas(links: string[]): Promise<{ periodo
     links.map(async (link) => {
       const airbnb = /airbnb/i.test(link);
       try {
-        const r = await fetch(link, { cache: "no-store", headers: { "User-Agent": "justruby.pt (gestao)" } });
+        const r = await fetch(link, {
+          cache: "no-store",
+          headers: { "User-Agent": "justruby.pt (gestao)" },
+          // Sem isto, um Airbnb/Booking lento ou em baixo deixava a página da gestão
+          // à espera para sempre (ninguém conseguia carregar /gestao/calendario).
+          signal: AbortSignal.timeout(15_000),
+        });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         for (const ev of eventosIcs(await r.text())) {
           if (ev.fim <= h) continue;
@@ -237,42 +243,73 @@ export const MAX_NOITES_RESERVA_BOOKING = 30;
 
 const noites = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-/** Bloqueios das plataformas que ainda não estão no site (sem o fim do calendário de cada uma). */
-export function bloqueiosPorPassar(periodos: Periodo[], doSite: { inicio: string; fim: string }[], h = hoje()) {
+/** Bloqueios das plataformas do tipo que interessa passar para o site (filtro por tipo e horizonte). */
+function candidatosAPassar(periodos: Periodo[], h = hoje()) {
   const horizonte = somarDias(h, 355);
   return periodos
     .filter((p) => p.origem === "airbnb-bloqueio" || (p.origem === "booking" && noites(p.inicio, p.fim) > MAX_NOITES_RESERVA_BOOKING))
     .filter((p) => p.inicio < horizonte)
     .map((p) => ({ ...p, inicio: p.inicio < h ? h : p.inicio }))
-    .filter((p) => p.fim > p.inicio && !doSite.some((s) => s.inicio <= p.inicio && s.fim >= p.fim));
+    .filter((p) => p.fim > p.inicio);
+}
+
+/**
+ * Dos bloqueios acima, os que ainda não estão cobertos por nada no site (para mostrar na
+ * gestão "ainda fechado na plataforma, mas livre no site" — não escreve nada na base de dados).
+ */
+export function bloqueiosPorPassar(periodos: Periodo[], doSite: { inicio: string; fim: string }[], h = hoje()) {
+  return candidatosAPassar(periodos, h).filter((p) => !doSite.some((s) => s.inicio <= p.inicio && s.fim >= p.fim));
 }
 
 /**
  * Traz para o site, sozinho, o que foi bloqueado diretamente no Airbnb ou no Booking.
  * Corre todas as manhãs (cron), ao sincronizar e ao abrir o calendário da gestão.
+ *
+ * Um "fecho indeterminado" no Booking (ou no Airbnb) é lido de novo em cada sincronização,
+ * e a data de fim que a plataforma dá pode avançar um pouco de cada vez (ex.: "fechado a
+ * partir de X" sem fim marcado). Por isso NUNCA criamos um bloqueio novo quando já existe
+ * um bloqueio da mesma origem que se sobrepõe ao período lido: em vez disso alargamos
+ * (ou encolhemos) esse bloqueio existente para as datas atuais. Criar um bloqueio novo de
+ * cada vez que a data de fim mudasse era exatamente o que enchia a casa de dezenas de
+ * bloqueios quase iguais, uns por cima dos outros.
  */
 export async function importarBloqueiosDasPlataformas(linksDe: (slug: string) => string[]) {
   await garantirTabelas();
   let novos = 0;
+  let atualizados = 0;
   const erros: string[] = [];
   for (const [slug, al] of Object.entries(AL_DO_SLUG)) {
     const links = linksDe(slug);
     if (!links.length) continue;
     const plat = await periodosDasPlataformas(links);
     erros.push(...plat.erros.map((e) => `${al} · ${e}`));
-    const doSite = (await sql()`select inicio, fim from bloqueios where al = ${al} and fim > ${hoje()}`) as unknown as {
-      inicio: string;
-      fim: string;
-    }[];
-    const ignorados = new Set(
-      ((await sql()`select origem, fim from bloqueios_ignorados
-        where al = ${al} and (ate is null or ate >= ${hoje()})`) as unknown as { origem: string; fim: string }[]).map(
-        (i) => `${i.origem}|${i.fim}`,
-      ),
-    );
-    for (const p of bloqueiosPorPassar(plat.periodos, doSite)) {
+
+    for (const p of candidatosAPassar(plat.periodos)) {
       const origem = p.origem === "booking" ? "booking" : "airbnb";
-      if (ignorados.has(`${origem}|${p.fim}`)) continue;
+
+      // O utilizador desbloqueou à mão (no site) um período que ainda se sobrepõe a este:
+      // não o trazer de volta sozinho enquanto a plataforma não mostrar algo realmente novo.
+      const ignorados = (await sql()`select fim from bloqueios_ignorados
+        where al = ${al} and origem = ${origem} and (ate is null or ate >= ${hoje()})`) as unknown as { fim: string }[];
+      if (ignorados.some((i) => p.inicio <= i.fim)) continue;
+
+      // Já existe um bloqueio (desta mesma origem) que se sobrepõe ou é contíguo a este
+      // período? Junta-os num só em vez de criar outro quase igual.
+      const [existente] = (await sql()`
+        select id, inicio, fim from bloqueios
+        where al = ${al} and origem = ${origem} and fim >= ${p.inicio} and inicio <= ${p.fim}
+        order by inicio limit 1`) as unknown as { id: number; inicio: string; fim: string }[];
+
+      if (existente) {
+        const inicioNovo = existente.inicio < p.inicio ? existente.inicio : p.inicio;
+        const fimNovo = existente.fim > p.fim ? existente.fim : p.fim;
+        if (inicioNovo !== existente.inicio || fimNovo !== existente.fim) {
+          await sql()`update bloqueios set inicio = ${inicioNovo}, fim = ${fimNovo} where id = ${existente.id}`;
+          atualizados++;
+        }
+        continue;
+      }
+
       await criarBloqueio({
         al,
         inicio: p.inicio,
@@ -280,9 +317,8 @@ export async function importarBloqueiosDasPlataformas(linksDe: (slug: string) =>
         motivo: origem === "booking" ? "Fechado no Booking (passou sozinho para o site)" : "Bloqueado no Airbnb (passou sozinho para o site)",
         origem,
       });
-      doSite.push({ inicio: p.inicio, fim: p.fim });
       novos++;
     }
   }
-  return { novos, erros };
+  return { novos, atualizados, erros };
 }
