@@ -2,8 +2,8 @@ import Link from "next/link";
 import { atribuirCasaAcao, marcarPorReporAcao } from "../acoes-contas";
 import { exigirSessao } from "../lib/acesso";
 import { MESES, dataPT, eur, hojeISO } from "../lib/calculos";
-import { CATEGORIAS, CORES_ESTADO, ESTADOS_DESPESA, GERAL, dedutivel } from "../lib/contas-comum";
-import { listarDespesas } from "../lib/contas";
+import { CATEGORIAS, CORES_ESTADO, ESTADOS_DESPESA, GERAL, type Despesa, dedutivel } from "../lib/contas-comum";
+import { listarDespesas, listarMovimentos } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
 import { listarAlojamentos } from "../lib/reservas";
 import { SelectAuto } from "../componentes/Filtros";
@@ -17,7 +17,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
   const hoje = hojeISO();
-  const [todas, als] = await Promise.all([listarDespesas(), listarAlojamentos()]);
+  const [todas, als, movs] = await Promise.all([listarDespesas(), listarAlojamentos(), listarMovimentos()]);
   const anos = [...new Set(todas.map((d) => d.data?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
   if (!anos.includes(hoje.slice(0, 4))) anos.unshift(hoje.slice(0, 4));
   const ano = sp.ano ?? hoje.slice(0, 4);
@@ -44,6 +44,20 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   const soma = (f: (d: (typeof lista)[number]) => number) => lista.reduce((s, d) => s + f(d), 0);
   const porRepor = todas.filter((d) => d.estado === "Por repor");
   const pendentes = todas.filter((d) => d.estado === "Pendente");
+  // Ponto de situação: saídas do banco já classificadas como despesa mas sem fatura ligada no
+  // site — são as que faltam pedir/importar para o contabilista (mesma regra do /gestao/banco).
+  const despDoMov = new Map<number, Despesa[]>();
+  for (const d of todas) {
+    for (const id of [d.movimento_id, d.reposicao_id]) if (id) despDoMov.set(id, [...(despDoMov.get(id) ?? []), d]);
+  }
+  const despPorId = new Map(todas.map((d) => [d.id, d]));
+  for (const m of movs) {
+    const d = m.parte_de ? despPorId.get(m.parte_de) : undefined;
+    if (d) despDoMov.set(m.id, [...(despDoMov.get(m.id) ?? []), d]);
+  }
+  const semFaturaBanco = movs.filter(
+    (m) => m.montante < 0 && m.classe === "Despesa" && m.categoria !== "Banco" && !despDoMov.has(m.id)
+  );
   const filtros = new URLSearchParams({ tipo: "despesas", ano, mes, casa, categoria, estado, cidade, q: sp.q ?? "" }).toString();
   // cidades das despesas do ano escolhido, as mais frequentes primeiro
   const contaCidades = new Map<string, number>();
@@ -67,7 +81,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Link href="/gestao/despesas?ano=Todos&estado=Por+repor" className={`${cartao} block hover:border-ouro`}>
           <div className="text-xs font-semibold uppercase tracking-wide text-cinza">A repor aos sócios</div>
           <div className="mt-1 text-2xl font-semibold tabular-nums">{eur(porRepor.reduce((s, d) => s + d.total, 0))}</div>
@@ -77,6 +91,19 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
           <div className="text-xs font-semibold uppercase tracking-wide text-cinza">Sem pagamento no banco</div>
           <div className="mt-1 text-2xl font-semibold tabular-nums">{eur(pendentes.reduce((s, d) => s + d.total, 0))}</div>
           <div className="text-xs text-cinza">{pendentes.length} fatura(s) pendentes: ainda sem extrato ou pagas por um sócio</div>
+        </Link>
+        <Link
+          href="/gestao/banco?ano=Todos&mes=Todos&ver=Sa%C3%ADdas+sem+fatura"
+          className={`${cartao} block hover:border-ouro ${semFaturaBanco.length > 0 ? "border-2 border-[#c0392b]/40" : ""}`}
+        >
+          <div className="text-xs font-semibold uppercase tracking-wide text-cinza">Saídas no banco sem fatura</div>
+          <div className="mt-1 text-2xl font-semibold tabular-nums">
+            {eur(Math.abs(semFaturaBanco.reduce((s, m) => s + m.montante, 0)))}
+          </div>
+          <div className="text-xs text-cinza">
+            {semFaturaBanco.length} movimento(s) já saíram do banco como despesa, mas falta a fatura — o que ainda falta pedir/importar
+            para o contabilista
+          </div>
         </Link>
       </div>
 
