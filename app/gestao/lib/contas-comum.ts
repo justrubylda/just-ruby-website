@@ -79,6 +79,8 @@ export type Despesa = {
   itens: string | null;
   notas: string | null;
   origem: string | null;
+  /** Confirmado no e-Fatura da AT que esta fatura lá está — marcado à mão pelo Claude, não calculado. */
+  at_confirmada_em: string | null;
 };
 
 export type Movimento = {

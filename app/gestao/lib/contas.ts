@@ -178,18 +178,32 @@ export async function preencherCidadesDoBanco() {
 
 const gc = globalThis as unknown as { __jrCidades?: Promise<unknown> };
 
+// at_confirmada_em é timestamptz (sem conversão registada em db.ts, ao contrário de "date"): o
+// postgres.js devolve-o como Date — normaliza para texto, como o resto do Despesa espera.
+function normalizarDespesa(d: Record<string, unknown>): Despesa {
+  const at = d.at_confirmada_em;
+  return { ...d, at_confirmada_em: at ? new Date(at as string).toISOString() : null } as Despesa;
+}
+
 export async function listarDespesas(): Promise<Despesa[]> {
   await garantirTabelas();
   // uma vez por arranque do servidor (as novas ficam com cidade na conferência)
   gc.__jrCidades ??= preencherCidadesDoBanco().catch(() => (gc.__jrCidades = undefined));
   await gc.__jrCidades;
-  return (await sql()`select * from despesas order by data nulls last, id`) as unknown as Despesa[];
+  const linhas = (await sql()`select * from despesas order by data nulls last, id`) as unknown as Record<string, unknown>[];
+  return linhas.map(normalizarDespesa);
 }
 
 export async function obterDespesa(id: number): Promise<Despesa | null> {
   await garantirTabelas();
-  const [d] = await sql()`select * from despesas where id = ${id}`;
-  return (d as unknown as Despesa) ?? null;
+  const [d] = (await sql()`select * from despesas where id = ${id}`) as unknown as Record<string, unknown>[];
+  return d ? normalizarDespesa(d) : null;
+}
+
+/** Marca (ou desmarca) que esta fatura em concreto foi confirmada no e-Fatura da AT — à mão, feito pelo Claude depois de verificar. */
+export async function marcarAtDespesa(id: number, feito: boolean) {
+  await garantirTabelas();
+  await sql().unsafe(`update despesas set at_confirmada_em = ${feito ? "now()" : "null"}, atualizado_em = now() where id = $1`, [id]);
 }
 
 // ---------- fecho mensal das despesas (AT, digitalização, banco) ----------

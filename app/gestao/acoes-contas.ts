@@ -18,6 +18,7 @@ import {
   criarRegra,
   folhaDeTexto,
   importarContas,
+  marcarAtDespesa,
   marcarFechoMes,
   type PassoFechoMes,
   type RelatorioContas,
@@ -136,6 +137,14 @@ export async function marcarFechoMesAcao(f: FormData) {
   const passo = String(f.get("passo"));
   if (!mes || !/^\d{4}-\d{2}$/.test(mes) || !(PASSOS_FECHO as readonly string[]).includes(passo)) return;
   await marcarFechoMes(mes, passo as PassoFechoMes, f.get("feito") === "on");
+  atualizar();
+}
+
+/** Esta fatura em concreto: marcar/desmarcar que está confirmada no e-Fatura da AT (verificado pelo Claude). */
+export async function marcarAtDespesaAcao(f: FormData) {
+  await exigirSessao();
+  const id = num(f, "id");
+  if (id) await marcarAtDespesa(id, f.get("feito") === "on");
   atualizar();
 }
 

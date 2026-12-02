@@ -89,6 +89,11 @@ o número de volta na reserva — sem precisar de autorização por mensagem a c
     extrato do Millennium. Por omissão mostra o mês passado (o que normalmente se está a fechar no início do
     mês seguinte). **É o Claude quem verifica e marca cada passo** (login na AT feito pelo Bruno, Claude
     continua a partir da sessão); o site só guarda a marca, não confirma nada sozinho.
+  - **Três marcas por fatura, logo no início de cada linha da lista** (não só no resumo do mês): **AT**
+    (checkbox — confirmado no e-Fatura que esta fatura em concreto lá está; coluna `at_confirmada_em`, marcada
+    à mão pelo Claude via `marcarAtDespesaAcao`, nunca calculada), **Empresa** (calculado: verde quando
+    `estado` é "Pago pela empresa" ou "Reposto") e **Digit.** (calculado: verde quando há `ficheiro` ligado à
+    despesa). Dá para ver o estado de cada fatura sem abrir a ficha.
 - **/gestao/banco** — movimentos da conta do Millennium. Carrega-se o extrato em Excel (ou a folha de acerto
   `Acerto_Particular_Empresa_JustRuby.xlsx`, que traz o extrato classificado e as faturas); repetir períodos
   não duplica. Cada movimento tem tipo (Despesa, Receita Airbnb/Booking/direta, Reposição aos sócios, …),

@@ -250,6 +250,9 @@ alter table despesas add column if not exists cidade text;
 alter table despesas add column if not exists combustivel text;
 -- o que foi comprado nesta fatura, um item por linha (texto livre)
 alter table despesas add column if not exists itens text;
+-- confirmado no e-Fatura (Portal das Finanças) que esta fatura em concreto lá está; marcado à
+-- mão pelo Claude depois de verificar (não é calculado pelo site).
+alter table despesas add column if not exists at_confirmada_em timestamptz;
 create index if not exists movimentos_data on movimentos (data);
 
 -- regras para classificar os movimentos pelo texto da descrição

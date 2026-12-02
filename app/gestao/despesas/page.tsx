@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { atribuirCasaAcao, marcarFechoMesAcao, marcarPorReporAcao } from "../acoes-contas";
+import { atribuirCasaAcao, marcarAtDespesaAcao, marcarFechoMesAcao, marcarPorReporAcao } from "../acoes-contas";
 import { exigirSessao } from "../lib/acesso";
 import { MESES, dataPT, eur, hojeISO } from "../lib/calculos";
 import { CATEGORIAS, CORES_ESTADO, ESTADOS_DESPESA, GERAL, type Despesa, dedutivel } from "../lib/contas-comum";
@@ -262,8 +262,41 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         <p className="text-cinza">Nenhuma despesa com estes filtros.</p>
       ) : (
         <ul className="divide-y divide-black/5 overflow-hidden rounded-lg border border-black/5 bg-white shadow-sm">
-          {lista.map((d) => (
+          {lista.map((d) => {
+            // Pago pela empresa: diretamente (estado "Pago pela empresa") ou por reposição ao sócio que adiantou.
+            const pagoEmpresa = d.estado === "Pago pela empresa" || d.estado === "Reposto";
+            return (
             <li key={d.id} className="px-4 py-3 hover:bg-pedra/40">
+              <div className="mb-1.5 flex items-center gap-1.5">
+                <form action={marcarAtDespesaAcao} className="inline-flex">
+                  <input type="hidden" name="id" value={d.id} />
+                  <label
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      d.at_confirmada_em ? "bg-[#e3f1e5] text-[#1f5f2b]" : "border border-black/15 text-cinza"
+                    }`}
+                    title="Confirmado no e-Fatura da AT (verificado e marcado pelo Claude)"
+                  >
+                    <CheckboxAuto defaultChecked={Boolean(d.at_confirmada_em)} />
+                    AT
+                  </label>
+                </form>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    pagoEmpresa ? "bg-[#e3f1e5] text-[#1f5f2b]" : "border border-black/15 text-cinza"
+                  }`}
+                  title="Pago pela empresa (direto ou por reposição)"
+                >
+                  Empresa
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    d.ficheiro ? "bg-[#e3f1e5] text-[#1f5f2b]" : "border border-black/15 text-cinza"
+                  }`}
+                  title={d.ficheiro ? `Fatura digitalizada: ${d.ficheiro}` : "Ainda sem a fatura digitalizada"}
+                >
+                  Digit.
+                </span>
+              </div>
               <Link href={`/gestao/despesas/${d.id}`} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                 <div className="min-w-0">
                   <div className="truncate font-semibold">{d.fornecedor || "—"}</div>
@@ -291,7 +324,8 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                 </form>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
