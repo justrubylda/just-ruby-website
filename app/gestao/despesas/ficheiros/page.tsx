@@ -32,9 +32,12 @@ export default async function FicheirosDespesas() {
     despesas.filter((d) => d.ficheiro?.startsWith("blob:")).map((d) => [d.ficheiro!.slice(5), d])
   );
 
+  // Agrupa pelo mês da data da despesa (quando já reconhecida, pelo site ou à mão) — não pelo
+  // mês em que o ficheiro foi carregado, que pode ser diferente (ex.: uma fatura de novembro
+  // enviada em dezembro).
   const porMes = new Map<string, typeof blobs>();
   for (const b of blobs) {
-    const mes = b.pathname.split("/")[1] ?? "—";
+    const mes = despesaDoFicheiro.get(b.pathname)?.data?.slice(0, 7) || b.pathname.split("/")[1] || "—";
     porMes.set(mes, [...(porMes.get(mes) ?? []), b]);
   }
   const meses = [...porMes.keys()].sort().reverse();
@@ -57,7 +60,10 @@ export default async function FicheirosDespesas() {
             <section key={mes} className={cartao}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-display text-xl">{mes}</h2>
-                <a href={`/api/gestao/ficheiros-zip?mes=${mes}`} className={botao}>
+                <a
+                  href={`/api/gestao/ficheiros-zip?mes=${mes}&${lista.map((b) => `caminho=${encodeURIComponent(b.pathname)}`).join("&")}`}
+                  className={botao}
+                >
                   📦 Descarregar o mês em ZIP ({lista.length})
                 </a>
               </div>

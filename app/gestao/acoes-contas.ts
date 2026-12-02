@@ -1,9 +1,11 @@
 "use server";
 
+import { get } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
+import { camposDaFatura, textoDoFicheiro } from "./lib/extrairFatura";
 import { lerFicheiro } from "./lib/ficheiros";
 import { numero } from "./lib/importar";
 import { listarAlojamentos } from "./lib/reservas";
@@ -63,9 +65,26 @@ export async function conferirContasAcao(): Promise<RelatorioContas> {
 
 // ---------- despesas ----------
 
+/** Lê o ficheiro já carregado no Vercel Blob e tira dele, sem nenhuma IA (só leitura do texto
+ * do PDF ou OCR local da foto), os campos que der para reconhecer com confiança. Nunca atira
+ * erro: se algo falhar (ficheiro ilegível, sem texto, etc.) devolve tudo em branco e a despesa
+ * fica só com o ficheiro anexado, como antes. */
+async function camposDoFicheiroCarregado(caminho: string) {
+  try {
+    const ficheiro = await get(caminho, { access: "private" });
+    if (!ficheiro || ficheiro.statusCode !== 200) return null;
+    const bytes = new Uint8Array(await new Response(ficheiro.stream).arrayBuffer());
+    const texto = await textoDoFicheiro(bytes, ficheiro.blob.contentType || "");
+    return camposDaFatura(texto);
+  } catch {
+    return null;
+  }
+}
+
 /** Cria uma despesa "Pendente" por cada ficheiro já carregado para o Vercel Blob (foto tirada
- * ou ficheiro escolhido em "Tirar foto / ficheiro"), com a fatura já anexada — o Bruno só
- * precisa de abrir e completar fornecedor, total e categoria. */
+ * ou ficheiro escolhido em "Tirar foto / ficheiro"). O próprio site lê a fatura (texto do PDF
+ * ou OCR da foto, sem IA) e preenche já o que conseguir reconhecer com confiança — o Bruno só
+ * precisa de abrir e completar o que ficar em branco. */
 export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolean; criadas: number }> {
   await exigirSessao();
   let lista: { caminho: string; nome: string }[] = [];
@@ -77,8 +96,15 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
   let criadas = 0;
   for (const item of lista) {
     if (!item?.caminho || !String(item.caminho).startsWith("faturas-despesas/")) continue;
+    const campos = await camposDoFicheiroCarregado(item.caminho);
     await criarDespesa({
-      total: 0,
+      total: campos?.total ?? 0,
+      data: campos?.data ?? undefined,
+      fornecedor: campos?.fornecedor ?? undefined,
+      nif_fornecedor: campos?.nif_fornecedor ?? undefined,
+      documento: campos?.documento ?? undefined,
+      categoria: campos?.categoria ?? undefined,
+      cidade: campos?.cidade ?? undefined,
       pago_por: "Empresa",
       estado: "Pendente",
       nif_cliente: NIF_EMPRESA,
