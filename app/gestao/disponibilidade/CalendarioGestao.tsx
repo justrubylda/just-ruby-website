@@ -65,6 +65,7 @@ export default function CalendarioGestao({
   const [minimo, setMinimo] = useState("");
   const [bloqueioAberto, setBloqueioAberto] = useState<BloqueioSite | null>(null);
   const [reservaAberta, setReservaAberta] = useState<ReservaSite | null>(null);
+  const [infoAberta, setInfoAberta] = useState<{ iso: string; origem: Origem } | null>(null);
 
   const [erroPreco, acaoPreco, aEnviarPreco] = useActionState(marcarPrecoPeriodoAcao, null);
   const [erroBloqueio, acaoBloqueio, aEnviarBloqueio] = useActionState(marcarBloqueioAcao, null);
@@ -86,6 +87,7 @@ export default function CalendarioGestao({
       setChegada("");
       setPartida("");
       setReservaAberta(null);
+      setInfoAberta(null);
       setBloqueioAberto(b);
       return;
     }
@@ -95,13 +97,24 @@ export default function CalendarioGestao({
       setChegada("");
       setPartida("");
       setBloqueioAberto(null);
+      setInfoAberta(null);
       setReservaAberta(r);
       return;
     }
     const o = origemDoDia(iso);
     if (!aEscolherPartida || iso <= chegada) {
-      if (o) return; // dia ocupado não pode ser chegada
+      // Dia ocupado mas sem bloqueio nem reserva direta correspondente (p.ex. Airbnb/Booking,
+      // ou um dia de saída que calha a coincidir com o início de outra ocupação): nunca se
+      // fica em silêncio, mostra-se sempre o que é.
+      if (o) {
+        setBloqueioAberto(null);
+        setReservaAberta(null);
+        setInfoAberta({ iso, origem: o });
+        return;
+      }
       setBloqueioAberto(null);
+      setReservaAberta(null);
+      setInfoAberta(null);
       setChegada(iso);
       setPartida("");
       return;
@@ -240,6 +253,34 @@ export default function CalendarioGestao({
           </button>
         )}
       </div>
+
+      {infoAberta && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-ouro-escuro/30 bg-[#fdf8ee] p-4">
+          <p className="text-sm font-semibold">
+            {dataPT(infoAberta.iso)} já está ocupado
+            {infoAberta.origem === "booking"
+              ? " no Booking"
+              : infoAberta.origem.startsWith("airbnb")
+                ? " no Airbnb"
+                : ""}
+            .
+          </p>
+          <p className="text-sm text-cinza">
+            Para ver ou alterar, use{" "}
+            <Link href="/gestao/calendario" className="font-semibold underline underline-offset-2">
+              Calendário
+            </Link>
+            .
+          </p>
+          <button
+            type="button"
+            onClick={() => setInfoAberta(null)}
+            className="ml-auto text-sm font-semibold underline underline-offset-2"
+          >
+            Fechar
+          </button>
+        </div>
+      )}
 
       {bloqueioAberto && (
         <form action={apagarBloqueioDisponibilidadeAcao} className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-ouro-escuro/30 bg-[#fdf8ee] p-4">
