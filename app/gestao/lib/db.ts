@@ -240,6 +240,10 @@ alter table reservas add column if not exists recebido_confirmado boolean not nu
 -- o Bruno confirmou no site que os dados (nome/NIF/morada/datas) estão prontos para emitir a
 -- fatura; a tarefa agendada só emite no CentralGest as reservas com esta marca a true.
 alter table reservas add column if not exists pronta_faturar boolean not null default false;
+-- ficheiro (PDF/imagem) da fatura/FR e do recibo, emitidos no CentralGest Cloud e guardados no
+-- Vercel Blob como "blob:<caminho>" (mesma convenção do campo "ficheiro" em despesas).
+alter table reservas add column if not exists fatura_ficheiro text;
+alter table reservas add column if not exists recibo_ficheiro text;
 -- IVA que se pode deduzir, quando não é o IVA todo da fatura (ex.: viatura a GPL, 50%)
 alter table despesas add column if not exists iva_dedutivel numeric(12,2);
 -- localidade da compra (filtro nas despesas, para as associar a um alojamento)

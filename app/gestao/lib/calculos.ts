@@ -24,6 +24,10 @@ export type Reserva = {
   taxa_iva: number;
   fatura: string | null;
   recibo: string | null;
+  /** Ficheiro (PDF/imagem) da fatura/FR, guardado no Vercel Blob como "blob:<caminho>". */
+  fatura_ficheiro?: string | null;
+  /** Ficheiro (PDF/imagem) do recibo, guardado no Vercel Blob como "blob:<caminho>". */
+  recibo_ficheiro?: string | null;
   notas: string | null;
   origem: string | null;
   fonte: string | null;

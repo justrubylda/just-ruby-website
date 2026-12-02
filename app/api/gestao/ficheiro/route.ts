@@ -1,17 +1,20 @@
 import { get } from "@vercel/blob";
 import { temSessao } from "@/app/gestao/lib/acesso";
 
-// Serve uma fatura guardada no Vercel Blob (loja privada: precisa de autenticação para
+// Serve um ficheiro guardado no Vercel Blob (loja privada: precisa de autenticação para
 // ler). Só quem tem sessão aberta na gestão é que consegue ver o ficheiro — o link
-// "📎 Ver fatura" nas despesas passa sempre por aqui, nunca pela URL direta do Blob.
+// "📎 Ver fatura" nas despesas e o "Ver fatura/recibo" nas reservas passam sempre por
+// aqui, nunca pela URL direta do Blob.
 // Com ?download=1 força o descarregamento (Content-Disposition: attachment) em vez de
 // abrir no browser.
+const PREFIXOS_PERMITIDOS = ["faturas-despesas/", "faturas-cg/"];
+
 export async function GET(request: Request) {
   if (!(await temSessao())) return new Response("Não autorizado", { status: 401 });
 
   const params = new URL(request.url).searchParams;
   const caminho = params.get("caminho");
-  if (!caminho || !caminho.startsWith("faturas-despesas/")) return new Response("Pedido inválido", { status: 400 });
+  if (!caminho || !PREFIXOS_PERMITIDOS.some((p) => caminho.startsWith(p))) return new Response("Pedido inválido", { status: 400 });
 
   const ficheiro = await get(caminho, { access: "private" });
   if (!ficheiro || ficheiro.statusCode !== 200) return new Response("Não encontrado", { status: 404 });

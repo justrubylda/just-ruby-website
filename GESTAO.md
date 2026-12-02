@@ -76,6 +76,15 @@ estão certos, fica marcada `pronta_faturar` e uma tarefa agendada no portátil 
 integrado, sessão do CentralGest já aberta) emite sozinha a FR 2.1/FT correspondente e escreve
 o número de volta na reserva — sem precisar de autorização por mensagem a cada lote.
 
+Além do número, o próprio ficheiro (PDF/imagem) da fatura ou do recibo emitido no CentralGest
+pode ficar anexado à reserva: na ficha da reserva (`/gestao/reservas/<id>`), junto dos campos
+**Nº Fatura** e **Nº Recibo**, há um botão "📎 Anexar ficheiro" assim que o número está
+preenchido — carrega direto para o Vercel Blob (`faturas-cg/`, privado) e fica com uma
+ligação "📎 Ver fatura/recibo" para abrir ou apagar. Guardado nos campos `fatura_ficheiro` e
+`recibo_ficheiro` da reserva, como `blob:<caminho>` (mesma convenção dos ficheiros de
+despesas). Serve-se sempre por `/api/gestao/ficheiro` (exige sessão), nunca pela URL direta
+do Blob.
+
 ## Despesas, banco e resumo
 
 - **/gestao/despesas** — faturas de fornecedores: data, fornecedor, NIFs, nº, casa, categoria, total, IVA,

@@ -2,7 +2,8 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { guardarReserva } from "../acoes";
-import { PLATAFORMAS, TAXAS_IVA, calcular, descricaoFatura, eur, pct, type Alojamento, type Reserva } from "../lib/calculos";
+import { PLATAFORMAS, TAXAS_IVA, calcular, descricaoFatura, eur, pct, semFatura, type Alojamento, type Reserva } from "../lib/calculos";
+import AnexarDocCG from "./AnexarDocCG";
 import Copiar from "./Copiar";
 import { Etiqueta, botao, campo, rotulo } from "./ui";
 
@@ -213,8 +214,23 @@ export default function FormReserva({
               SEM FATURA
             </button>
           </div>
+          {reserva.id && v.fatura && !semFatura(v.fatura) && (
+            <AnexarDocCG reservaId={reserva.id} campo="fatura" doc={v.fatura} ficheiro={reserva.fatura_ficheiro} />
+          )}
         </label>
-        <Campo nome="recibo" texto="Nº Recibo" v={v} set={set} />
+        <label className="block">
+          <span className={rotulo}>Nº Recibo</span>
+          <input
+            name="recibo"
+            type="text"
+            value={v.recibo ?? ""}
+            onChange={(e) => set("recibo", e.target.value)}
+            className={campo}
+          />
+          {reserva.id && v.recibo && (
+            <AnexarDocCG reservaId={reserva.id} campo="recibo" doc={v.recibo} ficheiro={reserva.recibo_ficheiro} />
+          )}
+        </label>
         <label className="col-span-2 block">
           <span className={rotulo}>Notas</span>
           <textarea name="notas" rows={2} value={v.notas ?? ""} onChange={(e) => set("notas", e.target.value)} className={campo} />

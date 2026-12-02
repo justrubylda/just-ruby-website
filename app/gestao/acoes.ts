@@ -253,6 +253,38 @@ export async function confirmarFaturaAcao(f: FormData) {
   revalidatePath("/gestao", "layout");
 }
 
+/**
+ * Anexa (ou substitui) o ficheiro (PDF/imagem) da fatura ou do recibo emitidos no
+ * CentralGest, já carregado para o Vercel Blob por UploadDocCG. "campo" é "fatura" ou
+ * "recibo" (pedido do Bruno, 02/12/2026: guardar no site os documentos do CentralGest).
+ */
+export async function anexarFicheiroCGAcao(f: FormData) {
+  await exigirSessao();
+  const id = num(f, "id");
+  const campo = txt(f, "campo");
+  const caminho = txt(f, "caminho");
+  if (!id || !caminho || (campo !== "fatura" && campo !== "recibo")) return;
+  await atualizarReserva(id, { [`${campo}_ficheiro`]: `blob:${caminho}` } as NovaReserva);
+  revalidatePath("/gestao", "layout");
+}
+
+/** Apaga o ficheiro anexado (fatura ou recibo) de uma reserva, no Blob e na base de dados. */
+export async function apagarFicheiroCGAcao(f: FormData) {
+  await exigirSessao();
+  const id = num(f, "id");
+  const campo = txt(f, "campo");
+  const caminho = txt(f, "caminho");
+  if (!id || !caminho || (campo !== "fatura" && campo !== "recibo")) return;
+  const { del } = await import("@vercel/blob");
+  try {
+    await del(caminho);
+  } catch {
+    // já pode ter sido apagado; não impede de limpar a referência na reserva
+  }
+  await atualizarReserva(id, { [`${campo}_ficheiro`]: null } as NovaReserva);
+  revalidatePath("/gestao", "layout");
+}
+
 // ---------- conferência com o CentralGest ----------
 
 export type ResultadoCG = { ok: boolean; texto: string };
