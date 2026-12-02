@@ -68,7 +68,7 @@ export async function conferirContasAcao(): Promise<RelatorioContas> {
  * precisa de abrir e completar fornecedor, total e categoria. */
 export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolean; criadas: number }> {
   await exigirSessao();
-  let lista: { url: string; nome: string }[] = [];
+  let lista: { caminho: string; nome: string }[] = [];
   try {
     lista = JSON.parse(String(f.get("ficheiros") ?? "[]"));
   } catch {
@@ -76,13 +76,13 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
   }
   let criadas = 0;
   for (const item of lista) {
-    if (!item?.url || !String(item.url).startsWith("https://")) continue;
+    if (!item?.caminho || !String(item.caminho).startsWith("faturas-despesas/")) continue;
     await criarDespesa({
       total: 0,
       pago_por: "Empresa",
       estado: "Pendente",
       nif_cliente: NIF_EMPRESA,
-      ficheiro: item.url,
+      ficheiro: `blob:${item.caminho}`,
       notas: item.nome ? `Ficheiro enviado do site: ${item.nome}` : null,
       origem: "upload",
     });

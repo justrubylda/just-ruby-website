@@ -81,9 +81,9 @@ export default async function EditarDespesa({ params }: { params: Promise<{ id: 
             </div>
           </dl>
           {d.ficheiro &&
-            (d.ficheiro.startsWith("https://") ? (
+            (d.ficheiro.startsWith("blob:") ? (
               <a
-                href={d.ficheiro}
+                href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(d.ficheiro.slice(5))}`}
                 target="_blank"
                 rel="noreferrer"
                 className="shrink-0 text-xs text-ouro underline hover:no-underline"

@@ -25,17 +25,17 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
     if (!ficheiros.length) return;
     setErro(null);
 
-    const enviados: { url: string; nome: string }[] = [];
+    const enviados: { caminho: string; nome: string }[] = [];
     try {
       for (const original of ficheiros) {
         setAEnviar(ficheiros.length > 1 ? `A enviar ${enviados.length + 1} de ${ficheiros.length}…` : "A enviar…");
         const ficheiro = await comprimirImagem(original);
         const pasta = new Date().toISOString().slice(0, 7);
         const blob = await upload(`faturas-despesas/${pasta}/${Date.now()}-${nomeSeguro(ficheiro.name)}`, ficheiro, {
-          access: "public",
+          access: "private",
           handleUploadUrl: "/api/gestao/upload-despesa",
         });
-        enviados.push({ url: blob.url, nome: original.name });
+        enviados.push({ caminho: blob.pathname, nome: original.name });
       }
       const fd = new FormData();
       fd.set("ficheiros", JSON.stringify(enviados));

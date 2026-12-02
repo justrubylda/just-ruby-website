@@ -294,7 +294,11 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
                   className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                     d.ficheiro ? "bg-[#e3f1e5] text-[#1f5f2b]" : "border border-black/15 text-cinza"
                   }`}
-                  title={d.ficheiro ? `Fatura digitalizada: ${d.ficheiro}` : "Ainda sem a fatura digitalizada"}
+                  title={
+                    d.ficheiro
+                      ? `Fatura digitalizada: ${d.ficheiro.startsWith("blob:") ? "ficheiro enviado no site" : d.ficheiro}`
+                      : "Ainda sem a fatura digitalizada"
+                  }
                 >
                   Digit.
                 </span>

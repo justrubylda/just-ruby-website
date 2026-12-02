@@ -142,17 +142,23 @@ export default function FormDespesa({
         <label className="block sm:col-span-2">
           <span className={rotulo}>Ficheiro (fatura digitalizada)</span>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <input
-              name="ficheiro"
-              value={ficheiro}
-              onChange={(e) => setFicheiro(e.target.value)}
-              placeholder="08_Faturas Despesas Ago26/…pdf (ou envie um ficheiro)"
-              className={`${campo} mt-0 flex-1 basis-56`}
-            />
-            {ficheiro.startsWith("https://") && (
-              <a href={ficheiro} target="_blank" rel="noreferrer" className="shrink-0 text-sm text-ouro underline hover:no-underline">
-                📎 Ver
+            <input type="hidden" name="ficheiro" value={ficheiro} />
+            {ficheiro.startsWith("blob:") ? (
+              <a
+                href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(ficheiro.slice(5))}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-ouro underline hover:no-underline"
+              >
+                📎 Ver fatura anexada
               </a>
+            ) : (
+              <input
+                value={ficheiro}
+                onChange={(e) => setFicheiro(e.target.value)}
+                placeholder="08_Faturas Despesas Ago26/…pdf (ou envie um ficheiro)"
+                className={`${campo} mt-0 flex-1 basis-56`}
+              />
             )}
             <label htmlFor={idFicheiro} className={`${botaoSec} shrink-0 cursor-pointer text-xs ${aEnviarFicheiro ? "pointer-events-none opacity-50" : ""}`}>
               {aEnviarFicheiro ? "A enviar…" : ficheiro ? "Substituir" : "📷 Tirar foto / ficheiro"}
@@ -174,10 +180,10 @@ export default function FormDespesa({
                   const pasta = new Date().toISOString().slice(0, 7);
                   const nomeSeguro = ficheiroFinal.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]+/g, "_");
                   const blob = await upload(`faturas-despesas/${pasta}/${Date.now()}-${nomeSeguro}`, ficheiroFinal, {
-                    access: "public",
+                    access: "private",
                     handleUploadUrl: "/api/gestao/upload-despesa",
                   });
-                  setFicheiro(blob.url);
+                  setFicheiro(`blob:${blob.pathname}`);
                 } catch (err) {
                   setErroFicheiro((err as Error).message || "Não consegui enviar o ficheiro.");
                 } finally {
