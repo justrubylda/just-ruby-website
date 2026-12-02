@@ -73,12 +73,13 @@ export default function CalendarioGestao({
 
   function clicar(iso: string) {
     if (iso < hoje) return;
-    if (!chegada) {
-      const b = bloqueioNoDia(iso);
-      if (b) {
-        setBloqueioAberto(b);
-        return;
-      }
+    // Um dia bloqueado no site abre sempre o desbloqueio, mesmo a meio de uma seleção.
+    const b = bloqueioNoDia(iso);
+    if (b) {
+      setChegada("");
+      setPartida("");
+      setBloqueioAberto(b);
+      return;
     }
     const o = origemDoDia(iso);
     if (!aEscolherPartida || iso <= chegada) {
