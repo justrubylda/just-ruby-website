@@ -144,14 +144,22 @@ export default function FormDespesa({
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <input type="hidden" name="ficheiro" value={ficheiro} />
             {ficheiro.startsWith("blob:") ? (
-              <a
-                href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(ficheiro.slice(5))}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm text-ouro underline hover:no-underline"
-              >
-                📎 Ver fatura anexada
-              </a>
+              <span className="flex items-center gap-2 text-sm">
+                <a
+                  href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(ficheiro.slice(5))}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-ouro underline hover:no-underline"
+                >
+                  📎 Ver fatura anexada
+                </a>
+                <a
+                  href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(ficheiro.slice(5))}&download=1`}
+                  className="text-ouro underline hover:no-underline"
+                >
+                  📥 Descarregar
+                </a>
+              </span>
             ) : (
               <input
                 value={ficheiro}

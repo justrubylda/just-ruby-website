@@ -82,14 +82,22 @@ export default async function EditarDespesa({ params }: { params: Promise<{ id: 
           </dl>
           {d.ficheiro &&
             (d.ficheiro.startsWith("blob:") ? (
-              <a
-                href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(d.ficheiro.slice(5))}`}
-                target="_blank"
-                rel="noreferrer"
-                className="shrink-0 text-xs text-ouro underline hover:no-underline"
-              >
-                📎 Ver fatura digitalizada
-              </a>
+              <span className="flex shrink-0 items-center gap-2 text-xs">
+                <a
+                  href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(d.ficheiro.slice(5))}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-ouro underline hover:no-underline"
+                >
+                  📎 Ver fatura digitalizada
+                </a>
+                <a
+                  href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(d.ficheiro.slice(5))}&download=1`}
+                  className="text-ouro underline hover:no-underline"
+                >
+                  📥 Descarregar
+                </a>
+              </span>
             ) : (
               <span className="shrink-0 text-xs text-cinza" title={d.ficheiro}>
                 📎 {d.ficheiro.split("/").pop()}

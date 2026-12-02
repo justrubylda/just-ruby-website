@@ -126,6 +126,9 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
           <Link href="/gestao/despesas/nova" className={botaoSec}>
             + Nova despesa
           </Link>
+          <Link href="/gestao/despesas/ficheiros" className={botaoSec}>
+            📁 Ver ficheiros
+          </Link>
           <UploadDespesa />
         </div>
       </div>
