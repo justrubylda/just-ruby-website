@@ -1,14 +1,38 @@
 import Link from "next/link";
-import { atribuirCasaAcao, marcarPorReporAcao } from "../acoes-contas";
+import { atribuirCasaAcao, marcarFechoMesAcao, marcarPorReporAcao } from "../acoes-contas";
 import { exigirSessao } from "../lib/acesso";
 import { MESES, dataPT, eur, hojeISO } from "../lib/calculos";
 import { CATEGORIAS, CORES_ESTADO, ESTADOS_DESPESA, GERAL, type Despesa, dedutivel } from "../lib/contas-comum";
-import { listarDespesas, listarMovimentos } from "../lib/contas";
+import { listarDespesas, listarFechoMeses, listarMovimentos, type FechoMes, type PassoFechoMes } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
 import { listarAlojamentos } from "../lib/reservas";
+import { CheckboxAuto } from "../componentes/CheckboxAuto";
 import { SelectAuto } from "../componentes/Filtros";
 import FormContas from "../componentes/FormContas";
 import { SemBaseDados, Titulo, botao, botaoSec, campo, cartao } from "../componentes/ui";
+
+const PASSOS_FECHO: { passo: PassoFechoMes; titulo: string; descricao: string }[] = [
+  {
+    passo: "at",
+    titulo: "Comparado com o e-Fatura (AT)",
+    descricao: "Verificado no Portal das Finanças se há faturas destes fornecedores ainda por importar.",
+  },
+  {
+    passo: "digitalizado",
+    titulo: "Faturas digitalizadas",
+    descricao: "Todas as faturas do mês digitalizadas e guardadas na pasta do OneDrive desse mês.",
+  },
+  {
+    passo: "banco",
+    titulo: "Conferido com o extrato (Millennium)",
+    descricao: "O que foi pago pela empresa confere com o extrato do Millennium bcp desse mês.",
+  },
+];
+
+function nomeMes(mes: string) {
+  const [a, m] = mes.split("-");
+  return `${MESES[Number(m) - 1]} ${a}`;
+}
 
 export const maxDuration = 60;
 
@@ -17,7 +41,12 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
   const hoje = hojeISO();
-  const [todas, als, movs] = await Promise.all([listarDespesas(), listarAlojamentos(), listarMovimentos()]);
+  const [todas, als, movs, fechos] = await Promise.all([
+    listarDespesas(),
+    listarAlojamentos(),
+    listarMovimentos(),
+    listarFechoMeses(),
+  ]);
   const anos = [...new Set(todas.map((d) => d.data?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
   if (!anos.includes(hoje.slice(0, 4))) anos.unshift(hoje.slice(0, 4));
   const ano = sp.ano ?? hoje.slice(0, 4);
@@ -58,6 +87,24 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   const semFaturaBanco = movs.filter(
     (m) => m.montante < 0 && m.classe === "Despesa" && m.categoria !== "Banco" && !despDoMov.has(m.id)
   );
+
+  // Fecho do mês: três passos manuais (fora do que o site calcula sozinho). Por omissão mostra o
+  // mês passado (o que normalmente se está a fechar nos primeiros dias do mês seguinte).
+  const mesPassado = (() => {
+    const [a, m] = hoje.slice(0, 7).split("-").map(Number);
+    const d = new Date(Date.UTC(a, m - 2, 1));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  })();
+  const mesesComDados = [...new Set([...todas.map((d) => d.data?.slice(0, 7)), ...movs.map((m) => m.data.slice(0, 7))].filter(Boolean) as string[])];
+  const mesesFecho = [...new Set([hoje.slice(0, 7), mesPassado, ...mesesComDados])].sort().reverse().slice(0, 18);
+  const mesFecho = mesesFecho.includes(sp.fecho ?? "") ? (sp.fecho as string) : mesPassado;
+  const fechoMes: FechoMes = fechos.find((f) => f.mes === mesFecho) ?? {
+    mes: mesFecho,
+    at_conferido_em: null,
+    digitalizado_em: null,
+    banco_conferido_em: null,
+  };
+
   const filtros = new URLSearchParams({ tipo: "despesas", ano, mes, casa, categoria, estado, cidade, q: sp.q ?? "" }).toString();
   // cidades das despesas do ano escolhido, as mais frequentes primeiro
   const contaCidades = new Map<string, number>();
@@ -106,6 +153,43 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
           </div>
         </Link>
       </div>
+
+      <section className={cartao}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-xl">Fecho do mês</h2>
+          <form className="flex items-end gap-2">
+            <input type="hidden" name="ano" value={ano} />
+            <input type="hidden" name="mes" value={mes} />
+            <SelectAuto
+              name="fecho"
+              rotulo="Mês a fechar"
+              value={mesFecho}
+              opcoes={mesesFecho.map((m) => ({ valor: m, texto: nomeMes(m) }))}
+            />
+          </form>
+        </div>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-3">
+          {PASSOS_FECHO.map(({ passo, titulo, descricao }) => {
+            const campoData = (
+              { at: fechoMes.at_conferido_em, digitalizado: fechoMes.digitalizado_em, banco: fechoMes.banco_conferido_em } as const
+            )[passo];
+            return (
+              <li key={passo} className="rounded-lg border border-black/10 p-3">
+                <form action={marcarFechoMesAcao}>
+                  <input type="hidden" name="mes" value={mesFecho} />
+                  <input type="hidden" name="passo" value={passo} />
+                  <label className="flex items-start gap-2 text-sm font-semibold">
+                    <CheckboxAuto defaultChecked={Boolean(campoData)} />
+                    {titulo}
+                  </label>
+                </form>
+                <p className="mt-1 text-xs text-cinza">{descricao}</p>
+                <p className="mt-1 text-xs text-cinza">{campoData ? `Feito em ${dataPT(campoData.slice(0, 10))}` : "Por fazer"}</p>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
       <form className="grid grid-cols-2 gap-3 sm:grid-cols-7">
         <SelectAuto name="ano" rotulo="Ano" value={ano} opcoes={["Todos", ...anos].map((a) => ({ valor: a, texto: a }))} />

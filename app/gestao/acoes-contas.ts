@@ -18,6 +18,8 @@ import {
   criarRegra,
   folhaDeTexto,
   importarContas,
+  marcarFechoMes,
+  type PassoFechoMes,
   type RelatorioContas,
 } from "./lib/contas";
 import { CLASSES, ESTADOS_DESPESA, GERAL, NIF_EMPRESA, RECEBIDO_POR, sugerirTextoRegra, type Classe, type EstadoDespesa } from "./lib/contas-comum";
@@ -122,6 +124,18 @@ export async function atribuirCasaAcao(f: FormData) {
   const s = sql();
   if (todas) await s`update despesas set casa = ${casa}, atualizado_em = now() where id in ${s(ids)}`;
   else await s`update despesas set casa = ${casa}, atualizado_em = now() where id in ${s(ids)} and casa is null`;
+  atualizar();
+}
+
+const PASSOS_FECHO: readonly PassoFechoMes[] = ["at", "digitalizado", "banco"];
+
+/** Fecho mensal das despesas: marcar/desmarcar um dos três passos manuais (AT, digitalização, banco). */
+export async function marcarFechoMesAcao(f: FormData) {
+  await exigirSessao();
+  const mes = txt(f, "mes");
+  const passo = String(f.get("passo"));
+  if (!mes || !/^\d{4}-\d{2}$/.test(mes) || !(PASSOS_FECHO as readonly string[]).includes(passo)) return;
+  await marcarFechoMes(mes, passo as PassoFechoMes, f.get("feito") === "on");
   atualizar();
 }
 

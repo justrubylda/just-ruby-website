@@ -298,6 +298,14 @@ create table if not exists deslocacoes_meses (
   movimento_id integer,
   primary key (mes, pessoa)
 );
+-- fecho mensal das despesas: três passos manuais (fora do que o site calcula sozinho) marcados
+-- pelo Bruno, cada um com a data/hora em que o marcou (null = ainda não feito).
+create table if not exists despesas_meses (
+  mes text not null primary key,
+  at_conferido_em timestamptz,
+  digitalizado_em timestamptz,
+  banco_conferido_em timestamptz
+);
 `;
 
 /** Cria as tabelas na primeira utilização (não apaga nada se já existirem). */

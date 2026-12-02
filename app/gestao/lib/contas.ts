@@ -192,6 +192,36 @@ export async function obterDespesa(id: number): Promise<Despesa | null> {
   return (d as unknown as Despesa) ?? null;
 }
 
+// ---------- fecho mensal das despesas (AT, digitalização, banco) ----------
+
+export type PassoFechoMes = "at" | "digitalizado" | "banco";
+export type FechoMes = {
+  mes: string;
+  at_conferido_em: string | null;
+  digitalizado_em: string | null;
+  banco_conferido_em: string | null;
+};
+const COLUNA_PASSO: Record<PassoFechoMes, string> = {
+  at: "at_conferido_em",
+  digitalizado: "digitalizado_em",
+  banco: "banco_conferido_em",
+};
+
+export async function listarFechoMeses(): Promise<FechoMes[]> {
+  await garantirTabelas();
+  return (await sql()`select mes, at_conferido_em::text, digitalizado_em::text, banco_conferido_em::text
+    from despesas_meses`) as unknown as FechoMes[];
+}
+
+/** Marca (ou desmarca) um dos três passos do fecho de um mês ("AAAA-MM"). */
+export async function marcarFechoMes(mes: string, passo: PassoFechoMes, feito: boolean) {
+  await garantirTabelas();
+  const coluna = COLUNA_PASSO[passo];
+  const s = sql();
+  await s`insert into despesas_meses (mes) values (${mes}) on conflict (mes) do nothing`;
+  await s.unsafe(`update despesas_meses set ${coluna} = ${feito ? "now()" : "null"} where mes = $1`, [mes]);
+}
+
 function chaveDespesa(d: NovaDespesa) {
   const doc = normalizar(d.documento);
   const nif = (d.nif_fornecedor ?? "").replace(/\D/g, "");
