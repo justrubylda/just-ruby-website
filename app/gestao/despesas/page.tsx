@@ -156,7 +156,13 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
 
       <section className={cartao}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-xl">Fecho do mês</h2>
+          <div>
+            <h2 className="font-display text-xl">Fecho do mês</h2>
+            <p className="mt-1 text-xs text-cinza">
+              O site não confirma estes três passos sozinho — é o Claude quem verifica (AT, pasta do mês no OneDrive, extrato) e
+              marca aqui depois de o fazer.
+            </p>
+          </div>
           <form className="flex items-end gap-2">
             <input type="hidden" name="ano" value={ano} />
             <input type="hidden" name="mes" value={mes} />
