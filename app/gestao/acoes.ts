@@ -491,3 +491,43 @@ export async function guardarComissoesAcao(_: string | null, f: FormData): Promi
   revalidatePath("/gestao/precos");
   return "ok";
 }
+
+// ---------- disponibilidade: calendário único com preço e bloqueio por casa ----------
+// (/gestao/disponibilidade: clica-se num dia livre, depois no dia de saída, e marca-se
+// o preço dessas noites ou bloqueiam-se, como no calendário de anfitrião do Airbnb)
+
+export async function marcarPrecoPeriodoAcao(_: string | null, f: FormData): Promise<string | null> {
+  await exigirSessao();
+  const al = txt(f, "al");
+  const inicio = data(f, "inicio");
+  const fim = data(f, "fim");
+  const preco = euro(f, "preco");
+  const minimo = num(f, "noites_min");
+  if (!al || !Object.values(AL_DO_SLUG).includes(al)) return "Escolha a casa.";
+  if (!inicio || !fim || fim <= inicio) return "Escolha as datas no calendário.";
+  if (preco == null || preco <= 0) return "Indique o preço por noite.";
+  if (minimo != null && (!Number.isInteger(minimo) || minimo < 1 || minimo > 30)) return "O mínimo de noites vai de 1 a 30.";
+  await criarPeriodo({ al, nome: null, inicio, fim, preco, noites_min: minimo });
+  revalidarDisponibilidade();
+  redirect("/gestao/disponibilidade?preco=1");
+}
+
+export async function marcarBloqueioAcao(_: string | null, f: FormData): Promise<string | null> {
+  await exigirSessao();
+  const al = txt(f, "al");
+  const inicio = data(f, "inicio");
+  const fim = data(f, "fim");
+  if (!al || !Object.values(AL_DO_SLUG).includes(al)) return "Escolha a casa.";
+  if (!inicio || !fim || fim <= inicio) return "Escolha as datas no calendário.";
+  await criarBloqueio({ al, inicio, fim, motivo: null });
+  revalidarDisponibilidade();
+  redirect("/gestao/disponibilidade?bloqueado=1");
+}
+
+export async function apagarBloqueioDisponibilidadeAcao(f: FormData) {
+  await exigirSessao();
+  const id = num(f, "id");
+  if (id) await apagarBloqueio(id);
+  revalidarDisponibilidade();
+  redirect("/gestao/disponibilidade?desbloqueado=1");
+}
