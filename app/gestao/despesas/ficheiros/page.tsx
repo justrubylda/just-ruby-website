@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { list } from "@vercel/blob";
+import { apagarFicheiroAcao } from "../../acoes-contas";
 import { exigirSessao } from "../../lib/acesso";
 import { dataPT } from "../../lib/calculos";
 import { listarDespesas } from "../../lib/contas";
 import { temBaseDados } from "../../lib/db";
+import BotaoApagar from "../../componentes/BotaoApagar";
 import { SemBaseDados, Titulo, botao, botaoSec, cartao } from "../../componentes/ui";
 
 export const maxDuration = 60;
@@ -100,6 +102,18 @@ export default async function FicheirosDespesas() {
                         >
                           📥 Descarregar
                         </a>
+                        <form action={apagarFicheiroAcao} className="inline">
+                          <input type="hidden" name="caminho" value={b.pathname} />
+                          {d && <input type="hidden" name="despesa_id" value={d.id} />}
+                          <BotaoApagar
+                            texto="🗑 Apagar"
+                            confirmacao={
+                              d
+                                ? `Apagar o ficheiro e a despesa ligada (${d.fornecedor || `#${d.id}`})? Não dá para desfazer.`
+                                : "Apagar este ficheiro? Não dá para desfazer."
+                            }
+                          />
+                        </form>
                       </div>
                     </li>
                   );

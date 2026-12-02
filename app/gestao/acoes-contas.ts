@@ -1,6 +1,6 @@
 "use server";
 
-import { get } from "@vercel/blob";
+import { del, get } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
@@ -20,8 +20,10 @@ import {
   criarRegra,
   folhaDeTexto,
   importarContas,
+  listarDespesas,
   marcarAtDespesa,
   marcarFechoMes,
+  obterDespesa,
   type PassoFechoMes,
   type RelatorioContas,
 } from "./lib/contas";
@@ -156,12 +158,51 @@ export async function guardarDespesaAcao(_: string | null, f: FormData): Promise
   redirect(`/gestao/despesas?ano=${(dados.data ?? "").slice(0, 4) || "Todos"}`);
 }
 
+/** Apaga o ficheiro anexado a uma despesa no Vercel Blob. Nunca atira erro — se o ficheiro já
+ * não existir (ou o caminho for inválido), ignora, para não impedir o resto. */
+async function apagarFicheiroBlob(caminho: string | null | undefined) {
+  if (!caminho || !caminho.startsWith("faturas-despesas/")) return;
+  try {
+    await del(caminho);
+  } catch {
+    // já não existia no Blob — não é motivo para falhar
+  }
+}
+
 export async function apagarDespesaAcao(f: FormData) {
   await exigirSessao();
   const id = num(f, "id");
-  if (id) await apagarDespesa(id);
+  if (id) {
+    const d = await obterDespesa(id);
+    if (d?.ficheiro?.startsWith("blob:")) await apagarFicheiroBlob(d.ficheiro.slice(5));
+    await apagarDespesa(id);
+  }
   atualizar();
   redirect("/gestao/despesas");
+}
+
+/** Apaga de vez um ficheiro de fatura carregado pelo site (Vercel Blob) e, junto com ele, a
+ * despesa a que estiver ligado — ficheiro e despesa andam sempre a par. Usada na lista
+ * "Ficheiros das faturas" (`/gestao/despesas/ficheiros`), onde pode não haver despesa (ficheiro
+ * "sem despesa associada"): nesse caso só apaga o ficheiro. Usada também na página de cada
+ * despesa (com "redirecionar", já que a despesa deixa de existir depois). */
+export async function apagarFicheiroAcao(f: FormData) {
+  await exigirSessao();
+  const caminho = txt(f, "caminho");
+  const redirecionar = txt(f, "redirecionar");
+  if (!caminho || !caminho.startsWith("faturas-despesas/")) {
+    if (redirecionar) redirect(redirecionar);
+    return;
+  }
+  let despesaId = num(f, "despesa_id");
+  if (!despesaId) {
+    const despesas = await listarDespesas();
+    despesaId = despesas.find((d) => d.ficheiro === `blob:${caminho}`)?.id ?? null;
+  }
+  if (despesaId) await apagarDespesa(despesaId);
+  await apagarFicheiroBlob(caminho);
+  atualizar();
+  if (redirecionar) redirect(redirecionar);
 }
 
 /** Despesa sem pagamento no banco: foi paga por um sócio e a empresa tem de a repor. */

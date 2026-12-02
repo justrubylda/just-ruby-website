@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apagarDespesaAcao } from "../../acoes-contas";
+import { apagarDespesaAcao, apagarFicheiroAcao } from "../../acoes-contas";
 import { exigirSessao } from "../../lib/acesso";
 import { dataPT, eur } from "../../lib/calculos";
 import { CORES_ESTADO, GERAL } from "../../lib/contas-comum";
@@ -97,6 +97,15 @@ export default async function EditarDespesa({ params }: { params: Promise<{ id: 
                 >
                   📥 Descarregar
                 </a>
+                <form action={apagarFicheiroAcao} className="inline">
+                  <input type="hidden" name="caminho" value={d.ficheiro.slice(5)} />
+                  <input type="hidden" name="despesa_id" value={d.id} />
+                  <input type="hidden" name="redirecionar" value="/gestao/despesas" />
+                  <BotaoApagar
+                    texto="🗑 Apagar ficheiro e despesa"
+                    confirmacao="Apagar o ficheiro e esta despesa inteira (dados, categoria, ligação ao banco se houver)? Não dá para desfazer."
+                  />
+                </form>
               </span>
             ) : (
               <span className="shrink-0 text-xs text-cinza" title={d.ficheiro}>
