@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { upload } from "@vercel/blob/client";
+import { useActionState, useId, useState } from "react";
 import { guardarDespesaAcao } from "../acoes-contas";
 import { eur } from "../lib/calculos";
 import { CATEGORIAS, ESTADOS_DESPESA, NIF_EMPRESA, NOMES_LOCALIDADES, PAGO_POR, TIPOS_COMBUSTIVEL, type Despesa } from "../lib/contas-comum";
-import { botao, campo, rotulo } from "./ui";
+import { comprimirImagem } from "./comprimirImagem";
+import { botao, botaoSec, campo, rotulo } from "./ui";
 
 const num = (s: string) => {
   const t = s.replace(/\s|€/g, "");
@@ -28,6 +30,10 @@ export default function FormDespesa({
   const [iva, setIva] = useState(paraTexto(despesa.iva));
   const [pagoPor, setPagoPor] = useState(despesa.pago_por ?? "Empresa");
   const [categoria, setCategoria] = useState(despesa.categoria ?? "");
+  const [ficheiro, setFicheiro] = useState(despesa.ficheiro ?? "");
+  const [aEnviarFicheiro, setAEnviarFicheiro] = useState(false);
+  const [erroFicheiro, setErroFicheiro] = useState<string | null>(null);
+  const idFicheiro = useId();
   const t = num(total);
   const i = num(iva);
   // função (não componente) para os inputs não se recriarem a cada letra escrita no total/IVA
@@ -133,7 +139,58 @@ export default function FormDespesa({
             ))}
           </select>
         </label>
-        {C({ nome: "ficheiro", texto: "Ficheiro (pasta do OneDrive)", placeholder: "08_Faturas Despesas Ago26/…pdf" })}
+        <label className="block sm:col-span-2">
+          <span className={rotulo}>Ficheiro (fatura digitalizada)</span>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <input
+              name="ficheiro"
+              value={ficheiro}
+              onChange={(e) => setFicheiro(e.target.value)}
+              placeholder="08_Faturas Despesas Ago26/…pdf (ou envie um ficheiro)"
+              className={`${campo} mt-0 flex-1 basis-56`}
+            />
+            {ficheiro.startsWith("https://") && (
+              <a href={ficheiro} target="_blank" rel="noreferrer" className="shrink-0 text-sm text-ouro underline hover:no-underline">
+                📎 Ver
+              </a>
+            )}
+            <label htmlFor={idFicheiro} className={`${botaoSec} shrink-0 cursor-pointer text-xs ${aEnviarFicheiro ? "pointer-events-none opacity-50" : ""}`}>
+              {aEnviarFicheiro ? "A enviar…" : ficheiro ? "Substituir" : "📷 Tirar foto / ficheiro"}
+            </label>
+            <input
+              id={idFicheiro}
+              type="file"
+              accept="image/*,application/pdf"
+              className="hidden"
+              disabled={aEnviarFicheiro}
+              onChange={async (e) => {
+                const original = e.target.files?.[0];
+                e.target.value = "";
+                if (!original) return;
+                setErroFicheiro(null);
+                setAEnviarFicheiro(true);
+                try {
+                  const ficheiroFinal = await comprimirImagem(original);
+                  const pasta = new Date().toISOString().slice(0, 7);
+                  const nomeSeguro = ficheiroFinal.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]+/g, "_");
+                  const blob = await upload(`faturas-despesas/${pasta}/${Date.now()}-${nomeSeguro}`, ficheiroFinal, {
+                    access: "public",
+                    handleUploadUrl: "/api/gestao/upload-despesa",
+                  });
+                  setFicheiro(blob.url);
+                } catch (err) {
+                  setErroFicheiro((err as Error).message || "Não consegui enviar o ficheiro.");
+                } finally {
+                  setAEnviarFicheiro(false);
+                }
+              }}
+            />
+          </div>
+          {erroFicheiro && <p className="mt-0.5 text-xs text-[#8a2b1f]">{erroFicheiro}</p>}
+          <span className="mt-0.5 block text-xs text-cinza">
+            Fica guardado no site. Para uma pasta antiga do OneDrive, pode escrever o caminho à mão em vez de enviar um ficheiro.
+          </span>
+        </label>
       </div>
       <label className="block">
         <span className={rotulo}>O que foi comprado (um item por linha)</span>

@@ -1,0 +1,69 @@
+"use client";
+
+import { upload } from "@vercel/blob/client";
+import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
+import { criarDespesasUploadAcao } from "../acoes-contas";
+import { comprimirImagem } from "./comprimirImagem";
+import { botao } from "./ui";
+
+function nomeSeguro(nome: string) {
+  return nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]+/g, "_");
+}
+
+/** Botão "Tirar foto / ficheiro": carrega direto para o Vercel Blob e cria uma despesa
+ * "Pendente" por ficheiro, já com a fatura anexada, para o Bruno só completar os dados. */
+export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: { texto?: string }) {
+  const id = useId();
+  const router = useRouter();
+  const [aEnviar, setAEnviar] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function aoEscolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const ficheiros = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (!ficheiros.length) return;
+    setErro(null);
+
+    const enviados: { url: string; nome: string }[] = [];
+    try {
+      for (const original of ficheiros) {
+        setAEnviar(ficheiros.length > 1 ? `A enviar ${enviados.length + 1} de ${ficheiros.length}…` : "A enviar…");
+        const ficheiro = await comprimirImagem(original);
+        const pasta = new Date().toISOString().slice(0, 7);
+        const blob = await upload(`faturas-despesas/${pasta}/${Date.now()}-${nomeSeguro(ficheiro.name)}`, ficheiro, {
+          access: "public",
+          handleUploadUrl: "/api/gestao/upload-despesa",
+        });
+        enviados.push({ url: blob.url, nome: original.name });
+      }
+      const fd = new FormData();
+      fd.set("ficheiros", JSON.stringify(enviados));
+      await criarDespesasUploadAcao(fd);
+      router.push(`/gestao/despesas?ano=Todos&estado=Pendente`);
+      router.refresh();
+    } catch (err) {
+      setErro((err as Error).message || "Não consegui enviar o ficheiro. Tente outra vez.");
+    } finally {
+      setAEnviar(null);
+    }
+  }
+
+  return (
+    <div className="inline-flex flex-col items-start gap-1">
+      <label htmlFor={id} className={`${botao} cursor-pointer ${aEnviar ? "pointer-events-none opacity-50" : ""}`}>
+        {aEnviar ?? texto}
+      </label>
+      <input
+        id={id}
+        type="file"
+        accept="image/*,application/pdf"
+        multiple
+        className="hidden"
+        onChange={aoEscolher}
+        disabled={Boolean(aEnviar)}
+      />
+      {erro && <p className="text-xs text-[#8a2b1f]">{erro}</p>}
+    </div>
+  );
+}

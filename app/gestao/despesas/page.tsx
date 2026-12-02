@@ -9,6 +9,7 @@ import { listarAlojamentos } from "../lib/reservas";
 import { CheckboxAuto } from "../componentes/CheckboxAuto";
 import { SelectAuto } from "../componentes/Filtros";
 import FormContas from "../componentes/FormContas";
+import UploadDespesa from "../componentes/UploadDespesa";
 import { SemBaseDados, Titulo, botao, botaoSec, campo, cartao } from "../componentes/ui";
 
 const PASSOS_FECHO: { passo: PassoFechoMes; titulo: string; descricao: string }[] = [
@@ -118,13 +119,14 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         <Titulo sub={`${lista.length} fatura(s) · ${eur(soma((d) => d.total))} · IVA dedutível ${eur(soma((d) => dedutivel(d)))}`}>
           Despesas
         </Titulo>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <a href={`/gestao/exportar/contas?${filtros}`} className={botaoSec}>
             Descarregar Excel
           </a>
-          <Link href="/gestao/despesas/nova" className={botao}>
+          <Link href="/gestao/despesas/nova" className={botaoSec}>
             + Nova despesa
           </Link>
+          <UploadDespesa />
         </div>
       </div>
 

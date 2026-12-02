@@ -80,11 +80,21 @@ export default async function EditarDespesa({ params }: { params: Promise<{ id: 
               </dd>
             </div>
           </dl>
-          {d.ficheiro && (
-            <span className="shrink-0 text-xs text-cinza" title={d.ficheiro}>
-              📎 {d.ficheiro.split("/").pop()}
-            </span>
-          )}
+          {d.ficheiro &&
+            (d.ficheiro.startsWith("https://") ? (
+              <a
+                href={d.ficheiro}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 text-xs text-ouro underline hover:no-underline"
+              >
+                📎 Ver fatura digitalizada
+              </a>
+            ) : (
+              <span className="shrink-0 text-xs text-cinza" title={d.ficheiro}>
+                📎 {d.ficheiro.split("/").pop()}
+              </span>
+            ))}
         </div>
         {d.itens && (
           <div className="mt-4 border-t border-black/5 pt-3">

@@ -63,6 +63,35 @@ export async function conferirContasAcao(): Promise<RelatorioContas> {
 
 // ---------- despesas ----------
 
+/** Cria uma despesa "Pendente" por cada ficheiro já carregado para o Vercel Blob (foto tirada
+ * ou ficheiro escolhido em "Tirar foto / ficheiro"), com a fatura já anexada — o Bruno só
+ * precisa de abrir e completar fornecedor, total e categoria. */
+export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolean; criadas: number }> {
+  await exigirSessao();
+  let lista: { url: string; nome: string }[] = [];
+  try {
+    lista = JSON.parse(String(f.get("ficheiros") ?? "[]"));
+  } catch {
+    return { ok: false, criadas: 0 };
+  }
+  let criadas = 0;
+  for (const item of lista) {
+    if (!item?.url || !String(item.url).startsWith("https://")) continue;
+    await criarDespesa({
+      total: 0,
+      pago_por: "Empresa",
+      estado: "Pendente",
+      nif_cliente: NIF_EMPRESA,
+      ficheiro: item.url,
+      notas: item.nome ? `Ficheiro enviado do site: ${item.nome}` : null,
+      origem: "upload",
+    });
+    criadas++;
+  }
+  atualizar();
+  return { ok: criadas > 0, criadas };
+}
+
 export async function guardarDespesaAcao(_: string | null, f: FormData): Promise<string | null> {
   await exigirSessao();
   const total = num(f, "total");
