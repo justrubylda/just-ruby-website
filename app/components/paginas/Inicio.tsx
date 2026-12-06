@@ -13,9 +13,9 @@ import { casasEm, site } from "@/app/site";
 
 const TEXTOS = {
   pt: {
-    titulo: "Duas casas com piscina no centro de Portugal",
+    titulo: "Piscina no centro de Portugal",
     abertura:
-      "Uma quinta de cinco hectares perto de Tomar e uma vivenda em Santarém. Reserve diretamente connosco.",
+      "Um lugar para descansar perto de Tomar e de Santarém. Reserve diretamente connosco.",
     casasTitulo: "As casas",
     desde: "desde",
     noite: "noite",
