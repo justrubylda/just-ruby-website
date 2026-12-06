@@ -2,8 +2,17 @@ import Link from "next/link";
 import Avaliacao from "@/app/components/Avaliacao";
 import CasaVisual from "@/app/components/CasaVisual";
 import PageIntro from "@/app/components/PageIntro";
-import { rotaCasa, ui, type Lingua } from "@/app/i18n";
+import { tabelasPrecos } from "@/app/gestao/lib/precos";
+import { escolherDatas, rotaCasa, ui, type Lingua } from "@/app/i18n";
+import { euros, precoDesde } from "@/app/lib/orcamento";
 import { casasEm } from "@/app/site";
+
+const PRECO = {
+  pt: { desde: "desde", noite: "noite" },
+  en: { desde: "from", noite: "night" },
+  es: { desde: "desde", noite: "noche" },
+  fr: { desde: "à partir de", noite: "nuit" },
+};
 
 const TEXTOS = {
   pt: {
@@ -28,9 +37,10 @@ const TEXTOS = {
   },
 };
 
-export default function Alojamentos({ l }: { l: Lingua }) {
+export default async function Alojamentos({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
   const casas = casasEm(l);
+  const precos = await tabelasPrecos();
 
   return (
     <>
@@ -57,6 +67,23 @@ export default function Alojamentos({ l }: { l: Lingua }) {
               <p className="mt-2 font-semibold">{c.tipo}</p>
               {c.avaliacao && <Avaliacao avaliacao={c.avaliacao} l={l} className="mt-3" />}
               <p className="mt-5 max-w-xl text-lg text-cinza">{c.frase}</p>
+              {(() => {
+                const p = precos[c.slug];
+                const desde = precoDesde(p);
+                if (desde == null) return null;
+                return (
+                  <div className="mt-4 text-cinza">
+                    <p>
+                      {PRECO[l].desde}{" "}
+                      <span className="font-display text-3xl text-xisto">{euros(desde, l)}</span>{" "}
+                      / {PRECO[l].noite}
+                    </p>
+                    {p && p.limpeza > 0 && (
+                      <p className="mt-1 text-sm">{escolherDatas[l].maisLimpeza(euros(p.limpeza, l))}</p>
+                    )}
+                  </div>
+                );
+              })()}
 
               <ul className="mt-6 grid max-w-xl gap-x-6 gap-y-2 sm:grid-cols-2">
                 {c.destaques.map((d) => (
