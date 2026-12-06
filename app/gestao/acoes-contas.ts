@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
 import { camposDaFatura, textoDoFicheiro } from "./lib/extrairFatura";
+import { lerQrDeImagem } from "./lib/qrFatura";
 import { lerFicheiro } from "./lib/ficheiros";
 import { numero } from "./lib/importar";
 import { listarAlojamentos } from "./lib/reservas";
@@ -76,8 +77,19 @@ async function camposDoFicheiroCarregado(caminho: string) {
     const ficheiro = await get(caminho, { access: "private" });
     if (!ficheiro || ficheiro.statusCode !== 200) return null;
     const bytes = new Uint8Array(await new Response(ficheiro.stream).arrayBuffer());
-    const texto = await textoDoFicheiro(bytes, ficheiro.blob.contentType || "");
-    return camposDaFatura(texto);
+    const tipo = ficheiro.blob.contentType || "";
+    const campos = camposDaFatura(await textoDoFicheiro(bytes, tipo));
+    // O QR da AT é a fonte mais fiável (data, nº, NIF e total já estruturados): quando existe,
+    // prevalece sobre o que se tenha lido do texto. Só se usam os campos que o QR trouxe.
+    const qr = lerQrDeImagem(bytes, tipo);
+    if (!qr) return campos;
+    return {
+      ...campos,
+      ...(qr.data ? { data: qr.data } : {}),
+      ...(qr.documento ? { documento: qr.documento } : {}),
+      ...(qr.nif_fornecedor ? { nif_fornecedor: qr.nif_fornecedor } : {}),
+      ...(qr.total != null ? { total: qr.total } : {}),
+    };
   } catch {
     return null;
   }
