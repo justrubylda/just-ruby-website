@@ -116,3 +116,69 @@
     }
   }
 }
+
+/* Acabamento visual: navegação mais fluida, fotografias valorizadas e controlos consistentes. */
+@layer base {
+  a {
+    text-underline-offset: 0.22em;
+    text-decoration-thickness: 1px;
+    transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  img {
+    height: auto;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.018em;
+  }
+
+  @media (max-width: 640px) {
+    body {
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+
+    h1 {
+      letter-spacing: -0.03em;
+    }
+  }
+}
+
+@layer components {
+  /* Um realce discreto para fotografias sem impor molduras pesadas. */
+  .foto-editorial {
+    overflow: hidden;
+    background: var(--color-pedra);
+  }
+
+  .foto-editorial img {
+    transition: transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .foto-editorial:hover img {
+      transform: scale(1.025);
+    }
+  }
+
+  .separador-dourado {
+    width: 4.5rem;
+    height: 1px;
+    background: var(--color-ouro);
+  }
+
+  .superficie-clara {
+    background: linear-gradient(180deg, #faf9f6 0%, var(--color-pedra) 100%);
+  }
+}
+
