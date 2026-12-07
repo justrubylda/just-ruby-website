@@ -200,6 +200,14 @@ export async function obterDespesa(id: number): Promise<Despesa | null> {
   return d ? normalizarDespesa(d) : null;
 }
 
+/** Já existe uma despesa com esta chave (ver `chaveDespesa`)? Usado para não duplicar uma
+ * fatura que já tenha sido carregada antes (upload, importação, etc.). */
+export async function obterDespesaPelaChave(chave: string): Promise<Despesa | null> {
+  await garantirTabelas();
+  const [d] = (await sql()`select * from despesas where chave = ${chave} limit 1`) as unknown as Record<string, unknown>[];
+  return d ? normalizarDespesa(d) : null;
+}
+
 /** Marca (ou desmarca) que esta fatura em concreto foi confirmada no e-Fatura da AT — à mão, feito pelo Claude depois de verificar. */
 export async function marcarAtDespesa(id: number, feito: boolean) {
   await garantirTabelas();
@@ -236,7 +244,10 @@ export async function marcarFechoMes(mes: string, passo: PassoFechoMes, feito: b
   await s.unsafe(`update despesas_meses set ${coluna} = ${feito ? "now()" : "null"} where mes = $1`, [mes]);
 }
 
-function chaveDespesa(d: NovaDespesa) {
+/** Mesma chave usada para não duplicar despesas (NIF+nº, nº+valor, nº+fornecedor, ou
+ * data+valor+fornecedor): exportada para quem cria uma despesa fora do fluxo normal (ex.: upload
+ * de uma fatura) poder verificar antes se já existe, sem repetir esta lógica. */
+export function chaveDespesa(d: NovaDespesa) {
   const doc = normalizar(d.documento);
   const nif = (d.nif_fornecedor ?? "").replace(/\D/g, "");
   if (doc && nif) return `${nif}|${doc}`;

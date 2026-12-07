@@ -15,6 +15,7 @@ import {
   apagarRegra,
   atualizarDespesa,
   atualizarMovimento,
+  chaveDespesa,
   classificar,
   conciliarContas,
   criarDespesa,
@@ -25,6 +26,7 @@ import {
   marcarAtDespesa,
   marcarFechoMes,
   obterDespesa,
+  obterDespesaPelaChave,
   type PassoFechoMes,
   type RelatorioContas,
 } from "./lib/contas";
@@ -98,19 +100,45 @@ async function camposDoFicheiroCarregado(caminho: string) {
 /** Cria uma despesa "Pendente" por cada ficheiro já carregado para o Vercel Blob (foto tirada
  * ou ficheiro escolhido em "Tirar foto / ficheiro"). O próprio site lê a fatura (texto do PDF
  * ou OCR da foto, sem IA) e preenche já o que conseguir reconhecer com confiança — o Bruno só
- * precisa de abrir e completar o que ficar em branco. */
-export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolean; criadas: number }> {
+ * precisa de abrir e completar o que ficar em branco.
+ *
+ * Antes de criar, verifica se esta fatura já foi carregada (mesma chave de duplicados usada em
+ * toda a parte — NIF+nº, nº+valor, ou data+valor+fornecedor): se já existir uma despesa igual,
+ * não cria outra. Quando a despesa já existente ainda não tinha ficheiro anexado (por ex., veio
+ * de uma importação do extrato/CentralGest), aproveita e anexa-lhe este ficheiro; quando já
+ * tinha, o ficheiro agora carregado é a seguir apagado do Blob, para não ficar lá sozinho sem
+ * despesa associada. Uma fatura sem dados suficientes para ter chave (sem nº, data ou total
+ * reconhecidos) não há como comparar — cria-se sempre, como antes. */
+export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolean; criadas: number; duplicadas: number }> {
   await exigirSessao();
   let lista: { caminho: string; nome: string }[] = [];
   try {
     lista = JSON.parse(String(f.get("ficheiros") ?? "[]"));
   } catch {
-    return { ok: false, criadas: 0 };
+    return { ok: false, criadas: 0, duplicadas: 0 };
   }
   let criadas = 0;
+  let duplicadas = 0;
   for (const item of lista) {
     if (!item?.caminho || !String(item.caminho).startsWith("faturas-despesas/")) continue;
     const campos = await camposDoFicheiroCarregado(item.caminho);
+    const chave = chaveDespesa({
+      fornecedor: campos?.fornecedor ?? undefined,
+      nif_fornecedor: campos?.nif_fornecedor ?? undefined,
+      documento: campos?.documento ?? undefined,
+      total: campos?.total ?? undefined,
+      data: campos?.data ?? undefined,
+    });
+    const existente = chave ? await obterDespesaPelaChave(chave) : null;
+    if (existente) {
+      duplicadas++;
+      if (!existente.ficheiro) {
+        await atualizarDespesa(existente.id, { ficheiro: `blob:${item.caminho}` });
+      } else {
+        await apagarFicheiroBlob(item.caminho);
+      }
+      continue;
+    }
     await criarDespesa({
       total: campos?.total ?? 0,
       data: campos?.data ?? undefined,
@@ -129,7 +157,7 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
     criadas++;
   }
   atualizar();
-  return { ok: criadas > 0, criadas };
+  return { ok: criadas > 0 || duplicadas > 0, criadas, duplicadas };
 }
 
 export async function guardarDespesaAcao(_: string | null, f: FormData): Promise<string | null> {

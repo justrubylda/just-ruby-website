@@ -39,7 +39,14 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
       }
       const fd = new FormData();
       fd.set("ficheiros", JSON.stringify(enviados));
-      await criarDespesasUploadAcao(fd);
+      const r = await criarDespesasUploadAcao(fd);
+      if (r.duplicadas > 0) {
+        window.alert(
+          r.criadas > 0
+            ? `${r.criadas} despesa(s) nova(s) criada(s). ${r.duplicadas} fatura(s) já tinha(m) sido carregada(s) antes — não ficaram duplicadas.`
+            : "Esta fatura já tinha sido carregada antes — não foi criada despesa duplicada.",
+        );
+      }
       router.push(`/gestao/despesas?ano=Todos&estado=Pendente`);
       router.refresh();
     } catch (err) {
