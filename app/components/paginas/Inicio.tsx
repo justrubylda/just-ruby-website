@@ -191,13 +191,17 @@ export default async function Inicio({ l }: { l: Lingua }) {
           className="absolute inset-0 bg-gradient-to-t from-preto/90 via-preto/55 to-preto/35 md:via-preto/35"
         />
         <div className="relative mx-auto flex min-h-[40rem] max-w-7xl flex-col justify-end px-5 pb-10 pt-24 md:min-h-[min(calc(100svh-5rem),52rem)] md:px-8 md:pb-14">
-          <h1 className="max-w-3xl text-5xl leading-[1.05] md:text-7xl">
+          <div className="mb-5 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.28em] text-ouro-claro md:text-sm">
+            <span className="h-px w-10 bg-ouro" />
+            JUST RUBY · PORTUGAL
+          </div>
+          <h1 className="max-w-4xl text-5xl leading-[1.02] tracking-[-0.035em] md:text-7xl lg:text-8xl">
             {t.titulo}
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-white/90 md:text-xl">
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-white/90 md:text-xl">
             {t.abertura}
           </p>
-          <div className="mt-9 max-w-5xl">
+          <div className="mt-9 max-w-5xl rounded-xl border border-white/15 bg-black/35 p-2 shadow-2xl shadow-black/20 backdrop-blur-md md:p-3">
             <PesquisaDatas
               l={l}
               casas={casas.map((c) => ({
@@ -214,9 +218,15 @@ export default async function Inicio({ l }: { l: Lingua }) {
       </section>
 
       {/* As duas casas, com fotografias, o que têm e o preço. */}
-      <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
-        <h2 className="text-4xl md:text-5xl">{t.casasTitulo}</h2>
-        <div className="mt-10 grid gap-14 md:grid-cols-2 md:gap-10 lg:gap-14">
+      <section className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
+        <div className="mb-10 flex flex-col gap-4 md:mb-14 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-ouro-escuro">Lugares para ficar</p>
+            <h2 className="text-4xl md:text-6xl">{t.casasTitulo}</h2>
+          </div>
+          <p className="max-w-md text-base text-cinza md:text-right">Duas casas distintas. O mesmo cuidado em cada detalhe.</p>
+        </div>
+        <div className="grid gap-12 md:grid-cols-2 md:gap-8 lg:gap-12">
           {casas.map((c) => {
             const p = precos[c.slug];
             const desde = precoDesde(p);
@@ -227,9 +237,11 @@ export default async function Inicio({ l }: { l: Lingua }) {
               c.piscina ? t.piscina : "",
             ].filter(Boolean);
             return (
-              <article key={c.slug} className="flex flex-col">
-                <FotosCasa fotos={fotosCartao(c)} l={l} />
-                <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <article key={c.slug} className="group flex flex-col overflow-hidden rounded-xl border border-xisto/10 bg-white p-3 shadow-[0_12px_45px_rgba(35,33,30,0.06)] transition duration-500 hover:-translate-y-1 hover:shadow-[0_22px_60px_rgba(35,33,30,0.12)] md:p-4">
+                <div className="overflow-hidden rounded-lg">
+                  <FotosCasa fotos={fotosCartao(c)} l={l} />
+                </div>
+                <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
                   <p className="text-ouro-escuro">{c.local}</p>
                   {c.avaliacao && (
                     <Avaliacao
@@ -239,7 +251,7 @@ export default async function Inicio({ l }: { l: Lingua }) {
                     />
                   )}
                 </div>
-                <h3 className="mt-1 text-3xl md:text-4xl">
+                <h3 className="mt-1 px-1 text-3xl md:text-4xl">
                   <Link
                     href={rotaCasa(l, c.slug)}
                     className="hover:text-ouro-escuro"
@@ -247,8 +259,8 @@ export default async function Inicio({ l }: { l: Lingua }) {
                     {c.nome}
                   </Link>
                 </h3>
-                <p className="mt-2 max-w-lg text-cinza">{c.frase}</p>
-                <ul className="mt-4 flex flex-wrap gap-2 text-sm">
+                <p className="mt-2 max-w-lg px-1 text-cinza">{c.frase}</p>
+                <ul className="mt-4 flex flex-wrap gap-2 px-1 text-sm">
                   {tracos.map((x) => (
                     <li
                       key={x}
@@ -258,7 +270,7 @@ export default async function Inicio({ l }: { l: Lingua }) {
                     </li>
                   ))}
                 </ul>
-                <div className="mt-auto pt-6">
+                <div className="mt-auto px-1 pt-6">
                   <div className="flex flex-wrap items-end justify-between gap-4 border-t border-xisto/15 pt-5">
                     {desde != null ? (
                       <div>
@@ -293,10 +305,11 @@ export default async function Inicio({ l }: { l: Lingua }) {
       </section>
 
       {/* Porquê reservar diretamente, e quem recebe. */}
-      <section className="bg-pedra">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 md:grid-cols-[1fr_1.2fr] md:gap-16 md:px-8 md:py-24">
+      <section className="superficie-clara bg-pedra">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-20 md:grid-cols-[1fr_1.2fr] md:gap-16 md:px-8 md:py-28">
           <div>
-            <h2 className="text-4xl md:text-5xl">{t.diretoTitulo}</h2>
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-ouro-escuro">A melhor forma de reservar</p>
+            <h2 className="text-4xl md:text-6xl">{t.diretoTitulo}</h2>
             <p className="mt-6 max-w-md text-lg">{t.quem1}</p>
             <Link
               href={rota(l, "sobre")}
@@ -322,8 +335,9 @@ export default async function Inicio({ l }: { l: Lingua }) {
       </section>
 
       {/* A região à volta de cada casa */}
-      <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
-        <h2 className="max-w-3xl text-4xl md:text-5xl">{t.pertoTitulo}</h2>
+      <section className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.24em] text-ouro-escuro">Descubra a região</p>
+        <h2 className="max-w-3xl text-4xl md:text-6xl">{t.pertoTitulo}</h2>
         <div className="mt-12 grid gap-14 md:grid-cols-2 md:gap-16">
           {casas.map((c) => (
             <div key={c.slug}>
@@ -356,8 +370,10 @@ export default async function Inicio({ l }: { l: Lingua }) {
       </section>
 
       {/* Fecho: ir direto ao calendário de cada casa. */}
-      <section className="bg-preto text-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-8 px-5 py-16 md:flex-row md:items-end md:justify-between md:px-8 md:py-20">
+      <section className="relative overflow-hidden bg-preto text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full border border-ouro/20" />
+        <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-20 h-72 w-72 rounded-full border border-ouro/15" />
+        <div className="relative mx-auto flex max-w-7xl flex-col gap-8 px-5 py-20 md:flex-row md:items-end md:justify-between md:px-8 md:py-28">
           <div>
             <h2 className="text-4xl md:text-5xl">{t.fecharTitulo}</h2>
             <p className="mt-4 max-w-xl text-lg text-nevoa">{t.fecharTexto}</p>
