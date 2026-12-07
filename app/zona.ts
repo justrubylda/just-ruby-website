@@ -7,7 +7,7 @@
 import type { Pagina } from "./i18n";
 
 // Data da última revisão das festas e da agenda (AAAA-MM-DD). Atualizar sempre que se revê.
-export const agendaRevistaEm = "2026-11-23";
+export const agendaRevistaEm = "2026-12-07";
 
 type Texto = { pt: string; en: string; es: string; fr: string };
 
@@ -282,6 +282,20 @@ export const zonas: Zona[] = [
           en: "Music festival in Cem Soldos, a village in Tomar that turns into a stage; next edition in August 2028.",
           es: "Festival de música en Cem Soldos, un pueblo de Tomar que se convierte en escenario; próxima edición en agosto de 2028.",
           fr: "Festival de musique à Cem Soldos, un village de Tomar qui devient une scène ; prochaine édition en août 2028.",
+        },
+      },
+      {
+        nome: {
+          pt: "Festa Templária",
+          en: "Templar Festival",
+          es: "Fiesta Templaria",
+          fr: "Fête templière",
+        },
+        nota: {
+          pt: "Recriação medieval em Tomar à volta da fundação do castelo pelos Templários em 1160: cortejos, acampamento templário, torneios e um espetáculo de fogo junto ao rio Nabão. Costuma ser em julho (2026: de 9 a 12).",
+          en: "A medieval re-enactment in Tomar around the founding of the castle by the Knights Templar in 1160: parades, a Templar camp, jousting and a fire show by the river Nabão. Usually held in July (2026: 9 to 12).",
+          es: "Recreación medieval en Tomar en torno a la fundación del castillo por los templarios en 1160: desfiles, campamento templario, torneos y un espectáculo de fuego junto al río Nabão. Suele celebrarse en julio (2026: del 9 al 12).",
+          fr: "Reconstitution médiévale à Tomar autour de la fondation du château par les Templiers en 1160 : cortèges, camp templier, tournois et un spectacle de feu au bord du Nabão. Se tient généralement en juillet (2026 : du 9 au 12).",
         },
       },
     ],
