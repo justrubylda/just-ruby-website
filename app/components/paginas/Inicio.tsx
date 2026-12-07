@@ -38,9 +38,9 @@ const TEXTOS = {
     maisZona: "Mais ideias para a zona",
   },
   en: {
-    titulo: "Two houses with a pool in central Portugal",
+    titulo: "Pool in the heart of Portugal",
     abertura:
-      "A five-hectare country estate near Tomar and a villa in Santarém. Book directly with us.",
+      "A place to rest near Tomar and Santarém. Book directly with us.",
     casasTitulo: "The houses",
     desde: "from",
     noite: "night",
@@ -64,9 +64,9 @@ const TEXTOS = {
     maisZona: "More ideas for the area",
   },
   es: {
-    titulo: "Dos casas con piscina en el centro de Portugal",
+    titulo: "Piscina en el centro de Portugal",
     abertura:
-      "Una finca de cinco hectáreas cerca de Tomar y una villa en Santarém. Reserve directamente con nosotros.",
+      "Un lugar para descansar cerca de Tomar y Santarém. Reserve directamente con nosotros.",
     casasTitulo: "Las casas",
     desde: "desde",
     noite: "noche",
@@ -90,9 +90,9 @@ const TEXTOS = {
     maisZona: "Más ideas para la zona",
   },
   fr: {
-    titulo: "Deux maisons avec piscine au cœur du Portugal",
+    titulo: "Piscine au cœur du Portugal",
     abertura:
-      "Un domaine de cinq hectares près de Tomar et une villa à Santarém. Réservez directement auprès de nous.",
+      "Un lieu pour se reposer près de Tomar et de Santarém. Réservez directement auprès de nous.",
     casasTitulo: "Les maisons",
     desde: "à partir de",
     noite: "nuit",
