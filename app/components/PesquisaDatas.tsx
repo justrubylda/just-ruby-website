@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_ADULTOS } from "@/app/lib/lotacao";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { pesquisa, type Lingua } from "../i18n";
@@ -129,7 +130,7 @@ export default function PesquisaDatas({
           <div className="flex gap-2">
             {[
               { rotulo: t.menos, sinal: "−", delta: -1, off: pessoas <= 1 },
-              { rotulo: t.mais, sinal: "+", delta: 1, off: pessoas >= 8 },
+              { rotulo: t.mais, sinal: "+", delta: 1, off: pessoas >= MAX_ADULTOS },
             ].map((b) => (
               <button
                 key={b.sinal}

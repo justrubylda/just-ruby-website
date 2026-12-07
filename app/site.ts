@@ -112,7 +112,7 @@ export const casas: Casa[] = [
       "Forno a lenha e churrasqueira",
       "Quinta com cerca de 5 hectares",
     ],
-    capacidade: "Até 8 hóspedes",
+    capacidade: "Até 8 adultos e 3 crianças até 4 anos",
     piscina: true,
     quartos: 4,
     checkOut: "",
@@ -174,7 +174,7 @@ export const casas: Casa[] = [
         "Estate of about 5 hectares",
       ],
       comodidades: ["Swimming pool", "Air conditioning", "Wood-fired oven", "Barbecue", "Garden", "Fireplace", "Wi-Fi"],
-      capacidade: "Up to 8 guests",
+      capacidade: "Up to 8 adults and 3 children under 4",
       verLabel: "See the estate",
       perto: [
         {
@@ -216,7 +216,7 @@ export const casas: Casa[] = [
         "Chimenea",
         "Wi-Fi",
       ],
-      capacidade: "Hasta 8 huéspedes",
+      capacidade: "Hasta 8 adultos y 3 niños menores de 4 años",
       verLabel: "Ver la finca",
       perto: [
         { nome: "Convento de Cristo", nota: "Patrimonio Mundial de la UNESCO y antigua sede de los templarios, en Tomar." },
@@ -249,7 +249,7 @@ export const casas: Casa[] = [
         "Cheminée",
         "Wi-Fi",
       ],
-      capacidade: "Jusqu'à 8 personnes",
+      capacidade: "Jusqu'à 8 adultes et 3 enfants de moins de 4 ans",
       verLabel: "Voir le domaine",
       perto: [
         { nome: "Couvent du Christ", nota: "Classé au patrimoine mondial de l'UNESCO, ancien siège des Templiers, à Tomar." },
@@ -282,7 +282,7 @@ export const casas: Casa[] = [
       "Jardim e churrasqueira",
       "Perto do centro de Santarém",
     ],
-    capacidade: "Até 8 hóspedes (3 quartos de casal e 1 com duas camas)",
+    capacidade: "Até 8 adultos e 3 crianças até 4 anos (3 quartos de casal e 1 com duas camas)",
     piscina: true,
     quartos: 4,
     checkOut: "11:00",
@@ -373,7 +373,7 @@ export const casas: Casa[] = [
         "Free cot",
         "Wi-Fi",
       ],
-      capacidade: "Up to 8 guests (3 double bedrooms and 1 twin room)",
+      capacidade: "Up to 8 adults and 3 children under 4 (3 double bedrooms and 1 twin room)",
       verLabel: "See the house",
       perto: [
         {
@@ -420,7 +420,7 @@ export const casas: Casa[] = [
         "Cuna gratuita",
         "Wi-Fi",
       ],
-      capacidade: "Hasta 8 huéspedes (3 dormitorios dobles y 1 con dos camas)",
+      capacidade: "Hasta 8 adultos y 3 niños menores de 4 años (3 dormitorios dobles y 1 con dos camas)",
       verLabel: "Ver la casa",
       perto: [
         { nome: "Jardín de las Portas do Sol", nota: "Mirador sobre el Tajo y la lezíria, en lo alto de la ciudad." },
@@ -458,7 +458,7 @@ export const casas: Casa[] = [
         "Lit bébé gratuit",
         "Wi-Fi",
       ],
-      capacidade: "Jusqu'à 8 personnes (3 chambres doubles et 1 chambre à deux lits)",
+      capacidade: "Jusqu'à 8 adultes et 3 enfants de moins de 4 ans (3 chambres doubles et 1 chambre à deux lits)",
       verLabel: "Voir la maison",
       perto: [
         { nome: "Jardin des Portas do Sol", nota: "Belvédère sur le Tage et la lezíria, en haut de la ville." },

@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_ADULTOS, MAX_CRIANCAS } from "@/app/lib/lotacao";
 import Link from "next/link";
 import { useId, useState } from "react";
 import type { Ocupacao } from "../lib/disponibilidade";
@@ -64,6 +65,7 @@ export default function PedidoForm({
 
     const casa = casas.find((c) => c.slug === dados.get("casa"));
     const hospedes = String(dados.get("hospedes") ?? "");
+    const criancas = String(dados.get("criancas") ?? "0");
     const nome = String(dados.get("nome") ?? "").trim();
     const mensagem = String(dados.get("mensagem") ?? "").trim();
 
@@ -77,6 +79,8 @@ export default function PedidoForm({
     if (reservado)
       return setErro(t.erroOcupado);
     if (!hospedes || Number(hospedes) < 1) return setErro(t.erroPessoas);
+    if (Number(hospedes) > MAX_ADULTOS || Number(criancas) < 0 || Number(criancas) > MAX_CRIANCAS)
+      return setErro(t.erroPessoas);
     setErro("");
 
     const linhas = [
@@ -85,6 +89,7 @@ export default function PedidoForm({
       `${t.lChegada}: ${dataPT(chegada)}`,
       `${t.lPartida}: ${dataPT(partida)}`,
       `${t.lHospedes}: ${hospedes}`,
+      `${t.lCriancas}: ${criancas}`,
     ];
     const orc = orcamento(precos[casa.slug], chegada, partida);
     if (orc) {
@@ -107,6 +112,7 @@ export default function PedidoForm({
           chegada,
           partida,
           hospedes,
+          criancas,
           nome,
           mensagem,
           via,
@@ -206,10 +212,26 @@ export default function PedidoForm({
             type="number"
             inputMode="numeric"
             min={1}
-            max={8}
+            max={MAX_ADULTOS}
             defaultValue={daPagina?.pessoas ?? 2}
             className={campo}
             required
+          />
+        </div>
+
+        <div>
+          <label htmlFor={`${id}-criancas`} className={rotulo}>
+            {t.criancas}
+          </label>
+          <input
+            id={`${id}-criancas`}
+            name="criancas"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={MAX_CRIANCAS}
+            defaultValue={0}
+            className={campo}
           />
         </div>
 

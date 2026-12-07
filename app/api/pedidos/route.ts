@@ -1,4 +1,5 @@
 import { casas } from "@/app/site";
+import { MAX_ADULTOS, MAX_CRIANCAS } from "@/app/lib/lotacao";
 import { garantirTabelas, sql, temBaseDados } from "@/app/gestao/lib/db";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { orcamento } from "@/app/lib/orcamento";
@@ -23,7 +24,9 @@ export async function POST(request: Request) {
   const casa = casas.find((c) => c.slug === d.casa)?.slug;
   if (!casa || !dataOk(d.chegada) || !dataOk(d.partida) || String(d.partida) <= String(d.chegada))
     return new Response(null, { status: 400 });
-  const hospedes = Math.min(50, Math.max(1, Math.round(Number(d.hospedes) || 1)));
+  const adultos = Math.min(MAX_ADULTOS, Math.max(1, Math.round(Number(d.hospedes) || 1)));
+  const criancas = Math.min(MAX_CRIANCAS, Math.max(0, Math.round(Number(d.criancas) || 0)));
+  const hospedes = adultos + criancas;
   try {
     await garantirTabelas();
     // Preço que o site mostrou ao hóspede (calculado aqui, não se confia no navegador).
