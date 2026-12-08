@@ -9,7 +9,7 @@ import { garantirTabelas, sql, temBaseDados } from "./lib/db";
 import { apagarPeriodo, criarPeriodo, guardarComissoes, guardarLimpeza, guardarPrecosCasa } from "./lib/precos";
 import { lerFicheiro } from "./lib/ficheiros";
 import { importarFolhas, numero } from "./lib/importar";
-import { apagarReserva, atualizarReserva, criarReserva, listarAlojamentos, listarReservas, type NovaReserva } from "./lib/reservas";
+import { apagarReserva, atualizarReserva, conflitosDeDatas, criarReserva, listarAlojamentos, listarReservas, type NovaReserva } from "./lib/reservas";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { confirmarAtivar, digitalCerta, opcoesAtivar, opcoesConfirmar, removerAparelho } from "./lib/digital";
 import {
@@ -200,13 +200,21 @@ function dadosDoFormulario(f: FormData): NovaReserva {
   };
 }
 
-export async function guardarReserva(_: string | null, f: FormData): Promise<string | null> {
+export type EstadoReserva = { erro?: string; conflitos?: string[] } | null;
+
+export async function guardarReserva(_: EstadoReserva, f: FormData): Promise<EstadoReserva> {
   await exigirSessao();
   const d = dadosDoFormulario(f);
-  if (!d.checkin) return "Indique a data de check-in.";
-  if (d.checkout && d.checkout <= d.checkin) return "O check-out tem de ser depois do check-in.";
-  if (!d.al) return "Escolha o alojamento.";
+  if (!d.checkin) return { erro: "Indique a data de check-in." };
+  if (d.checkout && d.checkout <= d.checkin) return { erro: "O check-out tem de ser depois do check-in." };
+  if (!d.al) return { erro: "Escolha o alojamento." };
   const id = num(f, "id");
+  // Datas já ocupadas nesta casa (reserva de qualquer plataforma ou bloqueio): pede confirmação
+  // antes de gravar, para não criar duplicados nem ignorar um bloqueio por engano.
+  if (f.get("confirmar") !== "1") {
+    const conflitos = await conflitosDeDatas(d.al, d.checkin, d.checkout, id);
+    if (conflitos.length) return { conflitos };
+  }
   let novoId = id;
   if (id) await atualizarReserva(id, d);
   else {

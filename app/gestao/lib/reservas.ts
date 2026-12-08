@@ -176,3 +176,31 @@ export async function importarLote(novas: NovaReserva[], substituirNomeGenerico 
   }
   return res;
 }
+
+// Reservas (de qualquer plataforma) e bloqueios que se sobrepõem às datas numa casa.
+// Dois períodos só se sobrepõem se um começar antes de o outro acabar: check-out e check-in
+// no mesmo dia não é conflito.
+export async function conflitosDeDatas(al: string, checkin: string, checkout: string | null | undefined, excluirId: number | null): Promise<string[]> {
+  await garantirTabelas();
+  const fim = checkout && checkout > checkin ? checkout : somarUmDia(checkin);
+  const reservas = (await sql()`
+    select id, checkin, checkout, hospede, plataforma from reservas
+    where al = ${al} and cancelada = false and checkin is not null and checkout is not null
+      and checkout > checkin and checkin < ${fim} and checkout > ${checkin}
+      and (${excluirId}::int is null or id <> ${excluirId}::int)
+    order by checkin`) as unknown as { id: number; checkin: string; checkout: string; hospede: string | null; plataforma: string | null }[];
+  const bloqueios = (await sql()`
+    select id, inicio, fim, motivo from bloqueios
+    where al = ${al} and inicio < ${fim} and fim > ${checkin}
+    order by inicio`) as unknown as { id: number; inicio: string; fim: string; motivo: string | null }[];
+  return [
+    ...reservas.map((r) => `Reserva ${r.hospede || "sem nome"}${r.plataforma ? ` (${r.plataforma})` : ""}, ${r.checkin} a ${r.checkout}`),
+    ...bloqueios.map((b) => `Bloqueio${b.motivo ? ` (${b.motivo})` : ""}, ${b.inicio} a ${b.fim}`),
+  ];
+}
+
+function somarUmDia(iso: string) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}

@@ -57,7 +57,9 @@ export default function FormReserva({
   voltar?: string;
   hospedes?: Hospede[];
 }) {
-  const [erro, acao, aGuardar] = useActionState(guardarReserva, null);
+  const [estado, acao, aGuardar] = useActionState(guardarReserva, null);
+  const erro = estado?.erro;
+  const conflitos = estado?.conflitos;
   const [v, setV] = useState<Valores>(() => {
     const o: Valores = {};
     for (const [k, x] of Object.entries(reserva)) o[k] = paraTexto(x);
@@ -294,6 +296,26 @@ export default function FormReserva({
         <p role="alert" className="font-semibold text-[#8a2b1f]">
           {erro}
         </p>
+      )}
+      {conflitos && (
+        <div role="alert" className="space-y-3 rounded-lg border border-[#c9a24a] bg-[#fbf5e6] p-4 text-sm">
+          <p className="font-semibold text-[#6b4f12]">
+            Estas datas já têm reserva ou bloqueio nesta casa. Confirme se quer gravar mesmo assim:
+          </p>
+          <ul className="list-disc space-y-1 pl-5 text-[#6b4f12]">
+            {conflitos.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+          <button
+            name="confirmar"
+            value="1"
+            disabled={aGuardar}
+            className="rounded-md bg-[#6b4f12] px-4 py-2 font-semibold text-white disabled:opacity-60"
+          >
+            {aGuardar ? "A guardar…" : "Sim, guardar mesmo assim"}
+          </button>
+        </div>
       )}
       <button className={`${botao} w-full sm:w-auto`} disabled={aGuardar}>
         {aGuardar ? "A guardar…" : "Guardar reserva"}
