@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Avaliacao from "@/app/components/Avaliacao";
 import CasaVisual from "@/app/components/CasaVisual";
+import { comFotosEscolhidas } from "@/app/lib/fotos";
 import PageIntro from "@/app/components/PageIntro";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { escolherDatas, rotaCasa, ui, type Lingua } from "@/app/i18n";
@@ -39,8 +40,7 @@ const TEXTOS = {
 
 export default async function Alojamentos({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
-  const casas = casasEm(l);
-  const precos = await tabelasPrecos();
+  const [casas, precos] = await Promise.all([comFotosEscolhidas(casasEm(l), l), tabelasPrecos()]);
 
   return (
     <>

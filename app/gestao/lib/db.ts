@@ -334,6 +334,24 @@ create table if not exists despesas_meses (
   digitalizado_em timestamptz,
   banco_conferido_em timestamptz
 );
+-- fotos públicas de cada casa, escolhidas na gestão (/gestao/fotos). Sem linhas para uma casa,
+-- o site usa as fotos fixas de app/site.ts. "src" é /fotos/... (ficheiro do repositório) ou
+-- /fotos-site/... (foto carregada, guardada no Vercel Blob em "fotos-site/...").
+create table if not exists fotos_casa (
+  id serial primary key,
+  casa text not null,
+  src text not null,
+  alt text not null default '',
+  en text not null default '',
+  es text not null default '',
+  fr text not null default '',
+  ordem integer not null default 0,
+  visivel boolean not null default true,
+  cartao boolean not null default false,
+  carregada boolean not null default false,
+  criado_em timestamptz not null default now(),
+  unique (casa, src)
+);
 `;
 
 /** Cria as tabelas na primeira utilização (não apaga nada se já existirem). */

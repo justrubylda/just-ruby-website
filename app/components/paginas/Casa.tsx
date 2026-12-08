@@ -8,6 +8,7 @@ import { CalendarioDaCasa, CartaoReserva, DatasPartilhadas } from "@/app/compone
 import JsonLd from "@/app/components/JsonLd";
 import PedidoForm from "@/app/components/PedidoForm";
 import { alternativas, rota, rotaCasa, ui, type Lingua, type Pagina } from "@/app/i18n";
+import { comFotosEscolhidas } from "@/app/lib/fotos";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { ocupacaoDe, temCalendario } from "@/app/lib/disponibilidade";
 import { casaEm, casas, getCasa, site } from "@/app/site";
@@ -173,7 +174,7 @@ export const slugsCasas = () => casas.map((c) => ({ slug: c.slug }));
 export async function metadadosCasa(l: Lingua, slug: string, parent: ResolvingMetadata): Promise<Metadata> {
   const original = getCasa(slug);
   if (!original) return {};
-  const casa = casaEm(original, l);
+  const [casa] = await comFotosEscolhidas([casaEm(original, l)], l);
   const t = TEXTOS[l];
   const descricao = casa.pesquisa?.descricao ?? t.descricao(casa.frase);
   const capa = casa.fotos[0];
@@ -204,7 +205,7 @@ export default async function Casa({ l, slug }: { l: Lingua; slug: string }) {
   const t = TEXTOS[l];
 
   const outraOriginal = casas.find((c) => c.slug !== casa.slug);
-  const outra = outraOriginal ? casaEm(outraOriginal, l) : undefined;
+  const outra = outraOriginal ? (await comFotosEscolhidas([casaEm(outraOriginal, l)], l))[0] : undefined;
   const comCalendario = temCalendario(casa.slug);
   const [ocupado, precos] = await Promise.all([
     comCalendario ? ocupacaoDe(casa.slug) : Promise.resolve([]),

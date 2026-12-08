@@ -2,7 +2,8 @@ import Link from "next/link";
 import CasaVisual from "@/app/components/CasaVisual";
 import PageIntro from "@/app/components/PageIntro";
 import { rota, rotaCasa, ui, type Lingua } from "@/app/i18n";
-import { casaEm, getCasa } from "@/app/site";
+import { casaEm, casas } from "@/app/site";
+import { comFotosEscolhidas } from "@/app/lib/fotos";
 import { agendaRevistaEm, zonas } from "@/app/zona";
 
 const TEXTOS = {
@@ -64,8 +65,9 @@ const TEXTOS = {
   },
 };
 
-export default function Zona({ l }: { l: Lingua }) {
+export default async function Zona({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
+  const casasL = await comFotosEscolhidas(casas.map((c) => casaEm(c, l)), l);
 
   return (
     <>
@@ -84,8 +86,7 @@ export default function Zona({ l }: { l: Lingua }) {
       </PageIntro>
 
       {zonas.map((z, i) => {
-        const original = getCasa(z.casa);
-        const casa = original ? casaEm(original, l) : undefined;
+        const casa = casasL.find((c) => c.slug === z.casa);
         return (
           <section key={z.id} id={z.id} className={`scroll-mt-20 ${i % 2 === 1 ? "bg-pedra" : ""}`}>
             <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-24">

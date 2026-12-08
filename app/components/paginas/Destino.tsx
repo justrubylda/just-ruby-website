@@ -9,6 +9,7 @@ import { getDestino } from "@/app/destinos";
 import { alternativas, localeOG, rota, rotaCasa, ui, type Lingua, type Pagina } from "@/app/i18n";
 import { ocupacaoTodas } from "@/app/lib/disponibilidade";
 import { casaEm, getCasa, site } from "@/app/site";
+import { comFotosEscolhidas } from "@/app/lib/fotos";
 
 // Páginas "onde ficar" (Festa dos Tabuleiros, Castelo do Bode, CNEMA).
 // Os textos estão em app/destinos.ts.
@@ -39,10 +40,10 @@ export default async function Destino({ pagina, l }: { pagina: Pagina; l: Lingua
   const d = getDestino(pagina);
   if (!d) notFound();
   const t = d.textos[l];
-  const casas = Object.keys(t.casas)
+  const casas = await comFotosEscolhidas(Object.keys(t.casas)
     .map((s) => getCasa(s))
     .filter((c) => c !== undefined)
-    .map((c) => casaEm(c, l));
+    .map((c) => casaEm(c, l)), l);
 
   return (
     <>

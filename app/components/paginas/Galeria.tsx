@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import PageIntro from "@/app/components/PageIntro";
+import { comFotosEscolhidas } from "@/app/lib/fotos";
 import { rotaCasa, ui, type Lingua } from "@/app/i18n";
 import { casasEm, emailLink, whatsappLink } from "@/app/site";
 
@@ -48,9 +49,9 @@ const TEXTOS = {
 };
 
 // As fotos vêm de app/site.ts (campo "fotos" de cada casa).
-export default function Galeria({ l }: { l: Lingua }) {
+export default async function Galeria({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
-  const comFotos = casasEm(l).filter((c) => c.fotos.length > 0);
+  const comFotos = (await comFotosEscolhidas(casasEm(l), l)).filter((c) => c.fotos.length > 0);
   const wa = whatsappLink(t.pedidoWhatsapp);
 
   return (

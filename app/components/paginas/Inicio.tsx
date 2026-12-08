@@ -5,6 +5,7 @@ import FotosRotativas, {
   type FotoRotativa,
 } from "@/app/components/FotosRotativas";
 import PesquisaDatas from "@/app/components/PesquisaDatas";
+import { comFotosEscolhidas, fotosCartaoEscolhidas } from "@/app/lib/fotos";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { escolherDatas, rota, rotaCasa, ui, type Lingua } from "@/app/i18n";
 import { ocupacaoTodas } from "@/app/lib/disponibilidade";
@@ -120,10 +121,11 @@ const TEXTOS = {
 
 export default async function Inicio({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
-  const casas = casasEm(l);
-  const [ocupado, precos] = await Promise.all([
+  const [ocupado, precos, casas, cartaoEscolhido] = await Promise.all([
     ocupacaoTodas(),
     tabelasPrecos(),
+    comFotosEscolhidas(casasEm(l), l),
+    fotosCartaoEscolhidas(),
   ]);
   const temPrecos = Object.keys(precos).length > 0;
 
@@ -168,6 +170,11 @@ export default async function Inicio({ l }: { l: Lingua }) {
     ],
   };
   const fotosCartao = (c: (typeof casas)[number]) => {
+    // fotos marcadas "No cartão" em /gestao/fotos têm prioridade
+    const marcadas = (cartaoEscolhido[c.slug] ?? [])
+      .map((src) => c.fotos.find((f) => f.src === src))
+      .filter((f): f is (typeof c.fotos)[number] => Boolean(f));
+    if (marcadas.length) return marcadas;
     const escolhidas = (FOTOS_CARTAO[c.slug] ?? [])
       .map((n) => c.fotos.find((f) => f.src === `/fotos/${n}.jpg`))
       .filter((f): f is (typeof c.fotos)[number] => Boolean(f));
