@@ -44,14 +44,18 @@ function Campo({
   );
 }
 
+type Hospede = { nome: string; nif: string | null; morada: string | null };
+
 export default function FormReserva({
   reserva,
   als,
   voltar,
+  hospedes = [],
 }: {
   reserva: Partial<Reserva> & { id?: number };
   als: Alojamento[];
   voltar?: string;
+  hospedes?: Hospede[];
 }) {
   const [erro, acao, aGuardar] = useActionState(guardarReserva, null);
   const [v, setV] = useState<Valores>(() => {
@@ -156,7 +160,33 @@ export default function FormReserva({
       </fieldset>
 
       <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Campo nome="hospede" texto="Hóspede / Cliente" v={v} set={set} className="col-span-2" />
+        <label className="col-span-2 block">
+          <span className={rotulo}>Hóspede / Cliente</span>
+          <input
+            name="hospede"
+            value={v.hospede ?? ""}
+            list="hospedes-conhecidos"
+            autoComplete="off"
+            onChange={(e) => {
+              const nome = e.target.value;
+              set("hospede", nome);
+              // Escolheu um hóspede já registado (da lista): preenche NIF e morada.
+              const conhecido = hospedes.find((h) => h.nome.toLowerCase() === nome.trim().toLowerCase());
+              if (conhecido && !reserva.id) {
+                set("nif", conhecido.nif ?? "");
+                set("morada", conhecido.morada ?? "");
+              }
+            }}
+            className={campo}
+          />
+          {hospedes.length > 0 && (
+            <datalist id="hospedes-conhecidos">
+              {hospedes.map((h) => (
+                <option key={h.nome} value={h.nome} />
+              ))}
+            </datalist>
+          )}
+        </label>
         <Campo nome="nif" texto="NIF" v={v} set={set} inputMode="numeric" />
         <Campo nome="cod_reserva" texto="Cód. reserva" v={v} set={set} />
         <Campo nome="morada" texto="Morada / Contacto" v={v} set={set} className="col-span-2 sm:col-span-4" />

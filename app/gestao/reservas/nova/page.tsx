@@ -2,7 +2,7 @@ import Link from "next/link";
 import { casas } from "@/app/site";
 import { exigirSessao } from "../../lib/acesso";
 import { garantirTabelas, sql, temBaseDados } from "../../lib/db";
-import { listarAlojamentos } from "../../lib/reservas";
+import { listarAlojamentos, listarHospedes } from "../../lib/reservas";
 import type { Reserva } from "../../lib/calculos";
 import FormReserva from "../../componentes/FormReserva";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
@@ -15,6 +15,7 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
   await garantirTabelas();
   const sp = await searchParams;
   const als = await listarAlojamentos();
+  const hospedes = await listarHospedes();
   // "Direto" = entrada que não passa pela empresa (pedido do Bruno, 01/12/2026): sem IVA por
   // omissão. As outras plataformas (ex.: "Site", vindo de um pedido) ficam a 6 %.
   const inicial: Partial<Reserva> = { taxa_iva: 0, plataforma: "Direto" };
@@ -44,7 +45,7 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
       </Link>
       <Titulo sub={pedidoId ? "A partir de um pedido do site" : undefined}>Nova reserva</Titulo>
       <div className={cartao}>
-        <FormReserva reserva={inicial} als={als} />
+        <FormReserva reserva={inicial} als={als} hospedes={hospedes} />
       </div>
     </div>
   );

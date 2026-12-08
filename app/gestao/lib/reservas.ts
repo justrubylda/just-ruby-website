@@ -21,6 +21,20 @@ export async function obterReserva(id: number): Promise<Reserva | null> {
   return (r as unknown as Reserva) ?? null;
 }
 
+export type Hospede = { nome: string; nif: string | null; morada: string | null };
+
+// Hóspedes já registados (para preencher uma reserva nova com um clique). Usa a reserva mais
+// recente de cada nome; ignora nomes genéricos vindos do Airbnb/Booking ("Hóspede Airbnb…").
+export async function listarHospedes(): Promise<Hospede[]> {
+  await garantirTabelas();
+  const linhas = (await sql()`
+    select distinct on (lower(trim(hospede))) trim(hospede) as nome, nif, morada
+    from reservas
+    where hospede is not null and trim(hospede) <> '' and hospede !~ '^Hóspede (Airbnb|Booking)'
+    order by lower(trim(hospede)), checkin desc nulls last, id desc`) as unknown as Hospede[];
+  return linhas.sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
+}
+
 export async function listarAlojamentos(): Promise<Alojamento[]> {
   await garantirTabelas();
   return (await sql()`select * from alojamentos order by ordem, nome`) as unknown as Alojamento[];
