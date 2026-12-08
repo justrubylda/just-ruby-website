@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
 import { guardarReserva } from "../acoes";
 import { PLATAFORMAS, TAXAS_IVA, calcular, descricaoFatura, eur, pct, semFatura, type Alojamento, type Reserva } from "../lib/calculos";
 import AnexarDocCG from "./AnexarDocCG";
@@ -70,6 +70,19 @@ export default function FormReserva({
   });
   const [cancelada, setCancelada] = useState(Boolean(reserva.cancelada));
   const set = (k: string, x: string) => setV((s) => ({ ...s, [k]: x }));
+
+  // Confirmar datas ocupadas: envia os valores do estado (não do DOM), para não perder a casa
+  // nem os outros campos, e com confirmar=1.
+  const guardarMesmoAssim = () => {
+    const fd = new FormData();
+    for (const [k, x] of Object.entries(v)) fd.set(k, x);
+    fd.set("cancelada", cancelada ? "on" : "");
+    if (reserva.id) fd.set("id", String(reserva.id));
+    if (reserva.pedido_id) fd.set("pedido_id", String(reserva.pedido_id));
+    if (voltar) fd.set("voltar", voltar);
+    fd.set("confirmar", "1");
+    startTransition(() => acao(fd));
+  };
 
   const r = useMemo<Reserva>(
     () => ({
@@ -308,8 +321,8 @@ export default function FormReserva({
             ))}
           </ul>
           <button
-            name="confirmar"
-            value="1"
+            type="button"
+            onClick={guardarMesmoAssim}
             disabled={aGuardar}
             className="rounded-md bg-[#6b4f12] px-4 py-2 font-semibold text-white disabled:opacity-60"
           >

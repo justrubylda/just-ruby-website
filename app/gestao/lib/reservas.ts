@@ -28,10 +28,13 @@ export type Hospede = { nome: string; nif: string | null; morada: string | null 
 export async function listarHospedes(): Promise<Hospede[]> {
   await garantirTabelas();
   const linhas = (await sql()`
-    select distinct on (lower(trim(hospede))) trim(hospede) as nome, nif, morada
+    select distinct on (lower(trim(hospede))) trim(hospede) as nome,
+      (array_agg(nif order by checkin desc nulls last, id desc) filter (where nullif(trim(nif), '') is not null))[1] as nif,
+      (array_agg(morada order by checkin desc nulls last, id desc) filter (where nullif(trim(morada), '') is not null))[1] as morada
     from reservas
     where hospede is not null and trim(hospede) <> '' and hospede !~ '^Hóspede (Airbnb|Booking)'
-    order by lower(trim(hospede)), checkin desc nulls last, id desc`) as unknown as Hospede[];
+    group by lower(trim(hospede)), trim(hospede)
+    order by lower(trim(hospede)), trim(hospede)`) as unknown as Hospede[];
   return linhas.sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
 }
 
