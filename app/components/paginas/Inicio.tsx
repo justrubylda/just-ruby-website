@@ -13,9 +13,9 @@ import { casasEm, site } from "@/app/site";
 
 const TEXTOS = {
   pt: {
-    titulo: "Piscina no centro de Portugal",
+    titulo: "Duas casas com piscina privada entre Tomar e Santarém",
     abertura:
-      "Um lugar para descansar perto de Tomar e de Santarém. Reserve diretamente connosco.",
+      "Casas de férias para descansar, com piscina só para si. Reserve diretamente connosco.",
     casasTitulo: "As casas",
     desde: "desde",
     noite: "noite",
@@ -38,9 +38,9 @@ const TEXTOS = {
     maisZona: "Mais ideias para a zona",
   },
   en: {
-    titulo: "Pool in the heart of Portugal",
+    titulo: "Two houses with private pools between Tomar and Santarém",
     abertura:
-      "A place to rest near Tomar and Santarém. Book directly with us.",
+      "Holiday houses to rest in, with a pool all to yourself. Book directly with us.",
     casasTitulo: "The houses",
     desde: "from",
     noite: "night",
@@ -64,9 +64,9 @@ const TEXTOS = {
     maisZona: "More ideas for the area",
   },
   es: {
-    titulo: "Piscina en el centro de Portugal",
+    titulo: "Dos casas con piscina privada entre Tomar y Santarém",
     abertura:
-      "Un lugar para descansar cerca de Tomar y Santarém. Reserve directamente con nosotros.",
+      "Casas de vacaciones para descansar, con piscina solo para usted. Reserve directamente con nosotros.",
     casasTitulo: "Las casas",
     desde: "desde",
     noite: "noche",
@@ -90,9 +90,9 @@ const TEXTOS = {
     maisZona: "Más ideas para la zona",
   },
   fr: {
-    titulo: "Piscine au cœur du Portugal",
+    titulo: "Deux maisons avec piscine privée entre Tomar et Santarém",
     abertura:
-      "Un lieu pour se reposer près de Tomar et de Santarém. Réservez directement auprès de nous.",
+      "Maisons de vacances pour se reposer, avec une piscine rien que pour vous. Réservez directement auprès de nous.",
     casasTitulo: "Les maisons",
     desde: "à partir de",
     noite: "nuit",
