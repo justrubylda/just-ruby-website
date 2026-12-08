@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { criarDespesasUploadAcao } from "../acoes-contas";
 import { comprimirImagem } from "./comprimirImagem";
+import { digitalizarDocumento } from "./digitalizarDocumento";
 import { botao } from "./ui";
 
 function nomeSeguro(nome: string) {
@@ -18,6 +19,7 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
   const router = useRouter();
   const [aEnviar, setAEnviar] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const idDigitalizar = useId();
 
   async function aoEscolher(e: React.ChangeEvent<HTMLInputElement>) {
     const ficheiros = Array.from(e.target.files ?? []);
@@ -29,7 +31,8 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
     try {
       for (const original of ficheiros) {
         setAEnviar(ficheiros.length > 1 ? `A enviar ${enviados.length + 1} de ${ficheiros.length}…` : "A enviar…");
-        const ficheiro = await comprimirImagem(original);
+        // Endireita a folha automaticamente (se a encontrar) antes de comprimir.
+        const ficheiro = await comprimirImagem(await digitalizarDocumento(original));
         const pasta = new Date().toISOString().slice(0, 7);
         const blob = await upload(`faturas-despesas/${pasta}/${Date.now()}-${nomeSeguro(ficheiro.name)}`, ficheiro, {
           access: "private",
@@ -58,14 +61,31 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
 
   return (
     <div className="inline-flex flex-col items-start gap-1">
-      <label htmlFor={id} className={`${botao} cursor-pointer ${aEnviar ? "pointer-events-none opacity-50" : ""}`}>
-        {aEnviar ?? texto}
-      </label>
+      <div className="flex flex-wrap gap-2">
+        <label htmlFor={id} className={`${botao} cursor-pointer ${aEnviar ? "pointer-events-none opacity-50" : ""}`}>
+          {aEnviar ?? texto}
+        </label>
+        <label
+          htmlFor={idDigitalizar}
+          className={`${botao} cursor-pointer ${aEnviar ? "pointer-events-none opacity-50" : ""}`}
+        >
+          🖨 Digitalizar
+        </label>
+      </div>
       <input
         id={id}
         type="file"
         accept="image/*,application/pdf"
         multiple
+        className="hidden"
+        onChange={aoEscolher}
+        disabled={Boolean(aEnviar)}
+      />
+      <input
+        id={idDigitalizar}
+        type="file"
+        accept="image/*"
+        capture="environment"
         className="hidden"
         onChange={aoEscolher}
         disabled={Boolean(aEnviar)}
