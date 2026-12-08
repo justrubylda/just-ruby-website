@@ -71,6 +71,7 @@ export type Casa = {
   checkOut: string; // ex.: "11:00". Vazio = não aparece.
   comodidades: string[]; // lista curta (aparece na página da casa e vai para o Google)
   verLabel: string; // texto do link "Ver a quinta" / "Ver a casa"
+  mapa?: string; // link do Google Maps para a localização (sem morada escrita)
   perto: { nome: string; nota: string }[];
   pesquisa?: Pesquisa; // título e descrição para o Google (opcional)
 
@@ -118,6 +119,7 @@ export const casas: Casa[] = [
     checkOut: "",
     comodidades: ["Piscina", "Ar condicionado", "Forno a lenha", "Churrasqueira", "Jardim", "Lareira", "Wi-Fi"],
     verLabel: "Ver a quinta",
+    mapa: "https://goo.gl/maps/5TP2Xhjc4yomNPNc6",
     perto: [
       {
         nome: "Convento de Cristo",
@@ -297,6 +299,7 @@ export const casas: Casa[] = [
       "Wi-Fi",
     ],
     verLabel: "Ver a casa",
+    mapa: "https://maps.app.goo.gl/rvPiLnWzBZX7vCp76",
     perto: [
       {
         nome: "Jardim das Portas do Sol",

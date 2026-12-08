@@ -30,6 +30,7 @@ const TEXTOS = {
     desde: "desde",
     noite: "noite",
     naZona: "Na zona",
+    verMapa: "Ver no mapa",
     maisZona: "Mais ideias para a zona",
     comoReservar: "Como reservar",
     passos: [
@@ -67,6 +68,7 @@ const TEXTOS = {
     desde: "from",
     noite: "night",
     naZona: "In the area",
+    verMapa: "View on map",
     maisZona: "More ideas for the area",
     comoReservar: "How to book",
     passos: [
@@ -104,6 +106,7 @@ const TEXTOS = {
     desde: "desde",
     noite: "noche",
     naZona: "En la zona",
+    verMapa: "Ver en el mapa",
     maisZona: "Más ideas para la zona",
     comoReservar: "Cómo reservar",
     passos: [
@@ -141,6 +144,7 @@ const TEXTOS = {
     desde: "à partir de",
     noite: "nuit",
     naZona: "Dans la région",
+    verMapa: "Voir sur la carte",
     maisZona: "Plus d'idées pour la région",
     comoReservar: "Comment réserver",
     passos: [
@@ -367,6 +371,18 @@ export default async function Casa({ l, slug }: { l: Lingua; slug: string }) {
 
           <section>
             <h2 className="text-3xl md:text-4xl">{t.naZona}</h2>
+            {original.mapa && (
+              <p className="mt-4">
+                <a
+                  href={original.mapa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block border-b border-ouro-escuro pb-1 font-semibold text-ouro-escuro hover:text-xisto"
+                >
+                  {t.verMapa} · {casa.local}
+                </a>
+              </p>
+            )}
             <ul className="mt-6 max-w-2xl divide-y divide-xisto/15 border-y border-xisto/15">
               {casa.perto.map((p) => (
                 <li key={p.nome} className="py-5">
