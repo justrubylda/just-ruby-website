@@ -66,6 +66,7 @@ export default function CalendarioGestao({
   const [bloqueioAberto, setBloqueioAberto] = useState<BloqueioSite | null>(null);
   const [reservaAberta, setReservaAberta] = useState<ReservaSite | null>(null);
   const [infoAberta, setInfoAberta] = useState<{ iso: string; origem: Origem } | null>(null);
+  const [aviso, setAviso] = useState("");
 
   const [erroPreco, acaoPreco, aEnviarPreco] = useActionState(marcarPrecoPeriodoAcao, null);
   const [erroBloqueio, acaoBloqueio, aEnviarBloqueio] = useActionState(marcarBloqueioAcao, null);
@@ -79,8 +80,12 @@ export default function CalendarioGestao({
 
   const aEscolherPartida = Boolean(chegada && !partida);
 
+  // Dia de saída mais tarde que a primeira ocupação a seguir à chegada não se pode escolher.
+  const limiteDaChegada = (inicio: string) => periodos.filter((p) => p.inicio > inicio).map((p) => p.inicio).sort()[0];
+
   function clicar(iso: string) {
     if (iso < hoje) return;
+    setAviso("");
     // Um dia bloqueado no site abre sempre o desbloqueio, mesmo a meio de uma seleção.
     const b = bloqueioNoDia(iso);
     if (b) {
@@ -102,10 +107,14 @@ export default function CalendarioGestao({
       return;
     }
     const o = origemDoDia(iso);
-    // Com chegada escolhida, qualquer dia depois dela passa a ser a saída (muda-se a saída sem
-    // recomeçar). Pode cruzar reservas e bloqueios do Airbnb/Booking: o bloqueio aqui não os
-    // cancela, por isso avisa-se antes e o preço fica desativado nesse caso.
+    // Com chegada escolhida, qualquer dia depois dela (também já escolhido) passa a ser a saída:
+    // assim muda-se a saída sem recomeçar. Não pode passar da próxima ocupação.
     if (chegada && iso > chegada) {
+      const limite = limiteDaChegada(chegada);
+      if (limite && iso > limite) {
+        setAviso(`A saída não pode passar de ${dataPT(limite)}: a partir daí já há ocupação.`);
+        return;
+      }
       setPartida(iso);
       return;
     }
@@ -138,8 +147,6 @@ export default function CalendarioGestao({
   });
 
   const noites = chegada && partida ? noitesEntre(chegada, partida) : 0;
-  // Reservas/bloqueios do Airbnb e Booking dentro do intervalo escolhido.
-  const plataformaNoIntervalo = chegada && partida ? periodos.filter((p) => p.origem !== "site" && p.inicio < partida && p.fim > chegada) : [];
   const precoMedio = useMemo(() => {
     const vals = Object.values(precos);
     return vals.length ? String(Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)) : "";
@@ -172,7 +179,7 @@ export default function CalendarioGestao({
               <button
                 key={iso}
                 type="button"
-                disabled={passado || (!clicavel && !ponta && !(chegada && iso > chegada))}
+                disabled={passado || (!clicavel && !ponta)}
                 onClick={() => clicar(iso)}
                 onMouseEnter={() => setSobre(iso)}
                 title={o === "site" ? "Bloqueado no site — clique para desbloquear" : undefined}
@@ -259,6 +266,12 @@ export default function CalendarioGestao({
         )}
       </div>
 
+      {aviso && (
+        <p role="alert" className="mt-3 text-sm font-semibold text-[#8a2b1f]">
+          {aviso}
+        </p>
+      )}
+
       {infoAberta && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-md border border-ouro-escuro/30 bg-[#fdf8ee] p-4">
           <p className="text-sm font-semibold">
@@ -342,11 +355,8 @@ export default function CalendarioGestao({
               : "Escolha agora o dia em que a casa fica livre outra vez (dia de saída, essa noite já não conta)."}
           </p>
           {partida && (
-            <p className="mt-1 text-xs text-cinza">Para mudar a saída, clique noutro dia.</p>
-          )}
-          {partida && plataformaNoIntervalo.length > 0 && (
-            <p role="alert" className="mt-2 text-sm font-semibold text-[#8a2b1f]">
-              Este intervalo tem {plataformaNoIntervalo.length} {plataformaNoIntervalo.length > 1 ? "ocupações" : "ocupação"} do Airbnb ou Booking. Bloquear aqui não as cancela; o preço fica desativado.
+            <p className="mt-1 text-xs text-cinza">
+              Para mudar a saída, clique noutro dia livre até {limiteDaChegada(chegada) ? dataPT(limiteDaChegada(chegada)) : "ao fim do calendário"}.
             </p>
           )}
           {partida && (
@@ -379,16 +389,11 @@ export default function CalendarioGestao({
                     className={`${campo} w-20`}
                   />
                 </label>
-                <button className={botao} disabled={aEnviarPreco || plataformaNoIntervalo.length > 0}>
+                <button className={botao} disabled={aEnviarPreco}>
                   {aEnviarPreco ? "A gravar…" : "Gravar preço"}
                 </button>
               </form>
-              <form
-                action={acaoBloqueio}
-                onSubmit={(e) => {
-                  if (plataformaNoIntervalo.length && !window.confirm("Este intervalo tem reservas do Airbnb ou Booking. Bloquear aqui não as cancela. Bloquear mesmo assim?")) e.preventDefault();
-                }}
-              >
+              <form action={acaoBloqueio}>
                 <input type="hidden" name="al" value={al} />
                 <input type="hidden" name="inicio" value={chegada} />
                 <input type="hidden" name="fim" value={partida} />
