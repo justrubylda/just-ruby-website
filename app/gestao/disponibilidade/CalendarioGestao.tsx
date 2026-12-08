@@ -324,8 +324,13 @@ export default function CalendarioGestao({
         </div>
       )}
 
+      {chegada && <div className="h-44" aria-hidden />}
       {chegada && (
-        <div className="mt-4 rounded-md border border-ouro-escuro/30 bg-[#fdf8ee] p-4">
+        <div
+          role="region"
+          aria-label="Ações para as datas escolhidas"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-ouro-escuro/40 bg-[#fdf8ee] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 shadow-[0_-6px_18px_rgba(0,0,0,0.12)]"
+        >
           <p className="text-sm font-semibold">
             {partida
               ? `${noites} noite${noites > 1 ? "s" : ""}: ${dataPT(chegada)} → ${dataPT(partida)}`
