@@ -59,3 +59,26 @@ export default function MensagemHospede({ reserva }: { reserva: Reserva }) {
     </div>
   );
 }
+
+// Mensagem automática para a equipa de limpeza: só a data do check-out, sem nomes.
+export function MensagemLimpeza({ reserva }: { reserva: Reserva }) {
+  if (!reserva.checkout || reserva.cancelada) return null;
+  const texto = [
+    "Mensagem automática",
+    "",
+    `Limpeza do ${reserva.al ?? "alojamento"} no dia ${dataLonga(reserva.checkout)}, após o check-out.`,
+    "",
+    "Confirmam se conseguem nesse dia? Se houver alguma alteração, avisem.",
+    "",
+    "Obrigado",
+  ].join("\n");
+  return (
+    <div className="mt-6 rounded-lg bg-pedra/60 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-cinza">Mensagem para a limpeza</span>
+        <Copiar texto={texto} rotulo="Copiar mensagem" />
+      </div>
+      <pre className="mt-2 whitespace-pre-wrap rounded-md bg-white p-3 font-sans text-sm">{texto}</pre>
+    </div>
+  );
+}
