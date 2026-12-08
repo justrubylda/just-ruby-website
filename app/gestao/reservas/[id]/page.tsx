@@ -6,6 +6,7 @@ import { temBaseDados } from "../../lib/db";
 import { listarAlojamentos, obterReserva } from "../../lib/reservas";
 import FormReserva from "../../componentes/FormReserva";
 import BotaoApagar from "../../componentes/BotaoApagar";
+import MensagemHospede from "../../componentes/MensagemHospede";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
 
 export default async function Editar({
@@ -32,6 +33,7 @@ export default async function Editar({
       <div className={cartao}>
         <FormReserva reserva={r} als={als} voltar={sp.voltar} />
       </div>
+      <MensagemHospede reserva={r} />
       <form action={apagarReservaAcao} className="mt-6">
         <input type="hidden" name="id" value={r.id} />
         <BotaoApagar />
