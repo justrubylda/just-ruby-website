@@ -82,6 +82,13 @@ export default function CalendarioGestao({
 
   // Dia de saída mais tarde que a primeira ocupação a seguir à chegada não se pode escolher.
   const limiteDaChegada = (inicio: string) => periodos.filter((p) => p.inicio > inicio).map((p) => p.inicio).sort()[0];
+  // Um dia ocupado só pode ser a saída se for exatamente a primeira ocupação a seguir à chegada
+  // (dia em que a ocupação começa, como no check-out).
+  const podeSerSaida = (iso: string) => {
+    if (!chegada || iso <= chegada) return false;
+    const limite = limiteDaChegada(chegada);
+    return !limite || iso <= limite;
+  };
 
   function clicar(iso: string) {
     if (iso < hoje) return;
@@ -179,7 +186,7 @@ export default function CalendarioGestao({
               <button
                 key={iso}
                 type="button"
-                disabled={passado || (!clicavel && !ponta)}
+                disabled={passado || (!clicavel && !ponta && !podeSerSaida(iso))}
                 onClick={() => clicar(iso)}
                 onMouseEnter={() => setSobre(iso)}
                 title={o === "site" ? "Bloqueado no site — clique para desbloquear" : undefined}
