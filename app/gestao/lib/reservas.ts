@@ -46,6 +46,8 @@ export async function listarAlojamentos(): Promise<Alojamento[]> {
 function limpar(dados: NovaReserva) {
   const o: Record<string, unknown> = {};
   for (const k of CAMPOS) if (k in dados) o[k] = (dados as Record<string, unknown>)[k] ?? null;
+  // a coluna é not null com omissão false: uma reserva nova sem o campo não pode gravar null
+  if (o.pronta_faturar == null) delete o.pronta_faturar;
   return o;
 }
 
