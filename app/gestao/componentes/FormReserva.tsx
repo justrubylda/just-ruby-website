@@ -66,6 +66,7 @@ export default function FormReserva({
     if (!o.plataforma) o.plataforma = "Direto";
     // "Direto" = entrada que não passa pela empresa: sem IVA por omissão (pedido do Bruno, 01/12/2026).
     if (!o.taxa_iva) o.taxa_iva = o.plataforma === "Direto" ? "0" : "0.06";
+    if (o.plataforma === "Direto" && !o.fatura) o.fatura = "Sem fatura";
     return o;
   });
   const [cancelada, setCancelada] = useState(Boolean(reserva.cancelada));
@@ -158,9 +159,14 @@ export default function FormReserva({
             onChange={(e) => {
               const p = e.target.value;
               set("plataforma", p);
-              // "Direto" = entrada que não passa pela empresa: sem IVA, nunca por faturar.
-              if (p === "Direto" && v.taxa_iva === "0.06") set("taxa_iva", "0");
-              if (p !== "Direto" && v.taxa_iva === "0") set("taxa_iva", "0.06");
+              // "Direto" = entrada que não passa pela empresa: sem IVA e sem fatura.
+              if (p === "Direto") {
+                if (v.taxa_iva === "0.06") set("taxa_iva", "0");
+                if (!v.fatura || v.fatura.trim() === "") set("fatura", "Sem fatura");
+              } else {
+                if (v.taxa_iva === "0") set("taxa_iva", "0.06");
+                if (semFatura(v.fatura) && v.plataforma === "Direto") set("fatura", "");
+              }
             }}
             className={campo}
           >
