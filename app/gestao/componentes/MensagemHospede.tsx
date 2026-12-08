@@ -7,9 +7,12 @@ import Copiar from "./Copiar";
 const CAUCAO = 300;
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
+const DIAS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+
 function dataLonga(iso: string) {
   const [a, m, d] = iso.split("-").map(Number);
-  return `${d} de ${MESES[m - 1]} de ${a}`;
+  const dia = DIAS[new Date(Date.UTC(a, m - 1, d, 12)).getUTCDay()];
+  return `${dia}, ${d} de ${MESES[m - 1]} de ${a}`;
 }
 
 function diaAnterior(iso: string) {
