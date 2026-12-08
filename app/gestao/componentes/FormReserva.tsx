@@ -63,7 +63,7 @@ export default function FormReserva({
   const [v, setV] = useState<Valores>(() => {
     const o: Valores = {};
     for (const [k, x] of Object.entries(reserva)) o[k] = paraTexto(x);
-    if (!o.plataforma) o.plataforma = "Direto";
+    if (!o.plataforma) o.plataforma = "JUSTRUBY";
     // "Direto" = entrada que não passa pela empresa: sem IVA por omissão (pedido do Bruno, 01/12/2026).
     if (!o.taxa_iva) o.taxa_iva = o.plataforma === "Direto" ? "0" : "0.06";
     if (o.plataforma === "Direto" && !o.fatura) o.fatura = "Sem fatura";

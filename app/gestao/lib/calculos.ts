@@ -1,7 +1,7 @@
 // Contas da faturação (as mesmas da folha Excel). Sem acesso à base de dados:
 // usado no servidor e no formulário (para mostrar os valores enquanto se escreve).
 
-export const PLATAFORMAS = ["Airbnb", "Booking", "Site", "Direto", "Contrato", "VRBO", "Homeway", "Outro", "N/D"];
+export const PLATAFORMAS = ["JUSTRUBY", "Airbnb", "Booking", "Site", "Direto", "Contrato", "VRBO", "Homeway", "Outro", "N/D"];
 export const TAXAS_IVA = [0.06, 0, 0.13, 0.23];
 export const MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
@@ -95,6 +95,9 @@ export function calcular(r: Reserva, hoje = hojeISO()): Calculo {
   // nunca por faturar, fica só na base de dados. Fora de "Direto", "Sem fatura" escrito à mão
   // não impede a reserva de ir para "Por faturar" (pedido do Bruno, 08/12/2026).
   else if (r.plataforma === "Direto") estado = "Sem fatura";
+  // Reservas feitas no site (plataforma JUSTRUBY) vão logo para "Por faturar", mesmo se forem futuras,
+  // para aparecerem em /gestao/faturar e seguirem para o CentralGest (pedido do Bruno, 08/12/2026).
+  else if (r.plataforma === "JUSTRUBY") estado = "Por faturar";
   else if ((r.checkout ?? r.checkin ?? "9999") > hoje || (r.checkin ?? "9999") > hoje) estado = "Futura";
   else estado = "Por faturar";
   return {
