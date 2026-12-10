@@ -81,7 +81,15 @@ export default function FotosCasaGestao({ casa, nome, fotos }: { casa: string; n
           <label htmlFor={id} className={`${botao} cursor-pointer ${aEnviar ? "pointer-events-none opacity-50" : ""}`}>
             {aEnviar ?? "📷 Carregar fotos"}
           </label>
-          <input id={id} type="file" accept="image/jpeg,image/png,image/webp,image/heic" multiple className="hidden" onChange={aoEscolher} disabled={Boolean(aEnviar)} />
+          <input id={id} type="file" accept="image/*" multiple className="hidden" onChange={aoEscolher} disabled={Boolean(aEnviar)} />
+          {/* Sem "image/*", o Android abre o explorador de ficheiros (com OneDrive, Google Drive…) em vez da galeria. */}
+          <label htmlFor={`${id}-od`} className={`${botaoSec} cursor-pointer ${aEnviar ? "pointer-events-none opacity-50" : ""}`}>
+            ☁️ OneDrive / ficheiros
+          </label>
+          <input id={`${id}-od`} type="file" accept=".jpg,.jpeg,.png,.webp,.heic" multiple className="hidden" onChange={aoEscolher} disabled={Boolean(aEnviar)} />
+          <a href="https://onedrive.live.com/" target="_blank" rel="noopener noreferrer" className={`${botaoSec}`}>
+            Abrir o OneDrive
+          </a>
         </div>
       </div>
       {erro && <p className="mt-2 text-sm text-[#8a2b1f]">{erro}</p>}
