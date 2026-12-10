@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { configurarMailtrap, desligarMailtrap, guardarSegredoMailtrap } from "./lib/entradaEmail";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
@@ -46,5 +48,39 @@ export async function verificarEmailAgoraAcao() {
 export async function desligarOutlookAcao() {
   await exigirSessao();
   await desligarOutlook();
+  revalidatePath("/gestao/reservas", "layout");
+}
+
+// ---------- receção por reencaminhamento (Mailtrap) ----------
+
+async function urlEntrada() {
+  // o aviso do Mailtrap vai sempre para a produção (a base de dados é a mesma)
+  const prod = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (prod) return `https://${prod}/api/gestao/email-entrada`;
+  const h = await headers();
+  return `https://${h.get("x-forwarded-host") ?? h.get("host")}/api/gestao/email-entrada`;
+}
+
+export async function configurarMailtrapAcao(_: string | null, f: FormData): Promise<string | null> {
+  await exigirSessao();
+  const token = String(f.get("token") ?? "").trim();
+  if (token.length < 16) return "Cole a chave (API token) do Mailtrap.";
+  const r = await configurarMailtrap(token, await urlEntrada());
+  revalidatePath("/gestao/reservas", "layout");
+  return r.erro ?? null;
+}
+
+export async function segredoMailtrapAcao(_: string | null, f: FormData): Promise<string | null> {
+  await exigirSessao();
+  const s = String(f.get("segredo") ?? "").trim();
+  if (s.length < 8) return "Cole o signing secret do webhook.";
+  await guardarSegredoMailtrap(s);
+  revalidatePath("/gestao/reservas", "layout");
+  return null;
+}
+
+export async function desligarMailtrapAcao() {
+  await exigirSessao();
+  await desligarMailtrap();
   revalidatePath("/gestao/reservas", "layout");
 }

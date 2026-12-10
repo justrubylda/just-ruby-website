@@ -4,6 +4,7 @@ import { dataPT, eur } from "../lib/calculos";
 import type { EmailPendente, PedidoNovo } from "../lib/emailsReservas";
 import { casas } from "@/app/site";
 import ColarEmail from "./ColarEmail";
+import EntradaEmail from "./EntradaEmail";
 import { botao, botaoSec, cartao } from "./ui";
 
 type Estado = { configurado: boolean; ligado: boolean; ultima: string | null; erro: string | null };
@@ -21,10 +22,12 @@ export default function EmailsReservas({
   emails,
   pedidos = [],
   outlook,
+  entrada,
   aviso,
   emUso,
   pedidoEmUso,
 }: {
+  entrada?: { chave: boolean; endereco: string | null; ultima: string | null; erro: string | null; segredo: boolean; codigo?: string };
   emails: EmailPendente[];
   pedidos?: PedidoNovo[];
   outlook: Estado;
@@ -45,7 +48,9 @@ export default function EmailsReservas({
           <p className="text-sm text-cinza">
             {outlook.ligado
               ? `Airbnb, Booking e outras plataformas pelo email just_ruby@outlook.pt (verificado sozinho ao abrir esta página e todas as manhãs), e os pedidos do site.${outlook.ultima ? ` Última verificação: ${hora(outlook.ultima)}.` : ""}`
-              : "Emails de reserva (Airbnb, Booking ou outra plataforma) e pedidos do site: escolha um para preencher a reserva."}
+              : entrada?.endereco
+                ? "Emails de reserva (Airbnb, Booking ou outra plataforma), recebidos sozinhos por reencaminhamento do Outlook, e pedidos do site."
+                : "Emails de reserva (Airbnb, Booking ou outra plataforma) e pedidos do site: escolha um para preencher a reserva."}
           </p>
         </div>
         {outlook.ligado ? (
@@ -70,11 +75,7 @@ export default function EmailsReservas({
           A última leitura do Outlook falhou ({outlook.erro}). Se continuar, desligue e volte a ligar.
         </p>
       )}
-      {!outlook.configurado && (
-        <p className="text-xs text-cinza">
-          Leitura automática do Outlook ainda por configurar (faltam as variáveis MS_CLIENT_ID e MS_CLIENT_SECRET na Vercel). Até lá, pode colar o email.
-        </p>
-      )}
+      {!outlook.ligado && entrada && <EntradaEmail estado={entrada} />}
 
       {lista.length + listaPedidos.length > 0 ? (
         <ul className="divide-y divide-black/5">

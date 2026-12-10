@@ -73,6 +73,28 @@ confirmação (podem ser da própria reserva).
 mantêm-se). Se o Outlook falhar nesse momento, fica para a próxima leitura. Emails colados
 no site não têm mensagem no Outlook e não levam categoria.
 
+**Receber os emails sozinho por reencaminhamento (escolhido pelo Bruno a 10/12/2026)** — sem
+registo na Microsoft. Uma regra no Outlook da JUST RUBY redireciona os emails de reserva para
+um endereço de receção do **Mailtrap** (plano gratuito, `…@inbound-mailtrap.io`); o Mailtrap
+avisa o site (`POST /api/gestao/email-entrada`, assinatura `Mailtrap-Signature` verificada) e
+o site vai buscar a mensagem e põe-na em “Reservas novas”. Emails reencaminhados (“FW:”) também
+servem: o site lê o remetente original no cabeçalho do reencaminhamento.
+
+1. Conta gratuita em mailtrap.io → Settings → API Tokens → token com acesso Admin.
+2. Em /gestao/reservas/nova → “Receber os emails de reserva sozinho” → colar o token → Ligar.
+   O site cria a pasta “JUST RUBY”, a caixa “Reservas” e o webhook, e mostra o endereço.
+   (Se o webhook não for criado sozinho, cria-se em mailtrap.io → Webhooks → Inbound Inboxes e
+   cola-se o “signing secret” no campo que aparece.)
+3. No Outlook (Definições → Correio → Regras): de airbnb.com, booking.com e outras plataformas,
+   ou com “reserva” no assunto → **Redirecionar para** o endereço mostrado.
+
+A chave e o segredo ficam na tabela `config` (`mailtrap_*`), nunca no repositório.
+
+**Categoria no Outlook com o reencaminhamento:** o site não escreve no Outlook. Uma tarefa
+agendada do Claude lê `GET /api/gestao/emails-tratados?t=<código>` (código `emails_codigo` da
+tabela `config`, mostrado na gestão) — as reservas já certificadas e gravadas — e põe a
+categoria “Tratado - Claude - Reserva” nesses emails, com a ligação Microsoft 365 do Claude.
+
 **Ligar o Outlook (uma vez)** — o site lê a caixa sozinho (só leitura) pela Microsoft Graph:
 
 1. Em https://entra.microsoft.com (com a conta just_ruby@outlook.pt): App registrations →

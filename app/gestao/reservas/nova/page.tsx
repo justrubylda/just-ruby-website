@@ -7,6 +7,7 @@ import type { Reserva } from "../../lib/calculos";
 import FormReserva from "../../componentes/FormReserva";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
 import EmailsReservas from "../../componentes/EmailsReservas";
+import { codigoTratados, estadoEntrada } from "../../lib/entradaEmail";
 import { dadosDoPedido, estadoOutlook, listarEmailsPendentes, listarPedidosNovos, obterEmail, verificarEmailSeAntigo } from "../../lib/emailsReservas";
 
 const AVISOS_OUTLOOK: Record<string, string> = {
@@ -21,12 +22,13 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   // Verifica o email just_ruby@outlook.pt (no máximo de 10 em 10 minutos) antes de mostrar a lista.
   await verificarEmailSeAntigo();
-  const [als, hospedes, emails, outlook, pedidosNovos] = await Promise.all([
+  const [als, hospedes, emails, outlook, pedidosNovos, entrada] = await Promise.all([
     listarAlojamentos(),
     listarHospedes(),
     listarEmailsPendentes(),
     estadoOutlook(),
     listarPedidosNovos(),
+    estadoEntrada(),
   ]);
   // Ao abrir Nova reserva sem escolher nada, vem já preenchida com a reserva nova mais recente
   // (pedido do Bruno, 10/12/2026: "os campos deviam de ser preenchidos automaticamente").
@@ -72,7 +74,7 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
           </Link>
         </p>
       )}
-      <EmailsReservas emails={emails} pedidos={pedidosNovos} outlook={outlook} aviso={aviso} emUso={emailId} pedidoEmUso={pedidoId || undefined} />
+      <EmailsReservas emails={emails} pedidos={pedidosNovos} outlook={outlook} entrada={entrada.endereco ? { ...entrada, codigo: await codigoTratados() } : entrada} aviso={aviso} emUso={emailId} pedidoEmUso={pedidoId || undefined} />
       <div className={cartao}>
         <FormReserva key={`p${pedidoId || 0}-e${emailId ?? 0}`} reserva={inicial} als={als} hospedes={hospedes} emailId={emailId} />
       </div>

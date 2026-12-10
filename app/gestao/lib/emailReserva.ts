@@ -141,6 +141,22 @@ export function detetarPlataforma(assunto: string, remetente: string, conteudo =
   return /check-?in|chegada|arrival|entrada|llegada|arriv[ée]e/i.test(inicio + conteudo.slice(3000, 20000)) ? "Outro" : null;
 }
 
+/**
+ * Email reencaminhado (regra do Outlook "Reencaminhar" ou à mão): tira "FW:/Enc:/TR:" do assunto e,
+ * se o remetente for a própria JUST RUBY, vai buscar o remetente original ao cabeçalho do
+ * reencaminhamento ("De: Airbnb <automated@airbnb.com>"). Com "Redirecionar" nada muda.
+ */
+export function desembrulhar(assunto: string, remetente: string, conteudo: string) {
+  const a = (assunto ?? "").replace(/^\s*((fw|fwd|enc|tr|rv|re)\s*:\s*)+/i, "").trim();
+  let de = remetente ?? "";
+  if (!de || /just_ruby@|@justruby\.pt/i.test(de)) {
+    const texto = linhasDe(conteudo).slice(0, 80).join("\n");
+    const original = texto.match(/^(?:de|from|von|da)\s*:\s*[^\n]*?([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/im)?.[1];
+    if (original) de = original;
+  }
+  return { assunto: a, remetente: de };
+}
+
 /** Nome da plataforma "Outro" para as notas (pelo domínio do remetente). */
 const origemDe = (remetente: string) => remetente.split("@")[1]?.replace(/^(mail|email|e|noreply|no-reply)\./, "") ?? "";
 
