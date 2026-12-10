@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
+import { sql } from "./lib/db";
 import { desligarOutlook, guardarEmailColado, lerEmailsOutlook, listarEmailsPendentes, marcarEmail } from "./lib/emailsReservas";
 
 /** Email do Airbnb copiado e colado no site: guarda-o e abre o formulário já preenchido. */
@@ -24,6 +25,16 @@ export async function ignorarEmailAcao(f: FormData) {
   const id = Number(f.get("id"));
   if (id) await marcarEmail(id, "ignorado");
   revalidatePath("/gestao/reservas", "layout");
+  redirect("/gestao/reservas/nova?vazio=1");
+}
+
+/** Pedido do site que não vai dar reserva: arquiva-o (deixa de aparecer em "Reservas novas"). */
+export async function arquivarPedidoAcao(f: FormData) {
+  await exigirSessao();
+  const id = Number(f.get("id"));
+  if (id) await sql()`update pedidos set estado = 'arquivado' where id = ${id}`;
+  revalidatePath("/gestao", "layout");
+  redirect("/gestao/reservas/nova?vazio=1");
 }
 
 export async function verificarEmailAgoraAcao() {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { desligarOutlookAcao, ignorarEmailAcao, verificarEmailAgoraAcao } from "../acoes-email";
+import { arquivarPedidoAcao, desligarOutlookAcao, ignorarEmailAcao, verificarEmailAgoraAcao } from "../acoes-email";
 import { dataPT, eur } from "../lib/calculos";
 import type { EmailPendente, PedidoNovo } from "../lib/emailsReservas";
 import { casas } from "@/app/site";
@@ -33,8 +33,10 @@ export default function EmailsReservas({
   emUso?: number;
   pedidoEmUso?: number;
 }) {
-  const lista = emails.filter((e) => e.id !== emUso);
-  const listaPedidos = pedidos.filter((p) => p.id !== pedidoEmUso);
+  // o que está a preencher o formulário continua na lista (para se poder arquivar/ignorar), marcado
+  const lista = emails;
+  const listaPedidos = pedidos;
+  const marca = <span className="px-2 py-2.5 text-xs font-semibold text-[#6b4f12]">↓ no formulário</span>;
   return (
     <section className={`${cartao} mb-5 space-y-4`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -86,9 +88,17 @@ export default function EmailsReservas({
                   JUSTRUBY (pedido do site) · {p.hospedes ?? "?"} hóspedes{p.preco != null ? ` · total ${eur(p.preco)}` : ""}
                 </p>
               </div>
-              <Link href={`/gestao/reservas/nova?pedido=${p.id}`} className={botao}>
-                Preencher
-              </Link>
+              <div className="flex items-center gap-2">
+                {p.id === pedidoEmUso ? marca : (
+                  <Link href={`/gestao/reservas/nova?pedido=${p.id}`} className={botao}>
+                    Preencher
+                  </Link>
+                )}
+                <form action={arquivarPedidoAcao}>
+                  <input type="hidden" name="id" value={p.id} />
+                  <button className="px-2 py-2.5 text-xs text-cinza underline">Arquivar</button>
+                </form>
+              </div>
             </li>
           ))}
           {lista.map((e) => {
@@ -106,9 +116,11 @@ export default function EmailsReservas({
                   {e.avisos && e.avisos.length > 0 && <p className="text-[#7a4b00]">{e.avisos.join(" ")}</p>}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Link href={linkPreencher(e)} className={botao}>
-                    Preencher
-                  </Link>
+                  {e.id === emUso ? marca : (
+                    <Link href={linkPreencher(e)} className={botao}>
+                      Preencher
+                    </Link>
+                  )}
                   <form action={ignorarEmailAcao}>
                     <input type="hidden" name="id" value={e.id} />
                     <button className="px-2 py-2.5 text-xs text-cinza underline">Ignorar</button>

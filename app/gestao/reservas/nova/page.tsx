@@ -31,6 +31,16 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
     estadoOutlook(),
     listarPedidosNovos(),
   ]);
+  // Ao abrir Nova reserva sem escolher nada, vem já preenchida com a reserva nova mais recente
+  // (pedido do Bruno, 10/12/2026: "os campos deviam de ser preenchidos automaticamente").
+  // "?vazio=1" abre o formulário em branco.
+  if (!sp.pedido && !sp.email && !sp.vazio && !sp.outlook) {
+    const maisRecente = [
+      ...pedidosNovos.map((p) => ({ quando: String(p.criado_em), url: `/gestao/reservas/nova?pedido=${p.id}` })),
+      ...emails.map((e) => ({ quando: String(e.recebido_em ?? ""), url: e.existente ? `/gestao/reservas/${e.existente.id}?email=${e.id}` : `/gestao/reservas/nova?email=${e.id}` })),
+    ].sort((a, b) => (Date.parse(b.quando) || 0) - (Date.parse(a.quando) || 0))[0];
+    if (maisRecente) redirect(maisRecente.url);
+  }
   // "Direto" = entrada que não passa pela empresa (pedido do Bruno, 01/12/2026): sem IVA por
   // omissão. As outras plataformas (ex.: "Site", vindo de um pedido) ficam a 6 %.
   const inicial: Partial<Reserva> = { taxa_iva: 0.06, plataforma: "JUSTRUBY" };
@@ -70,12 +80,19 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
       <Link href="/gestao/reservas" className="text-sm text-cinza hover:underline">
         ← Reservas
       </Link>
-      <Titulo sub={pedidoId ? "A partir de um pedido do site" : emailId ? "Preenchida a partir do email da reserva: confira e guarde" : undefined}>
+      <Titulo sub={pedidoId ? "Preenchida a partir de um pedido do site: confira e guarde" : emailId ? "Preenchida a partir do email da reserva: confira e guarde" : undefined}>
         Nova reserva
       </Titulo>
+      {(pedidoId || emailId) && (
+        <p className="-mt-2 mb-4 text-sm">
+          <Link href="/gestao/reservas/nova?vazio=1" className="text-cinza underline">
+            Começar uma reserva em branco
+          </Link>
+        </p>
+      )}
       <EmailsReservas emails={emails} pedidos={pedidosNovos} outlook={outlook} aviso={aviso} emUso={emailId} pedidoEmUso={pedidoId || undefined} />
       <div className={cartao}>
-        <FormReserva key={emailId ?? 0} reserva={inicial} als={als} hospedes={hospedes} emailId={emailId} />
+        <FormReserva key={`p${pedidoId || 0}-e${emailId ?? 0}`} reserva={inicial} als={als} hospedes={hospedes} emailId={emailId} />
       </div>
     </div>
   );
