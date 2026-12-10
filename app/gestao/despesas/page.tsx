@@ -133,6 +133,21 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         </div>
       </div>
 
+      {mes !== "Todos" && (
+        // Resumo do mês escolhido no filtro, bem à vista no topo (pedido do Bruno, 10/12/2026).
+        // Respeita os outros filtros (casa, categoria, estado, cidade, procura).
+        <section className={`${cartao} border-2 border-ouro/60`}>
+          <div className="text-xs font-semibold uppercase tracking-wide text-cinza">
+            Despesa total de {MESES[Number(mes) - 1]} {ano === "Todos" ? "(todos os anos)" : ano}
+          </div>
+          <div className="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <span className="text-3xl font-semibold tabular-nums">{eur(soma((d) => d.total))}</span>
+            <span className="text-lg font-semibold tabular-nums">{lista.length} fatura(s)</span>
+          </div>
+          <div className="mt-1 text-xs text-cinza">IVA dedutível {eur(soma((d) => dedutivel(d)))}</div>
+        </section>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-3">
         <Link href="/gestao/despesas?ano=Todos&estado=Por+repor" className={`${cartao} block hover:border-ouro`}>
           <div className="text-xs font-semibold uppercase tracking-wide text-cinza">A repor aos sócios</div>
