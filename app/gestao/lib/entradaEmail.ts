@@ -39,7 +39,13 @@ async function api(caminho: string, token: string, init: RequestInit = {}) {
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "User-Agent": "justruby.pt", ...(init.headers ?? {}) },
     cache: "no-store",
   });
-  const j = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  const bruto = await r.text();
+  let j: Record<string, unknown> = {};
+  try {
+    j = bruto ? (JSON.parse(bruto) as Record<string, unknown>) : {};
+  } catch {
+    j = { texto: bruto.slice(0, 200) };
+  }
   return { ok: r.ok, status: r.status, j };
 }
 

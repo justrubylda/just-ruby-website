@@ -65,9 +65,14 @@ export async function configurarMailtrapAcao(_: string | null, f: FormData): Pro
   await exigirSessao();
   const token = String(f.get("token") ?? "").trim();
   if (token.length < 16) return "Cole a chave (API token) do Mailtrap.";
-  const r = await configurarMailtrap(token, await urlEntrada());
-  revalidatePath("/gestao/reservas", "layout");
-  return r.erro ?? null;
+  try {
+    const r = await configurarMailtrap(token, await urlEntrada());
+    revalidatePath("/gestao/reservas", "layout");
+    return r.erro ?? null;
+  } catch (e) {
+    console.error("[mailtrap] configurar", e);
+    return `Erro ao ligar ao Mailtrap: ${(e as Error).message}`;
+  }
 }
 
 export async function segredoMailtrapAcao(_: string | null, f: FormData): Promise<string | null> {
