@@ -1,5 +1,6 @@
 import { temBaseDados } from "@/app/gestao/lib/db";
 import { sincronizar } from "@/app/gestao/lib/sincronizar";
+import { lerEmailsOutlook } from "@/app/gestao/lib/emailsReservas";
 import { avisarIndexNow } from "@/app/lib/indexnow";
 
 // Chamado pela Vercel Cron (vercel.json).
@@ -36,8 +37,10 @@ export async function GET(request: Request) {
   }
 
   const r = await sincronizar();
+  // Emails de reserva do Airbnb no Outlook (se estiver ligado); nunca impede o resto.
+  const email = await lerEmailsOutlook().catch(() => null);
   return Response.json(
-    { ok: true, ...(r ?? { recente: true }), indexnow },
+    { ok: true, ...(r ?? { recente: true }), email, indexnow },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

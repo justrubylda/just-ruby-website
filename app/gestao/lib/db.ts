@@ -259,6 +259,24 @@ alter table despesas add column if not exists itens text;
 alter table despesas add column if not exists at_confirmada_em timestamptz;
 create index if not exists movimentos_data on movimentos (data);
 
+-- emails de reserva (Airbnb "Reserva confirmada") lidos do Outlook just_ruby@outlook.pt ou
+-- colados no site: cada um preenche uma reserva nova (ou completa a do calendário).
+-- estado: 'novo' (por tratar), 'usado' (gravado numa reserva), 'ignorado'.
+create table if not exists emails_reservas (
+  id serial primary key,
+  msg_id text not null unique,
+  recebido_em timestamptz,
+  assunto text,
+  plataforma text,
+  cod_reserva text,
+  dados jsonb not null,
+  avisos jsonb,
+  estado text not null default 'novo',
+  reserva_id integer,
+  criado_em timestamptz not null default now()
+);
+create index if not exists emails_reservas_estado on emails_reservas (estado);
+
 -- regras para classificar os movimentos pelo texto da descrição
 create table if not exists regras_banco (
   id serial primary key,

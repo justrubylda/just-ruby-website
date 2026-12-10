@@ -23,6 +23,7 @@ import {
 import { COOKIE, DIAS_SESSAO, criarToken } from "./lib/sessao";
 import { acessoBloqueado, limparFalhasAcesso, registarFalhaAcesso } from "./lib/limite-acesso";
 import { sincronizar } from "./lib/sincronizar";
+import { marcarEmail } from "./lib/emailsReservas";
 import { conciliar, conciliarRecibos, guardarDocs, guardarRecibos, lerRecibos, lerVendas } from "./lib/centralgest";
 
 // ---------- entrar / sair / palavra-passe ----------
@@ -218,9 +219,12 @@ export async function guardarReserva(_: EstadoReserva, f: FormData): Promise<Est
   let novoId = id;
   if (id) await atualizarReserva(id, d);
   else {
-    novoId = await criarReserva({ ...d, fonte: d.pedido_id ? "site" : "manual" });
+    novoId = await criarReserva({ ...d, fonte: d.pedido_id ? "site" : num(f, "email_id") ? "email" : "manual" });
     if (d.pedido_id) await sql()`update pedidos set estado = 'reserva', reserva_id = ${novoId} where id = ${d.pedido_id}`;
   }
+  // reserva preenchida a partir de um email do Airbnb: o email deixa de estar por tratar
+  const emailId = num(f, "email_id");
+  if (emailId && novoId) await marcarEmail(emailId, "usado", novoId);
   revalidatePath("/gestao", "layout");
   revalidarDisponibilidade();
   const voltar = txt(f, "voltar");

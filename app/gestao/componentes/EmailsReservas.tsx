@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { desligarOutlookAcao, ignorarEmailAcao, verificarEmailAgoraAcao } from "../acoes-email";
+import { dataPT, eur } from "../lib/calculos";
+import type { EmailPendente } from "../lib/emailsReservas";
+import ColarEmail from "./ColarEmail";
+import { botao, botaoSec, cartao } from "./ui";
+
+type Estado = { configurado: boolean; ligado: boolean; ultima: string | null; erro: string | null };
+
+const hora = (iso: string) =>
+  new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+
+export const linkPreencher = (e: EmailPendente) =>
+  e.existente ? `/gestao/reservas/${e.existente.id}?email=${e.id}` : `/gestao/reservas/nova?email=${e.id}`;
+
+/** Reservas novas encontradas no email (Airbnb) + estado da ligação ao Outlook. */
+export default function EmailsReservas({
+  emails,
+  outlook,
+  aviso,
+  emUso,
+}: {
+  emails: EmailPendente[];
+  outlook: Estado;
+  aviso?: string | null;
+  /** Email que está a preencher o formulário agora (não se repete na lista). */
+  emUso?: number;
+}) {
+  const lista = emails.filter((e) => e.id !== emUso);
+  return (
+    <section className={`${cartao} mb-5 space-y-4`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl">Reservas novas no email</h2>
+          <p className="text-sm text-cinza">
+            {outlook.ligado
+              ? `O site verifica just_ruby@outlook.pt sozinho (ao abrir esta página e todas as manhãs).${outlook.ultima ? ` Última verificação: ${hora(outlook.ultima)}.` : ""}`
+              : "Emails \"Reserva confirmada\" do Airbnb: escolha um para preencher a reserva."}
+          </p>
+        </div>
+        {outlook.ligado ? (
+          <div className="flex gap-2">
+            <form action={verificarEmailAgoraAcao}>
+              <button className={botaoSec}>Verificar agora</button>
+            </form>
+            <form action={desligarOutlookAcao}>
+              <button className="px-2 py-2.5 text-xs text-cinza underline">Desligar</button>
+            </form>
+          </div>
+        ) : outlook.configurado ? (
+          <a href="/api/gestao/outlook" className={botao}>
+            Ligar ao Outlook
+          </a>
+        ) : null}
+      </div>
+
+      {aviso && <p className="rounded-md bg-[#fde8b8] p-3 text-sm text-[#7a4b00]">{aviso}</p>}
+      {outlook.ligado && outlook.erro && (
+        <p className="rounded-md bg-[#f6e0dd] p-3 text-sm text-[#8a2b1f]">
+          A última leitura do Outlook falhou ({outlook.erro}). Se continuar, desligue e volte a ligar.
+        </p>
+      )}
+      {!outlook.configurado && (
+        <p className="text-xs text-cinza">
+          Leitura automática do Outlook ainda por configurar (faltam as variáveis MS_CLIENT_ID e MS_CLIENT_SECRET na Vercel). Até lá, pode colar o email.
+        </p>
+      )}
+
+      {lista.length > 0 ? (
+        <ul className="divide-y divide-black/5">
+          {lista.map((e) => {
+            const d = e.dados;
+            return (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="text-sm">
+                  <p className="font-semibold">
+                    {d.hospede ?? "Hóspede"} · {d.al ?? "casa por escolher"} · {dataPT(d.checkin)} → {dataPT(d.checkout)}
+                  </p>
+                  <p className="text-cinza">
+                    {d.plataforma} {d.cod_reserva ?? ""} · {d.hospedes ?? "?"} hóspedes · total {eur(d.total)} · comissão {eur(d.comissao)}
+                    {e.existente && ` · completa a reserva já criada pelo calendário`}
+                  </p>
+                  {e.avisos && e.avisos.length > 0 && <p className="text-[#7a4b00]">{e.avisos.join(" ")}</p>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Link href={linkPreencher(e)} className={botao}>
+                    Preencher
+                  </Link>
+                  <form action={ignorarEmailAcao}>
+                    <input type="hidden" name="id" value={e.id} />
+                    <button className="px-2 py-2.5 text-xs text-cinza underline">Ignorar</button>
+                  </form>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-cinza">Nenhuma reserva nova por tratar.</p>
+      )}
+      <ColarEmail />
+    </section>
+  );
+}

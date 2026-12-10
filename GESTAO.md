@@ -33,11 +33,40 @@ Entrar em /gestao → Importar → carregar `Faturacao_JustRuby.xlsx` (históric
 | Airbnb / Booking (iCal) | automático | datas e, no Airbnb, o código da reserva |
 | CSV do Airbnb | Importar | código, hóspede, noites, valor bruto, taxa |
 | Exportação do Booking | Importar | nº da reserva, hóspede, preço, comissão |
+| Email “Reserva confirmada” do Airbnb | automático (Outlook ligado) ou colado | hóspede, casa, datas, hóspedes, código, total, comissão, limpeza, mensagem |
 | Formulário do site | automático | pedido em /gestao/pedidos → “Criar reserva” |
 | À mão | Reservas → Nova | tudo |
 
 As importações completam as reservas que já existem (pelo código, pela origem no Excel
 ou pelas datas no mesmo alojamento) em vez de as duplicar.
+
+## Reservas a partir do email do Airbnb
+
+Em **Reservas → Nova reserva** aparece o cartão “Reservas novas no email”: cada email
+“Reserva confirmada” do Airbnb recebido em just_ruby@outlook.pt fica lá com o botão
+**Preencher**, que abre o formulário já preenchido (hóspede, casa, datas, nº de hóspedes,
+código, total = “Você ganha” + taxa do anfitrião, comissão, limpeza e, nas notas, os
+viajantes e a mensagem do hóspede). Confere-se e grava-se. Se a reserva já foi criada
+pelo calendário do Airbnb (só com datas), o botão abre essa reserva e completa-a, em vez de
+criar outra. A lista de Reservas mostra um aviso quando há emails por tratar.
+
+Sem Outlook ligado, ou para um email antigo: “Colar um email do Airbnb” e colar o texto.
+
+**Ligar o Outlook (uma vez)** — o site lê a caixa sozinho (só leitura) pela Microsoft Graph:
+
+1. Em https://entra.microsoft.com (com a conta just_ruby@outlook.pt): App registrations →
+   New registration → nome “justruby.pt gestão”; tipo de conta **Personal Microsoft accounts
+   only**; Redirect URI **Web** `https://www.justruby.pt/api/gestao/outlook`. (A Microsoft pode
+   pedir para criar primeiro um diretório/conta Azure gratuita.)
+2. API permissions → Add → Microsoft Graph → Delegated → **Mail.Read** (e `offline_access`).
+3. Certificates & secrets → New client secret (24 meses) → copiar o **Value**.
+4. Na Vercel: `MS_CLIENT_ID` (Application (client) ID) e `MS_CLIENT_SECRET` (o Value), em
+   Production. Redeploy.
+5. Em /gestao/reservas/nova → **Ligar ao Outlook** → entrar com just_ruby@outlook.pt e aceitar.
+
+Depois disso o site verifica os emails ao abrir Reservas/Nova reserva (no máximo de 10 em
+10 minutos), no botão “Verificar agora” e todas as manhãs (cron). O segredo expira: quando a
+leitura começar a falhar, criar outro secret e trocar `MS_CLIENT_SECRET`.
 
 ## Calendário e bloqueios (/gestao/calendario)
 

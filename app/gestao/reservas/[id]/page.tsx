@@ -8,6 +8,7 @@ import FormReserva from "../../componentes/FormReserva";
 import BotaoApagar from "../../componentes/BotaoApagar";
 import MensagemHospede, { MensagemLimpeza } from "../../componentes/MensagemHospede";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
+import { juntarEmail, obterEmail } from "../../lib/emailsReservas";
 
 export default async function Editar({
   params,
@@ -20,8 +21,12 @@ export default async function Editar({
   if (!temBaseDados()) return <SemBaseDados />;
   const { id } = await params;
   const sp = await searchParams;
-  const r = await obterReserva(Number(id));
-  if (!r) notFound();
+  const guardada = await obterReserva(Number(id));
+  if (!guardada) notFound();
+  // ?email=: completa esta reserva (ex.: criada pelo calendário só com datas) com os dados do email do Airbnb
+  const emailId = Number(sp.email) || undefined;
+  const email = emailId ? await obterEmail(emailId) : null;
+  const r = email ? juntarEmail(guardada, email.dados) : guardada;
   const als = await listarAlojamentos();
   const origem = [r.origem, r.fonte && `fonte: ${r.fonte}`].filter(Boolean).join(" · ");
   return (
@@ -29,9 +34,9 @@ export default async function Editar({
       <Link href="/gestao/reservas" className="text-sm text-cinza hover:underline">
         ← Reservas
       </Link>
-      <Titulo sub={origem || undefined}>{r.hospede || "Reserva"}</Titulo>
+      <Titulo sub={email ? "Completada com os dados do email do Airbnb: confira e guarde" : origem || undefined}>{r.hospede || "Reserva"}</Titulo>
       <div className={cartao}>
-        <FormReserva reserva={r} als={als} voltar={sp.voltar} />
+        <FormReserva key={emailId ?? 0} reserva={r} als={als} voltar={sp.voltar} emailId={email ? emailId : undefined} />
       </div>
       <MensagemHospede reserva={r} />
       <MensagemLimpeza reserva={r} />

@@ -51,11 +51,14 @@ export default function FormReserva({
   als,
   voltar,
   hospedes = [],
+  emailId,
 }: {
   reserva: Partial<Reserva> & { id?: number };
   als: Alojamento[];
   voltar?: string;
   hospedes?: Hospede[];
+  /** Reserva preenchida a partir de um email do Airbnb: ao gravar, o email fica tratado. */
+  emailId?: number;
 }) {
   const [estado, acao, aGuardar] = useActionState(guardarReserva, null);
   const erro = estado?.erro;
@@ -81,6 +84,7 @@ export default function FormReserva({
     if (reserva.id) fd.set("id", String(reserva.id));
     if (reserva.pedido_id) fd.set("pedido_id", String(reserva.pedido_id));
     if (voltar) fd.set("voltar", voltar);
+    if (emailId) fd.set("email_id", String(emailId));
     fd.set("confirmar", "1");
     startTransition(() => acao(fd));
   };
@@ -123,6 +127,7 @@ export default function FormReserva({
       {reserva.id ? <input type="hidden" name="id" value={reserva.id} /> : null}
       {reserva.pedido_id ? <input type="hidden" name="pedido_id" value={reserva.pedido_id} /> : null}
       {voltar ? <input type="hidden" name="voltar" value={voltar} /> : null}
+      {emailId ? <input type="hidden" name="email_id" value={emailId} /> : null}
 
       <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Campo nome="checkin" texto="Check-in" tipo="date" v={v} set={set} required />

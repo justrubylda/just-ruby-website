@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { casas } from "@/app/site";
 import { exigirSessao } from "../../lib/acesso";
 import { garantirTabelas, sql, temBaseDados } from "../../lib/db";
@@ -6,6 +7,13 @@ import { listarAlojamentos, listarHospedes } from "../../lib/reservas";
 import type { Reserva } from "../../lib/calculos";
 import FormReserva from "../../componentes/FormReserva";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
+import EmailsReservas from "../../componentes/EmailsReservas";
+import { estadoOutlook, listarEmailsPendentes, obterEmail, verificarEmailSeAntigo } from "../../lib/emailsReservas";
+
+const AVISOS_OUTLOOK: Record<string, string> = {
+  ligado: "Outlook ligado: o site passa a verificar os emails de reserva sozinho.",
+  "sem-configuracao": "Faltam as variáveis MS_CLIENT_ID e MS_CLIENT_SECRET na Vercel.",
+};
 
 const AL_DO_SLUG: Record<string, string> = { "o-nosso-cantinho": "Nosso Cantinho", "kingdom-of-stone": "Kingdom of Stone" };
 
@@ -14,8 +22,9 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
   if (!temBaseDados()) return <SemBaseDados />;
   await garantirTabelas();
   const sp = await searchParams;
-  const als = await listarAlojamentos();
-  const hospedes = await listarHospedes();
+  // Verifica o email just_ruby@outlook.pt (no máximo de 10 em 10 minutos) antes de mostrar a lista.
+  await verificarEmailSeAntigo();
+  const [als, hospedes, emails, outlook] = await Promise.all([listarAlojamentos(), listarHospedes(), listarEmailsPendentes(), estadoOutlook()]);
   // "Direto" = entrada que não passa pela empresa (pedido do Bruno, 01/12/2026): sem IVA por
   // omissão. As outras plataformas (ex.: "Site", vindo de um pedido) ficam a 6 %.
   const inicial: Partial<Reserva> = { taxa_iva: 0.06, plataforma: "JUSTRUBY" };
@@ -38,14 +47,28 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
       });
     }
   }
+  // Reserva vinda de um email do Airbnb ("Reserva confirmada"): campos preenchidos sozinhos.
+  const emailId = Number(sp.email) || undefined;
+  if (emailId && !pedidoId) {
+    const e = await obterEmail(emailId);
+    const pendente = emails.find((x) => x.id === emailId);
+    // já existe a reserva (criada pelo calendário do Airbnb): completa-se essa, não se cria outra
+    if (pendente?.existente) redirect(`/gestao/reservas/${pendente.existente.id}?email=${emailId}`);
+    if (e) Object.assign(inicial, e.dados);
+  }
+  const aviso =
+    sp.outlook === "erro" ? `Não foi possível ligar ao Outlook: ${sp.motivo ?? "erro desconhecido"}.` : sp.outlook ? AVISOS_OUTLOOK[sp.outlook] : null;
   return (
     <div>
       <Link href="/gestao/reservas" className="text-sm text-cinza hover:underline">
         ← Reservas
       </Link>
-      <Titulo sub={pedidoId ? "A partir de um pedido do site" : undefined}>Nova reserva</Titulo>
+      <Titulo sub={pedidoId ? "A partir de um pedido do site" : emailId ? "Preenchida a partir do email do Airbnb: confira e guarde" : undefined}>
+        Nova reserva
+      </Titulo>
+      {!pedidoId && <EmailsReservas emails={emails} outlook={outlook} aviso={aviso} emUso={emailId} />}
       <div className={cartao}>
-        <FormReserva reserva={inicial} als={als} hospedes={hospedes} />
+        <FormReserva key={emailId ?? 0} reserva={inicial} als={als} hospedes={hospedes} emailId={emailId} />
       </div>
     </div>
   );
