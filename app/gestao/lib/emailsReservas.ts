@@ -2,12 +2,14 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { Reserva } from "./calculos";
 import { garantirTabelas, gravarConfig, lerConfig, sql } from "./db";
-import { eEmailReservaAirbnb, lerEmailReserva } from "./emailReserva";
+import { detetarPlataforma, lerEmailReserva } from "./emailReserva";
 import { listarReservas, type NovaReserva } from "./reservas";
 
-// Emails de reserva do Airbnb → reservas na gestão (pedido do Bruno, 10/12/2026: "correr
-// automaticamente a verificação do email just_ruby@outlook.pt; quando existe uma reserva nova,
-// em Nova reserva preenche os campos automaticamente").
+// Emails de reserva → reservas na gestão (pedido do Bruno, 10/12/2026: "correr automaticamente
+// a verificação do email just_ruby@outlook.pt; quando existe uma reserva nova, em Nova reserva
+// preenche os campos automaticamente" — "para qualquer tipo de reserva: Airbnb, site (JUSTRUBY),
+// Booking ou outro que venha a surgir"). Os pedidos do site já estão na tabela "pedidos" e
+// aparecem na mesma lista (ver listarPedidosNovos).
 //
 // Os emails chegam de duas formas: (1) o site lê sozinho a caixa do Outlook pela Microsoft
 // Graph (só leitura, depois de o Bruno ligar a conta uma vez em /gestao/reservas/nova);
@@ -46,7 +48,7 @@ export function reservaDoEmail(d: NovaReserva, reservas: Reserva[]): Reserva | u
       (x) =>
         x.al === d.al &&
         x.checkin === d.checkin &&
-        (x.plataforma === "Airbnb" || x.fonte === "ical") &&
+        (x.plataforma === d.plataforma || x.fonte === "ical") &&
         (!x.cod_reserva || !d.cod_reserva)
     );
   }
@@ -65,9 +67,9 @@ export function juntarEmail(r: Reserva, d: NovaReserva): Reserva {
   return o as unknown as Reserva;
 }
 
-export async function guardarEmail(e: { msgId: string; recebidoEm: string; assunto: string; conteudo: string }) {
+export async function guardarEmail(e: { msgId: string; recebidoEm: string; assunto: string; conteudo: string; remetente?: string }) {
   await garantirTabelas();
-  const lido = lerEmailReserva(e.conteudo, { assunto: e.assunto, recebidoEm: e.recebidoEm });
+  const lido = lerEmailReserva(e.conteudo, { assunto: e.assunto, recebidoEm: e.recebidoEm, remetente: e.remetente });
   const d = lido.dados;
   // Se a reserva já está completa no site (mesmo código e com valor), não fica por tratar.
   const existente = reservaDoEmail(d, await listarReservas());
@@ -87,7 +89,7 @@ export async function guardarEmail(e: { msgId: string; recebidoEm: string; assun
 /** Email copiado e colado no site (sem Outlook ligado, ou para um email antigo). */
 export async function guardarEmailColado(conteudo: string) {
   const msgId = `colado:${createHash("sha256").update(conteudo.trim()).digest("hex").slice(0, 32)}`;
-  const assunto = conteudo.match(/Reserva confirmada\s*[-–][^\n]+/i)?.[0] ?? "Email colado";
+  const assunto = conteudo.match(/(Reserva confirmada|Nova reserva|New booking|Reservation confirmed)[^\n]{0,80}/i)?.[0] ?? "Email colado";
   return guardarEmail({ msgId, recebidoEm: new Date().toISOString(), assunto, conteudo });
 }
 
@@ -121,7 +123,6 @@ export async function marcarEmail(id: number, estado: "novo" | "usado" | "ignora
 
 const AUTORIDADE = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
 const ESCOPOS = "offline_access openid Mail.Read";
-const REMETENTE = "automated@airbnb.com";
 
 export const outlookConfigurado = () => Boolean(process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET);
 
@@ -177,9 +178,20 @@ export async function estadoOutlook() {
   return { configurado: outlookConfigurado(), ligado: Boolean(refresh), ultima: ultima || null, erro: erro || null };
 }
 
-type Mensagem = { id: string; internetMessageId?: string; subject?: string; receivedDateTime: string; body?: { content?: string } };
+type Mensagem = {
+  id: string;
+  internetMessageId?: string;
+  subject?: string;
+  receivedDateTime: string;
+  bodyPreview?: string;
+  from?: { emailAddress?: { address?: string } };
+};
 
-/** Lê no Outlook os emails do Airbnb recebidos desde a última vez e guarda os de reserva confirmada. */
+/**
+ * Lê no Outlook os emails recebidos desde a última vez e guarda os de reserva nova (Airbnb,
+ * Booking, VRBO ou outra plataforma). Primeiro só a lista (assunto, remetente, início do texto);
+ * o corpo completo só se vai buscar aos que parecem reservas.
+ */
 export async function lerEmailsOutlook(): Promise<{ lidos: number; novos: number } | null> {
   await garantirTabelas();
   if (!outlookConfigurado()) return null;
@@ -191,26 +203,33 @@ export async function lerEmailsOutlook(): Promise<{ lidos: number; novos: number
     const ultima = await lerConfig("outlook_ultima");
     // da última vez menos 2 dias (margem), ou os últimos 30 dias na primeira leitura
     const desde = new Date((ultima ? Date.parse(ultima) : Date.now()) - (ultima ? 2 : 30) * 86_400_000).toISOString();
-    const filtro = `receivedDateTime ge ${desde} and from/emailAddress/address eq '${REMETENTE}'`;
+    const filtro = `receivedDateTime ge ${desde}`;
     let url: string | null =
       `https://graph.microsoft.com/v1.0/me/messages?$filter=${encodeURIComponent(filtro)}` +
-      `&$orderby=receivedDateTime desc&$top=25&$select=id,internetMessageId,subject,receivedDateTime,body`;
+      `&$orderby=receivedDateTime desc&$top=50&$select=id,internetMessageId,subject,receivedDateTime,bodyPreview,from`;
+    const cab = { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="html"' };
     let lidos = 0;
     let novos = 0;
-    for (let pagina = 0; url && pagina < 4; pagina++) {
-      const r: Response = await fetch(url, {
-        headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="html"' },
-        cache: "no-store",
-      });
+    for (let pagina = 0; url && pagina < 6; pagina++) {
+      const r: Response = await fetch(url, { headers: cab, cache: "no-store" });
       const j = (await r.json().catch(() => ({}))) as { value?: Mensagem[]; "@odata.nextLink"?: string; error?: { message?: string } };
       if (!r.ok) throw new Error(j.error?.message ?? `HTTP ${r.status}`);
       for (const m of j.value ?? []) {
         lidos++;
-        const conteudo = m.body?.content ?? "";
-        if (!eEmailReservaAirbnb(m.subject ?? "", conteudo)) continue;
-        const [ja] = await sql()`select 1 from emails_reservas where msg_id = ${m.internetMessageId ?? m.id}`;
+        const remetente = m.from?.emailAddress?.address ?? "";
+        if (!detetarPlataforma(m.subject ?? "", remetente, m.bodyPreview ?? "")) continue;
+        const msgId = m.internetMessageId ?? m.id;
+        const [ja] = await sql()`select 1 from emails_reservas where msg_id = ${msgId}`;
         if (ja) continue;
-        await guardarEmail({ msgId: m.internetMessageId ?? m.id, recebidoEm: m.receivedDateTime, assunto: m.subject ?? "", conteudo });
+        const rc = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(m.id)}?$select=body`, {
+          headers: cab,
+          cache: "no-store",
+        });
+        const corpo = (await rc.json().catch(() => ({}))) as { body?: { content?: string } };
+        if (!rc.ok) continue;
+        const conteudo = corpo.body?.content ?? "";
+        if (!detetarPlataforma(m.subject ?? "", remetente, conteudo)) continue;
+        await guardarEmail({ msgId, recebidoEm: m.receivedDateTime, assunto: m.subject ?? "", conteudo, remetente });
         novos++;
       }
       url = j["@odata.nextLink"] ?? null;
@@ -237,4 +256,25 @@ export async function verificarEmailSeAntigo(minutos = 10) {
     console.error("[gestao] verificação do email falhou", e);
     return null;
   }
+}
+
+// ---------------- Pedidos do site (JUSTRUBY) ----------------
+
+export type PedidoNovo = {
+  id: number;
+  criado_em: string;
+  casa: string | null;
+  chegada: string | null;
+  partida: string | null;
+  hospedes: number | null;
+  nome: string | null;
+  preco: number | null;
+};
+
+/** Pedidos feitos no formulário do site que ainda não deram reserva (estado "novo"). */
+export async function listarPedidosNovos(): Promise<PedidoNovo[]> {
+  await garantirTabelas();
+  return (await sql()`
+    select id, criado_em, casa, chegada::text as chegada, partida::text as partida, hospedes, nome, preco::float8 as preco
+    from pedidos where estado = 'novo' order by criado_em desc limit 30`) as unknown as PedidoNovo[];
 }

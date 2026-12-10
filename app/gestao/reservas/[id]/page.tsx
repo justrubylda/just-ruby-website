@@ -34,7 +34,7 @@ export default async function Editar({
       <Link href="/gestao/reservas" className="text-sm text-cinza hover:underline">
         ← Reservas
       </Link>
-      <Titulo sub={email ? "Completada com os dados do email do Airbnb: confira e guarde" : origem || undefined}>{r.hospede || "Reserva"}</Titulo>
+      <Titulo sub={email ? "Completada com os dados do email da reserva: confira e guarde" : origem || undefined}>{r.hospede || "Reserva"}</Titulo>
       <div className={cartao}>
         <FormReserva key={emailId ?? 0} reserva={r} als={als} voltar={sp.voltar} emailId={email ? emailId : undefined} />
       </div>

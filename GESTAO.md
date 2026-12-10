@@ -33,24 +33,34 @@ Entrar em /gestao → Importar → carregar `Faturacao_JustRuby.xlsx` (históric
 | Airbnb / Booking (iCal) | automático | datas e, no Airbnb, o código da reserva |
 | CSV do Airbnb | Importar | código, hóspede, noites, valor bruto, taxa |
 | Exportação do Booking | Importar | nº da reserva, hóspede, preço, comissão |
-| Email “Reserva confirmada” do Airbnb | automático (Outlook ligado) ou colado | hóspede, casa, datas, hóspedes, código, total, comissão, limpeza, mensagem |
+| Email de reserva (Airbnb, Booking, VRBO, outras) | automático (Outlook ligado) ou colado | hóspede, casa, datas, hóspedes, código, total, comissão, limpeza (o que o email trouxer) |
 | Formulário do site | automático | pedido em /gestao/pedidos → “Criar reserva” |
 | À mão | Reservas → Nova | tudo |
 
 As importações completam as reservas que já existem (pelo código, pela origem no Excel
 ou pelas datas no mesmo alojamento) em vez de as duplicar.
 
-## Reservas a partir do email do Airbnb
+## Reservas novas (email de qualquer plataforma e pedidos do site)
 
-Em **Reservas → Nova reserva** aparece o cartão “Reservas novas no email”: cada email
-“Reserva confirmada” do Airbnb recebido em just_ruby@outlook.pt fica lá com o botão
-**Preencher**, que abre o formulário já preenchido (hóspede, casa, datas, nº de hóspedes,
-código, total = “Você ganha” + taxa do anfitrião, comissão, limpeza e, nas notas, os
-viajantes e a mensagem do hóspede). Confere-se e grava-se. Se a reserva já foi criada
-pelo calendário do Airbnb (só com datas), o botão abre essa reserva e completa-a, em vez de
-criar outra. A lista de Reservas mostra um aviso quando há emails por tratar.
+Em **Reservas → Nova reserva** aparece o cartão “Reservas novas”, com o botão **Preencher**
+que abre o formulário já preenchido. Confere-se e grava-se.
 
-Sem Outlook ligado, ou para um email antigo: “Colar um email do Airbnb” e colar o texto.
+- **Airbnb** (“Reserva confirmada”): hóspede, casa, datas, nº de hóspedes, código, total =
+  “Você ganha” + taxa do anfitrião, comissão, limpeza e, nas notas, os viajantes e a mensagem.
+- **Booking, VRBO e qualquer outra plataforma**: lidos pelos rótulos do email (Check-in /
+  Chegada / Arrival, Número da reserva, Nome do hóspede, Preço total, Comissão…, em PT, EN,
+  ES e FR). O que faltar aparece como aviso. Plataformas sem nome próprio entram como “Outro”,
+  com o domínio do remetente nas notas.
+- **Pedidos do site**: os pedidos novos de /gestao/pedidos aparecem na mesma lista e a reserva
+  nasce como **JUSTRUBY** (para seguir para “Por faturar”).
+
+Ficam de fora cancelamentos, alterações, pedidos por aprovar, publicidade e emails enviados
+pela própria JUST RUBY (`detetarPlataforma` em `app/gestao/lib/emailReserva.ts`). Se a reserva
+já existe (ex.: criada pelo calendário do Airbnb/Booking só com datas), o botão abre essa
+reserva e completa-a, em vez de criar outra. A lista de Reservas mostra um aviso quando há
+reservas novas por registar.
+
+Sem Outlook ligado, ou para um email antigo: “Colar um email de reserva” e colar o texto.
 
 **Ligar o Outlook (uma vez)** — o site lê a caixa sozinho (só leitura) pela Microsoft Graph:
 

@@ -3,7 +3,7 @@ import { exigirSessao } from "../lib/acesso";
 import { PLATAFORMAS, calcular, dataPT, eur, hojeISO, type Estado } from "../lib/calculos";
 import { temBaseDados } from "../lib/db";
 import { listarAlojamentos, listarReservas } from "../lib/reservas";
-import { listarEmailsPendentes, verificarEmailSeAntigo } from "../lib/emailsReservas";
+import { listarEmailsPendentes, listarPedidosNovos, verificarEmailSeAntigo } from "../lib/emailsReservas";
 import { SelectAuto } from "../componentes/Filtros";
 import { Etiqueta, SemBaseDados, Titulo, botao, botaoSec, campo } from "../componentes/ui";
 
@@ -20,7 +20,8 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   const plataforma = sp.plataforma ?? "Todas";
   const q = (sp.q ?? "").trim().toLowerCase();
   await verificarEmailSeAntigo(); // email just_ruby@outlook.pt: reservas novas do Airbnb
-  const [todas, als, emails] = await Promise.all([listarReservas(), listarAlojamentos(), listarEmailsPendentes()]);
+  const [todas, als, emails, pedidosNovos] = await Promise.all([listarReservas(), listarAlojamentos(), listarEmailsPendentes(), listarPedidosNovos()]);
+  const novasPorTratar = emails.length + pedidosNovos.length;
   const anos = [...new Set(todas.map((r) => r.checkin?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
   if (!anos.includes(hoje.slice(0, 4))) anos.unshift(hoje.slice(0, 4));
 
@@ -55,14 +56,14 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
           </Link>
         </div>
       </div>
-      {emails.length > 0 && (
+      {novasPorTratar > 0 && (
         <Link
           href="/gestao/reservas/nova"
           className="mb-4 block rounded-lg border border-[#c9a24a] bg-[#fbf5e6] p-3 text-sm font-semibold text-[#6b4f12] hover:underline"
         >
-          {emails.length === 1
-            ? `1 reserva nova no email (${emails[0].dados.hospede ?? "Airbnb"}) — preencher →`
-            : `${emails.length} reservas novas no email — preencher →`}
+          {novasPorTratar === 1
+            ? `1 reserva nova por registar (${emails[0]?.dados.hospede ?? pedidosNovos[0]?.nome ?? "ver"}) — preencher →`
+            : `${novasPorTratar} reservas novas por registar (email e pedidos do site) — preencher →`}
         </Link>
       )}
 

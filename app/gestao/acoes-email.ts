@@ -9,9 +9,9 @@ import { desligarOutlook, guardarEmailColado, lerEmailsOutlook, listarEmailsPend
 export async function colarEmailReservaAcao(_: string | null, f: FormData): Promise<string | null> {
   await exigirSessao();
   const texto = String(f.get("email") ?? "").trim();
-  if (texto.length < 80) return "Cole o email completo do Airbnb (desde \"Nova reserva confirmada\" até \"Você ganha\").";
-  if (!/check-?in/i.test(texto) || !/(c[óo]digo de confirma|reservations\/details|HM[A-Z0-9]{8})/i.test(texto))
-    return "Não parece um email de reserva confirmada do Airbnb.";
+  if (texto.length < 80) return "Cole o email completo da reserva (assunto e texto todo).";
+  if (!/check-?in|chegada|arrival|entrada|llegada|arriv[ée]e/i.test(texto))
+    return "Não encontrei datas de entrada: não parece um email de reserva.";
   const id = await guardarEmailColado(texto);
   const p = (await listarEmailsPendentes()).find((e) => e.id === id);
   revalidatePath("/gestao/reservas", "layout");

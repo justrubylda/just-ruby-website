@@ -8,7 +8,7 @@ import type { Reserva } from "../../lib/calculos";
 import FormReserva from "../../componentes/FormReserva";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
 import EmailsReservas from "../../componentes/EmailsReservas";
-import { estadoOutlook, listarEmailsPendentes, obterEmail, verificarEmailSeAntigo } from "../../lib/emailsReservas";
+import { estadoOutlook, listarEmailsPendentes, listarPedidosNovos, obterEmail, verificarEmailSeAntigo } from "../../lib/emailsReservas";
 
 const AVISOS_OUTLOOK: Record<string, string> = {
   ligado: "Outlook ligado: o site passa a verificar os emails de reserva sozinho.",
@@ -24,7 +24,13 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   // Verifica o email just_ruby@outlook.pt (no máximo de 10 em 10 minutos) antes de mostrar a lista.
   await verificarEmailSeAntigo();
-  const [als, hospedes, emails, outlook] = await Promise.all([listarAlojamentos(), listarHospedes(), listarEmailsPendentes(), estadoOutlook()]);
+  const [als, hospedes, emails, outlook, pedidosNovos] = await Promise.all([
+    listarAlojamentos(),
+    listarHospedes(),
+    listarEmailsPendentes(),
+    estadoOutlook(),
+    listarPedidosNovos(),
+  ]);
   // "Direto" = entrada que não passa pela empresa (pedido do Bruno, 01/12/2026): sem IVA por
   // omissão. As outras plataformas (ex.: "Site", vindo de um pedido) ficam a 6 %.
   const inicial: Partial<Reserva> = { taxa_iva: 0.06, plataforma: "JUSTRUBY" };
@@ -37,7 +43,8 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
         checkin: p.chegada,
         checkout: p.partida,
         al: AL_DO_SLUG[p.casa as string] ?? casa?.nome ?? null,
-        plataforma: "Site",
+        // reservas do site são JUSTRUBY (pedido do Bruno, 08/12/2026), para seguirem para "Por faturar"
+        plataforma: "JUSTRUBY",
         taxa_iva: 0.06,
         hospede: p.nome,
         hospedes: p.hospedes,
@@ -47,7 +54,7 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
       });
     }
   }
-  // Reserva vinda de um email do Airbnb ("Reserva confirmada"): campos preenchidos sozinhos.
+  // Reserva vinda de um email (Airbnb, Booking, outra plataforma): campos preenchidos sozinhos.
   const emailId = Number(sp.email) || undefined;
   if (emailId && !pedidoId) {
     const e = await obterEmail(emailId);
@@ -63,10 +70,10 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
       <Link href="/gestao/reservas" className="text-sm text-cinza hover:underline">
         ← Reservas
       </Link>
-      <Titulo sub={pedidoId ? "A partir de um pedido do site" : emailId ? "Preenchida a partir do email do Airbnb: confira e guarde" : undefined}>
+      <Titulo sub={pedidoId ? "A partir de um pedido do site" : emailId ? "Preenchida a partir do email da reserva: confira e guarde" : undefined}>
         Nova reserva
       </Titulo>
-      {!pedidoId && <EmailsReservas emails={emails} outlook={outlook} aviso={aviso} emUso={emailId} />}
+      <EmailsReservas emails={emails} pedidos={pedidosNovos} outlook={outlook} aviso={aviso} emUso={emailId} pedidoEmUso={pedidoId || undefined} />
       <div className={cartao}>
         <FormReserva key={emailId ?? 0} reserva={inicial} als={als} hospedes={hospedes} emailId={emailId} />
       </div>

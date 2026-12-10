@@ -1,9 +1,13 @@
-// Lê o email "Reserva confirmada" do Airbnb (enviado para just_ruby@outlook.pt) e tira dele os
-// campos da reserva. Funciona com o HTML que vem do Outlook (Microsoft Graph) e com o texto
-// copiado do email e colado no site. Sem acesso à base de dados: só conversão de texto.
+// Lê emails de reserva (enviados para just_ruby@outlook.pt) e tira deles os campos da reserva.
+// Funciona com o HTML que vem do Outlook (Microsoft Graph) e com o texto copiado e colado no site.
+// Sem acesso à base de dados: só conversão de texto.
 //
-// Contas (iguais ao CSV do Airbnb, ver importar.ts): Total c/ IVA = "Você ganha" + taxa de
-// serviço do anfitrião; Comissão = taxa de serviço do anfitrião; Limpeza = taxa de limpeza.
+// - Airbnb ("Reserva confirmada"): leitor próprio. Contas iguais ao CSV do Airbnb (importar.ts):
+//   Total c/ IVA = "Você ganha" + taxa de serviço do anfitrião; Comissão = essa taxa; Limpeza.
+// - Booking, VRBO e qualquer outra plataforma que venha a surgir: leitor por rótulos
+//   ("Check-in", "Chegada", "Número da reserva", "Preço total", "Comissão"…, em PT/EN/ES/FR).
+//   O que não se conseguir ler fica nos avisos, para preencher à mão.
+// Os pedidos do site (JUSTRUBY) não precisam de email: já ficam na tabela "pedidos".
 
 import type { NovaReserva } from "./reservas";
 
@@ -40,33 +44,65 @@ function linhasDe(conteudo: string) {
     .filter(Boolean);
 }
 
-/** "1.234,56 €" / "-41,63 €" → número. */
+/** "1.234,56 €", "-41,63 €", "€ 1,234.50", "EUR 312.5" → número. */
 export function valorEuros(s: string | undefined | null): number | null {
   if (!s) return null;
-  const m = s.replace(/\s/g, "").match(/(-?)€?(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)€?/);
+  const m = s.replace(/\s/g, "").match(/(-?)(?:€|EUR)?(-?)(\d[\d.,]*)/i);
   if (!m) return null;
-  let t = m[2];
-  t = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
+  let t = m[3].replace(/[.,]$/, "");
+  const ultimo = Math.max(t.lastIndexOf(","), t.lastIndexOf("."));
+  if (ultimo >= 0) {
+    const decimais = t.length - ultimo - 1;
+    const temDois = t.includes(",") && t.includes(".");
+    // separador decimal: o último, se houver os dois ou se tiver 1–2 casas depois
+    if (temDois || decimais <= 2) t = t.slice(0, ultimo).replace(/[.,]/g, "") + "." + t.slice(ultimo + 1);
+    else t = t.replace(/[.,]/g, "");
+  }
   const n = Number(t);
-  return Number.isFinite(n) ? (m[1] ? -n : n) : null;
+  return Number.isFinite(n) ? (m[1] || m[2] ? -n : n) : null;
 }
 
 const iso = (a: number, m: number, d: number) => `${a}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
-/** "quarta, 9/12" (ou "9/12/2026", "9 de dez.") → data ISO, escolhendo o ano a partir da data do email. */
-function dataDe(s: string | undefined, referencia: string): string | null {
+const MESES: [RegExp, number][] = [
+  [/^(jan|ene|janv)/, 1], [/^(fev|feb|f[ée]v)/, 2], [/^(mar)/, 3], [/^(abr|apr|avr)/, 4], [/^(mai|may|may)/, 5],
+  [/^(jun|juin)/, 6], [/^(jul|juil)/, 7], [/^(ago|aug|ao[uû])/, 8], [/^(set|sep)/, 9], [/^(out|oct)/, 10],
+  [/^(nov)/, 11], [/^(dez|dec|dic|d[ée]c)/, 12],
+];
+const mesDe = (t: string) => MESES.find(([re]) => re.test(t.toLowerCase()))?.[1] ?? null;
+
+/**
+ * Data de um texto: "quarta, 9/12", "09/12/2026", "2026-12-09", "9 de dezembro de 2026",
+ * "sex., 12 dez. 2026", "Dec 12, 2026". Sem ano, escolhe-o a partir da data de referência.
+ */
+export function dataDe(s: string | undefined, referencia: string): string | null {
   if (!s) return null;
-  const m = s.match(/(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
-  if (!m) return null;
-  const d = Number(m[1]);
-  const mes = Number(m[2]);
-  if (m[3]) return iso(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), mes, d);
-  // Sem ano: a primeira data a partir de 30 dias antes do email (reserva de última hora ou futura).
+  let d: number | null = null;
+  let mes: number | null = null;
+  let ano: number | null = null;
+  const isoM = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+  const num = s.match(/(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?/);
+  const txtDM = s.match(/(\d{1,2})(?:º|\.)?\s*(?:de\s+)?([A-Za-zÀ-ÿ]{3,})\.?,?(?:\s+(?:de\s+)?(\d{4}))?/);
+  const txtMD = s.match(/([A-Za-zÀ-ÿ]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?(?:\s+(\d{4}))?/);
+  if (isoM) [ano, mes, d] = [Number(isoM[1]), Number(isoM[2]), Number(isoM[3])];
+  else if (num) {
+    [d, mes] = [Number(num[1]), Number(num[2])];
+    if (num[3]) ano = num[3].length === 2 ? 2000 + Number(num[3]) : Number(num[3]);
+  } else if (txtDM && mesDe(txtDM[2])) {
+    [d, mes] = [Number(txtDM[1]), mesDe(txtDM[2])];
+    if (txtDM[3]) ano = Number(txtDM[3]);
+  } else if (txtMD && mesDe(txtMD[1])) {
+    [d, mes] = [Number(txtMD[2]), mesDe(txtMD[1])];
+    if (txtMD[3]) ano = Number(txtMD[3]);
+  }
+  if (!d || !mes || mes > 12 || d > 31) return null;
+  if (ano) return iso(ano, mes, d);
+  // Sem ano: a primeira data a partir de 30 dias antes da referência (reserva de última hora ou futura).
   const ref = new Date(`${referencia}T12:00:00Z`);
   ref.setUTCDate(ref.getUTCDate() - 30);
   const limite = ref.toISOString().slice(0, 10);
-  const ano = Number(referencia.slice(0, 4));
-  for (const a of [ano - 1, ano, ano + 1, ano + 2]) {
+  const a0 = Number(referencia.slice(0, 4));
+  for (const a of [a0 - 1, a0, a0 + 1, a0 + 2]) {
     const c = iso(a, mes, d);
     if (c >= limite) return c;
   }
@@ -79,12 +115,54 @@ const indice = (ls: string[], re: RegExp, desde = 0) => {
   return -1;
 };
 
-/** É um email de reserva confirmada do Airbnb? */
-export function eEmailReservaAirbnb(assunto: string, conteudo: string) {
-  return /reserva confirmada|reservation confirmed|nova reserva confirmada/i.test(`${assunto}\n${conteudo.slice(0, 4000)}`);
+export type Plataforma = "Airbnb" | "Booking" | "VRBO" | "Outro";
+
+const ASSUNTO_RESERVA =
+  /(reserva (confirmada|nova)|nova reserva|new (booking|reservation)|(booking|reservation) confirm|confirma[çc][ãa]o (da|de) reserva|instant booking|r[ée]servation confirm[ée]e|nouvelle r[ée]servation|nueva reserva|reserva confirmada)/i;
+const ASSUNTO_NAO =
+  /(cancel|anula|altera[çc]|modif|pedido de reserva|request|pr[ée]-?aprova|inquiry|consulta|avalia|review|payout|pagamento|lembrete|reminder|newsletter|promo)/i;
+
+/**
+ * De que plataforma é este email de reserva nova? null = não é um email de reserva nova
+ * (cancelamentos, alterações, pedidos por aprovar e publicidade ficam de fora).
+ */
+export function detetarPlataforma(assunto: string, remetente: string, conteudo = ""): Plataforma | null {
+  const a = assunto ?? "";
+  const de = (remetente ?? "").toLowerCase();
+  if (ASSUNTO_NAO.test(a)) return null;
+  // emails enviados pela própria JUST RUBY (ex.: confirmação a um hóspede) não são reservas novas
+  if (de.includes("just_ruby@") || de.includes("@justruby.pt")) return null;
+  const inicio = conteudo.slice(0, 3000);
+  if (/airbnb/.test(de)) return /reserva confirmada|reservation confirmed/i.test(`${a} ${inicio}`) ? "Airbnb" : null;
+  if (!ASSUNTO_RESERVA.test(a)) return null;
+  if (/booking\.com/.test(de)) return "Booking";
+  if (/vrbo|homeaway|abritel|fewo-direkt|expedia/.test(de)) return "VRBO";
+  // outra plataforma qualquer: precisa de pelo menos uma data de entrada no texto
+  return /check-?in|chegada|arrival|entrada|llegada|arriv[ée]e/i.test(inicio + conteudo.slice(3000, 20000)) ? "Outro" : null;
 }
 
-export function lerEmailReserva(conteudo: string, opcoes: { assunto?: string; recebidoEm?: string } = {}): EmailReserva {
+/** Nome da plataforma "Outro" para as notas (pelo domínio do remetente). */
+const origemDe = (remetente: string) => remetente.split("@")[1]?.replace(/^(mail|email|e|noreply|no-reply)\./, "") ?? "";
+
+export function lerEmailReserva(
+  conteudo: string,
+  opcoes: { assunto?: string; recebidoEm?: string; remetente?: string } = {}
+): EmailReserva {
+  const remetente = opcoes.remetente ?? "";
+  // Os sinais do próprio email mandam (texto colado não tem remetente): Airbnb pelo código/links;
+  // Booking e VRBO pelo remetente (ou pelo nome no texto colado); por fim, "Outro".
+  const deAirbnb = /airbnb/i.test(remetente) || (/airbnb/i.test(conteudo) && /c[óo]digo de confirma|reservations\/details/i.test(conteudo));
+  const p: Plataforma = deAirbnb
+    ? "Airbnb"
+    : /booking\.com/i.test(remetente) || (!remetente && /booking\.com/i.test(conteudo))
+      ? "Booking"
+      : /vrbo|homeaway|abritel|fewo-direkt|expedia/i.test(remetente) || (!remetente && /vrbo|homeaway/i.test(conteudo))
+        ? "VRBO"
+        : "Outro";
+  return p === "Airbnb" ? lerAirbnb(conteudo, opcoes) : lerPorRotulos(conteudo, p, { ...opcoes, remetente });
+}
+
+function lerAirbnb(conteudo: string, opcoes: { assunto?: string; recebidoEm?: string } = {}): EmailReserva {
   const avisos: string[] = [];
   const recebido = (opcoes.recebidoEm ?? new Date().toISOString()).slice(0, 10);
   const assunto = opcoes.assunto ?? "";
@@ -98,8 +176,7 @@ export function lerEmailReserva(conteudo: string, opcoes: { assunto?: string; re
   if (!codigo) avisos.push("Não encontrei o código da reserva.");
 
   // Alojamento: pelo nome do anúncio (os nºs dos anúncios não ficam no código: repositório público).
-  const t = ls.join(" ").toLowerCase();
-  const al = t.includes("nosso cantinho") ? "Nosso Cantinho" : t.includes("kingdom of stone") ? "Kingdom of Stone" : null;
+  const al = alojamentoDe(ls);
   if (!al) avisos.push("Não consegui saber o alojamento: escolha-o no formulário.");
 
   // Hóspede: linha a seguir a "Envie uma mensagem para confirmar…"; senão, o assunto.
@@ -182,6 +259,112 @@ export function lerEmailReserva(conteudo: string, opcoes: { assunto?: string; re
       notas,
     },
     mensagem,
+    viajantes,
+    avisos,
+  };
+}
+
+/** Casa pelo nome que aparece no email (os nºs dos anúncios não ficam no código: repositório público). */
+function alojamentoDe(ls: string[]) {
+  const t = ls.join(" ").toLowerCase();
+  return t.includes("nosso cantinho") ? "Nosso Cantinho" : t.includes("kingdom of stone") ? "Kingdom of Stone" : null;
+}
+
+// ---------------- Booking, VRBO e outras: leitura por rótulos ----------------
+
+const ROTULOS = {
+  codigo:
+    /^(n[úu]mero da reserva|n\.?[ºo°] (da )?reserva|reserva n\.?[ºo°]|c[óo]digo (da reserva|de confirma[çc][ãa]o|de reserva)|booking (number|id|reference)|reservation (number|id|code)|confirmation (number|code)|n[úu]mero de (reserva|confirmaci[óo]n)|num[ée]ro de (r[ée]servation|confirmation)|refer[êe]ncia)\b/i,
+  hospede:
+    /^(nome do h[óo]spede|nome do cliente|h[óo]spede principal|h[óo]spede|cliente|reservado por|guest name|guest|booked by|lead guest|nombre del hu[ée]sped|hu[ée]sped|nom du client|client)\b/i,
+  checkin: /^(check-?in|chegada|data de chegada|entrada|arrival|llegada|arriv[ée]e)\b/i,
+  checkout: /^(check-?out|sa[íi]da|partida|data de partida|departure|salida|d[ée]part)\b/i,
+  hospedes: /^(h[óo]spedes|n[úu]mero de h[óo]spedes|pessoas|viajantes|guests|number of guests|people|hu[ée]spedes|personas|voyageurs|personnes)\b/i,
+  total:
+    /^(pre[çc]o total|valor total|total da reserva|montante total|total \(eur\)|total price|total amount|total|importe total|precio total|prix total|montant total)\b/i,
+  comissao: /^(comiss[ãa]o|commission|comisi[óo]n|taxa de servi[çc]o do anfitri)/i,
+  limpeza: /^(taxa de limpeza|limpeza|cleaning fee|gastos de limpieza|frais de m[ée]nage)\b/i,
+  propriedade: /^(propriedade|alojamento|nome da propriedade|property|property name|listing|alojamiento|propriedad|h[ée]bergement|logement)\b/i,
+  nif: /^(nif|contribuinte|vat( number)?|nipc|n\.?º contribuinte)\b/i,
+  telefone: /^(telefone|telem[óo]vel|phone|tel[ée]fono|t[ée]l[ée]phone)\b/i,
+  email: /^(e-?mail)\b/i,
+};
+
+/** Valor de um rótulo: o que vem depois de ":" na mesma linha, ou a linha seguinte. */
+function valorDe(ls: string[], re: RegExp): string | null {
+  for (let i = 0; i < ls.length; i++) {
+    if (!re.test(ls[i])) continue;
+    const resto = ls[i].replace(re, "").replace(/^[\s:–-]+/, "").trim();
+    if (resto) return resto;
+    const prox = ls[i + 1];
+    if (prox && !Object.values(ROTULOS).some((r) => r.test(prox))) return prox;
+  }
+  return null;
+}
+
+function lerPorRotulos(
+  conteudo: string,
+  plataforma: Exclude<Plataforma, "Airbnb">,
+  opcoes: { assunto?: string; recebidoEm?: string; remetente?: string }
+): EmailReserva {
+  const avisos: string[] = [];
+  const recebido = (opcoes.recebidoEm ?? new Date().toISOString()).slice(0, 10);
+  const assunto = opcoes.assunto ?? "";
+  const ls = linhasDe(conteudo);
+
+  const codigoTxt = valorDe(ls, ROTULOS.codigo) ?? assunto.match(/(?:n\.?[ºo°]|#|reserva|booking|reservation)\s*:?\s*([A-Z0-9-]{6,20})\b/i)?.[1];
+  const codigo = codigoTxt?.match(/[A-Z0-9][A-Z0-9-]{4,24}/i)?.[0] ?? null;
+  const hospede = valorDe(ls, ROTULOS.hospede)?.replace(/\s*\(.*?\)\s*$/, "").slice(0, 80) ?? null;
+  const checkin = dataDe(valorDe(ls, ROTULOS.checkin) ?? undefined, recebido);
+  const checkout = dataDe(valorDe(ls, ROTULOS.checkout) ?? undefined, checkin ?? recebido);
+  const viajantes = valorDe(ls, ROTULOS.hospedes);
+  let hospedes: number | null = null;
+  if (viajantes) {
+    const n = (re: RegExp) => Number(viajantes.match(re)?.[1] ?? 0);
+    hospedes = n(/(\d+)\s*(?:adult|adulto)/i) + n(/(\d+)\s*(?:crian|child|niñ|enfant)/i) || Number(viajantes.match(/\d+/)?.[0] ?? 0) || null;
+  }
+  const total = valorEuros(valorDe(ls, ROTULOS.total));
+  const comissaoBruta = valorEuros(valorDe(ls, ROTULOS.comissao));
+  const comissao = comissaoBruta != null ? Math.abs(comissaoBruta) : null;
+  const limpeza = valorEuros(valorDe(ls, ROTULOS.limpeza));
+  const nif = valorDe(ls, ROTULOS.nif)?.match(/\d{9}/)?.[0] ?? null;
+  const contacto = [valorDe(ls, ROTULOS.telefone), valorDe(ls, ROTULOS.email)].filter(Boolean).join(" · ") || null;
+  const al = alojamentoDe([valorDe(ls, ROTULOS.propriedade) ?? "", assunto, ...ls]);
+
+  if (!codigo) avisos.push("Não encontrei o número da reserva.");
+  if (!hospede) avisos.push("Não encontrei o nome do hóspede.");
+  if (!checkin) avisos.push("Não encontrei a data de check-in.");
+  if (!checkout) avisos.push("Não encontrei a data de check-out.");
+  if (!al) avisos.push("Não consegui saber o alojamento: escolha-o no formulário.");
+  if (total == null) avisos.push("Não encontrei o total: preencha-o (estadia + limpeza).");
+  if (total != null && comissao == null && plataforma !== "Outro") avisos.push("Sem comissão no email: confira-a na plataforma.");
+
+  const origem = plataforma === "Outro" ? origemDe(opcoes.remetente ?? "") || "outra plataforma" : plataforma;
+  const notas = [
+    `Do email ${plataforma === "Outro" ? `de ${origem}` : `do ${plataforma}`} (${recebido.split("-").reverse().join("/")})`,
+    viajantes ? `Hóspedes: ${viajantes}` : null,
+  ]
+    .filter(Boolean)
+    .join(". ");
+
+  return {
+    dados: {
+      checkin,
+      checkout,
+      al,
+      plataforma,
+      hospede,
+      nif,
+      morada: contacto,
+      cod_reserva: codigo,
+      hospedes,
+      total,
+      comissao,
+      limpeza,
+      taxa_iva: 0.06,
+      notas,
+    },
+    mensagem: null,
     viajantes,
     avisos,
   };

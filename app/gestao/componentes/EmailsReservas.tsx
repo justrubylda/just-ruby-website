@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { desligarOutlookAcao, ignorarEmailAcao, verificarEmailAgoraAcao } from "../acoes-email";
 import { dataPT, eur } from "../lib/calculos";
-import type { EmailPendente } from "../lib/emailsReservas";
+import type { EmailPendente, PedidoNovo } from "../lib/emailsReservas";
+import { casas } from "@/app/site";
 import ColarEmail from "./ColarEmail";
 import { botao, botaoSec, cartao } from "./ui";
 
@@ -13,29 +14,36 @@ const hora = (iso: string) =>
 export const linkPreencher = (e: EmailPendente) =>
   e.existente ? `/gestao/reservas/${e.existente.id}?email=${e.id}` : `/gestao/reservas/nova?email=${e.id}`;
 
-/** Reservas novas encontradas no email (Airbnb) + estado da ligação ao Outlook. */
+const nomeCasa = (slug: string | null) => casas.find((c) => c.slug === slug)?.nome ?? slug ?? "casa por escolher";
+
+/** Reservas novas: emails de qualquer plataforma (Airbnb, Booking, …) + pedidos do site (JUSTRUBY). */
 export default function EmailsReservas({
   emails,
+  pedidos = [],
   outlook,
   aviso,
   emUso,
+  pedidoEmUso,
 }: {
   emails: EmailPendente[];
+  pedidos?: PedidoNovo[];
   outlook: Estado;
   aviso?: string | null;
   /** Email que está a preencher o formulário agora (não se repete na lista). */
   emUso?: number;
+  pedidoEmUso?: number;
 }) {
   const lista = emails.filter((e) => e.id !== emUso);
+  const listaPedidos = pedidos.filter((p) => p.id !== pedidoEmUso);
   return (
     <section className={`${cartao} mb-5 space-y-4`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl">Reservas novas no email</h2>
+          <h2 className="font-display text-xl">Reservas novas</h2>
           <p className="text-sm text-cinza">
             {outlook.ligado
-              ? `O site verifica just_ruby@outlook.pt sozinho (ao abrir esta página e todas as manhãs).${outlook.ultima ? ` Última verificação: ${hora(outlook.ultima)}.` : ""}`
-              : "Emails \"Reserva confirmada\" do Airbnb: escolha um para preencher a reserva."}
+              ? `Airbnb, Booking e outras plataformas pelo email just_ruby@outlook.pt (verificado sozinho ao abrir esta página e todas as manhãs), e os pedidos do site.${outlook.ultima ? ` Última verificação: ${hora(outlook.ultima)}.` : ""}`
+              : "Emails de reserva (Airbnb, Booking ou outra plataforma) e pedidos do site: escolha um para preencher a reserva."}
           </p>
         </div>
         {outlook.ligado ? (
@@ -66,8 +74,23 @@ export default function EmailsReservas({
         </p>
       )}
 
-      {lista.length > 0 ? (
+      {lista.length + listaPedidos.length > 0 ? (
         <ul className="divide-y divide-black/5">
+          {listaPedidos.map((p) => (
+            <li key={`p${p.id}`} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div className="text-sm">
+                <p className="font-semibold">
+                  {p.nome ?? "Hóspede"} · {nomeCasa(p.casa)} · {dataPT(p.chegada)} → {dataPT(p.partida)}
+                </p>
+                <p className="text-cinza">
+                  JUSTRUBY (pedido do site) · {p.hospedes ?? "?"} hóspedes{p.preco != null ? ` · total ${eur(p.preco)}` : ""}
+                </p>
+              </div>
+              <Link href={`/gestao/reservas/nova?pedido=${p.id}`} className={botao}>
+                Preencher
+              </Link>
+            </li>
+          ))}
           {lista.map((e) => {
             const d = e.dados;
             return (
@@ -78,7 +101,7 @@ export default function EmailsReservas({
                   </p>
                   <p className="text-cinza">
                     {d.plataforma} {d.cod_reserva ?? ""} · {d.hospedes ?? "?"} hóspedes · total {eur(d.total)} · comissão {eur(d.comissao)}
-                    {e.existente && ` · completa a reserva já criada pelo calendário`}
+                    {e.existente && ` · completa a reserva que já existe`}
                   </p>
                   {e.avisos && e.avisos.length > 0 && <p className="text-[#7a4b00]">{e.avisos.join(" ")}</p>}
                 </div>
