@@ -5,6 +5,9 @@ import { MESES, calcular, dataPT, eur, hojeISO, inteiro, pct, resumir, type Linh
 import { lerConfig, temBaseDados } from "./lib/db";
 import { listarAlojamentos, listarReservas } from "./lib/reservas";
 import { sincronizarSeAntigo } from "./lib/sincronizar";
+import { verificarMailtrap } from "./lib/entradaEmail";
+import { listarEmailsPendentes, listarPedidosNovos } from "./lib/emailsReservas";
+import AtualizarSozinho from "./componentes/AtualizarSozinho";
 import BotaoSincronizar from "./componentes/BotaoSincronizar";
 import { SelectAuto } from "./componentes/Filtros";
 import { SemBaseDados, cartao } from "./componentes/ui";
@@ -69,6 +72,10 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   await exigirSessao();
   if (!temBaseDados()) return <SemBaseDados />;
   await sincronizarSeAntigo();
+  // ao entrar na gestão, vai ao email buscar reservas novas (reencaminhadas para o Mailtrap)
+  await verificarMailtrap();
+  const [emailsNovos, pedidosNovos] = await Promise.all([listarEmailsPendentes(), listarPedidosNovos()]);
+  const porRegistar = emailsNovos.length + pedidosNovos.length;
   const sp = await searchParams;
   const hoje = hojeISO();
   const ano = Number(sp.ano) || Number(hoje.slice(0, 4));
@@ -102,6 +109,15 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
 
   return (
     <div className="min-w-0 space-y-6">
+      <AtualizarSozinho />
+      {porRegistar > 0 && (
+        <Link
+          href="/gestao/reservas/nova"
+          className="block rounded-lg border border-[#c9a24a] bg-[#fbf5e6] p-3 text-sm font-semibold text-[#6b4f12] hover:underline"
+        >
+          {porRegistar === 1 ? "1 reserva nova por registar" : `${porRegistar} reservas novas por registar`} (email e pedidos do site) — preencher →
+        </Link>
+      )}
       {!comDigital && (
         <p className="rounded-md bg-[#fde8b8] p-3 text-sm text-[#7a4b00]">
           Ative a entrada com impressão digital no telemóvel (serve também para repor a palavra-passe se se esquecer

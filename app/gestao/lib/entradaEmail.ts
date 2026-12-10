@@ -177,3 +177,45 @@ export async function codigoTratados() {
   }
   return c;
 }
+
+/**
+ * Vai à caixa do Mailtrap buscar as mensagens que o site ainda não tem (pedido do Bruno,
+ * 10/12/2026: "cada vez que faço login ele vai ao email"). Complementa o aviso automático
+ * (webhook): se este falhar, a reserva aparece na mesma ao abrir a gestão. No máximo de
+ * `minutos` em `minutos`.
+ */
+export async function verificarMailtrap(minutos = 2) {
+  try {
+    await garantirTabelas();
+    const [token, inbox, tentativa] = await Promise.all(["mailtrap_token", "mailtrap_inbox", "mailtrap_tentativa"].map(lerConfig));
+    if (!token || !inbox) return null;
+    if (tentativa && Date.now() - Date.parse(tentativa) < minutos * 60_000) return null;
+    await gravarConfig("mailtrap_tentativa", new Date().toISOString());
+    const r = await api(`/inbound/inboxes/${inbox}/messages`, token);
+    if (!r.ok) throw new Error(`Mailtrap HTTP ${r.status} ao listar as mensagens`);
+    const msgs = lista(r.j).length ? lista(r.j) : lista((r.j as Record<string, unknown>).messages);
+    let novos = 0;
+    for (const m of msgs.slice(0, 30)) {
+      const id = m.id ?? m.message_id;
+      if (id == null) continue;
+      const [ja] = await sql()`select 1 from emails_reservas where msg_id = ${`mailtrap:${id}`}`;
+      if (ja) continue;
+      // mensagens que não são reservas também ficam registadas como vistas, para não as ler sempre
+      const res = await receberMensagem(String(inbox), String(id), campo(m, ["from"]));
+      if (res === "guardada") novos++;
+      else if (res === "nao-e-reserva") await marcarVista(String(id));
+    }
+    return { novos };
+  } catch (e) {
+    console.error("[mailtrap] verificar", e);
+    await gravarConfig("mailtrap_erro", `${new Date().toISOString()} · ${(e as Error).message}`).catch(() => {});
+    return null;
+  }
+}
+
+/** Mensagem do Mailtrap que não é reserva: fica marcada para não se voltar a ler. */
+async function marcarVista(id: string) {
+  await sql()`
+    insert into emails_reservas (msg_id, dados, estado) values (${`mailtrap:${id}`}, ${sql().json({} as never)}, 'ignorado')
+    on conflict (msg_id) do nothing`;
+}

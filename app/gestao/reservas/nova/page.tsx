@@ -1,3 +1,4 @@
+import { verificarMailtrap } from "@/app/gestao/lib/entradaEmail";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "../../lib/acesso";
@@ -22,6 +23,7 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   // Verifica o email just_ruby@outlook.pt (no máximo de 10 em 10 minutos) antes de mostrar a lista.
   await verificarEmailSeAntigo();
+  await verificarMailtrap(); // reservas reencaminhadas do Outlook para o Mailtrap
   const [als, hospedes, emails, outlook, pedidosNovos, entrada] = await Promise.all([
     listarAlojamentos(),
     listarHospedes(),

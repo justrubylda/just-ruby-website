@@ -1,3 +1,5 @@
+import { verificarMailtrap } from "@/app/gestao/lib/entradaEmail";
+import AtualizarSozinho from "../componentes/AtualizarSozinho";
 import Link from "next/link";
 import { exigirSessao } from "../lib/acesso";
 import { PLATAFORMAS, calcular, dataPT, eur, hojeISO, type Estado } from "../lib/calculos";
@@ -20,6 +22,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   const plataforma = sp.plataforma ?? "Todas";
   const q = (sp.q ?? "").trim().toLowerCase();
   await verificarEmailSeAntigo(); // email just_ruby@outlook.pt: reservas novas do Airbnb
+  await verificarMailtrap(); // reservas reencaminhadas do Outlook para o Mailtrap
   const [todas, als, emails, pedidosNovos] = await Promise.all([listarReservas(), listarAlojamentos(), listarEmailsPendentes(), listarPedidosNovos()]);
   const novasPorTratar = emails.length + pedidosNovos.length;
   const anos = [...new Set(todas.map((r) => r.checkin?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
@@ -45,6 +48,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
 
   return (
     <div>
+      <AtualizarSozinho />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <Titulo sub={`${lista.length} reserva(s) · ${eur(soma)} c/ IVA`}>Reservas</Titulo>
         <div className="flex gap-2">
