@@ -7,9 +7,6 @@
 
 import type { NovaReserva } from "./reservas";
 
-/** Anúncios do Airbnb (ver claude/site-estado.md): nº do anúncio → alojamento na gestão. */
-const ANUNCIOS: Record<string, string> = { "16760512": "Nosso Cantinho", "51944903": "Kingdom of Stone" };
-
 export type EmailReserva = {
   dados: NovaReserva;
   /** Mensagem que o hóspede escreveu ao reservar (vai para as notas). */
@@ -100,14 +97,9 @@ export function lerEmailReserva(conteudo: string, opcoes: { assunto?: string; re
     null;
   if (!codigo) avisos.push("Não encontrei o código da reserva.");
 
-  // Alojamento: pelo nº do anúncio (/rooms/16760512) ou pelo nome.
-  const anuncio = conteudo.match(/airbnb\.[a-z.]+\/rooms\/(\d+)/)?.[1];
-  let al = anuncio ? ANUNCIOS[anuncio] ?? null : null;
-  if (!al) {
-    const t = ls.join(" ").toLowerCase();
-    if (t.includes("nosso cantinho")) al = "Nosso Cantinho";
-    else if (t.includes("kingdom of stone")) al = "Kingdom of Stone";
-  }
+  // Alojamento: pelo nome do anúncio (os nºs dos anúncios não ficam no código: repositório público).
+  const t = ls.join(" ").toLowerCase();
+  const al = t.includes("nosso cantinho") ? "Nosso Cantinho" : t.includes("kingdom of stone") ? "Kingdom of Stone" : null;
   if (!al) avisos.push("Não consegui saber o alojamento: escolha-o no formulário.");
 
   // Hóspede: linha a seguir a "Envie uma mensagem para confirmar…"; senão, o assunto.
