@@ -1,0 +1,172 @@
+import { apagarCheckinAcao, marcarSibaAcao } from "../acoes-estadia";
+import type { Reserva } from "../lib/calculos";
+import { slugDoAl } from "../lib/calendario";
+import { hojeLisboa, obterCheckin, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
+import { site } from "@/app/site";
+import Copiar from "./Copiar";
+
+// as datas chegam como texto (JSON) ou como Date (colunas timestamptz lidas diretamente)
+const dataPT = (v: string | Date | null | undefined) => {
+  const iso = v instanceof Date ? v.toISOString() : v ? String(v) : "";
+  return iso ? iso.slice(0, 10).split("-").reverse().join("/") : "";
+};
+
+export const linkEstadia = (token: string) => `${site.url}/estadia/${token}`;
+
+export function mensagensEstadia(r: Reserva, link: string) {
+  const nome = (r.hospede ?? "").trim().split(/\s+/)[0];
+  const ola = nome && !/^h[óo]spede/i.test(nome) ? nome : "";
+  return {
+    pt: [
+      `Olá${ola ? ` ${ola}` : ""}!`,
+      "",
+      `Está tudo pronto para a vossa estadia no ${r.al}. Nesta página têm a chegada, as instruções para entrar e o check-in online:`,
+      link,
+      "",
+      "Peço que façam o check-in antes de chegar (cerca de 3 minutos). O código do cofre aparece na página no dia da chegada, depois de feito o check-in.",
+      "",
+      "Qualquer dúvida, disponham.",
+      "Bruno Justino",
+    ].join("\n"),
+    en: [
+      `Hello${ola ? ` ${ola}` : ""}!`,
+      "",
+      `Everything is ready for your stay at ${r.al}. This page has your arrival details, how to get in and the online check-in:`,
+      link,
+      "",
+      "Please complete the check-in before you arrive (about 3 minutes). The key safe code appears on the page on arrival day, once check-in is done.",
+      "",
+      "Any questions, just let me know.",
+      "Bruno Justino",
+    ].join("\n"),
+  };
+}
+
+/** Lista dos hóspedes de um check-in, pela ordem dos campos do boletim SIBA. */
+export function TabelaHospedes({ c }: { c: Checkin }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] text-left text-sm">
+        <thead className="text-xs uppercase tracking-wide text-cinza">
+          <tr>
+            <th className="py-1.5 pr-3">Apelido, nome</th>
+            <th className="py-1.5 pr-3">Nascimento</th>
+            <th className="py-1.5 pr-3">Nacionalidade</th>
+            <th className="py-1.5 pr-3">Residência</th>
+            <th className="py-1.5 pr-3">Documento</th>
+            <th className="py-1.5">SIBA</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-black/5">
+          {c.hospedes.map((h, i) => (
+            <tr key={i}>
+              <td className="py-2 pr-3 font-semibold">
+                {h.apelido}, {h.nome}
+              </td>
+              <td className="py-2 pr-3 tabular-nums">{dataPT(h.nascimento)}</td>
+              <td className="py-2 pr-3">{paisPT(h.nacionalidade)}</td>
+              <td className="py-2 pr-3">
+                {paisPT(h.residencia)}
+                {h.localResidencia ? ` · ${h.localResidencia}` : ""}
+              </td>
+              <td className="py-2 pr-3">
+                {h.tipoDoc} <span className="font-mono">{h.numDoc}</span> · {paisPT(h.paisDoc)}
+              </td>
+              <td className="py-2">{precisaSiba(h) ? "Sim" : "Não (PT)"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Estado do SIBA de uma reserva: prazo, se já foi comunicado e o botão para marcar. */
+export function EstadoSiba({ r, c, voltar }: { r: Reserva; c: Checkin; voltar: string }) {
+  const estrangeiros = c.hospedes.filter(precisaSiba).length;
+  if (!estrangeiros) return <p className="text-sm text-cinza">Só hóspedes portugueses: não há boletins SIBA (ficam no livro de hóspedes).</p>;
+  const prazo = r.checkin ? prazoSiba(r.checkin) : "";
+  const atrasado = !c.siba_comunicado_em && prazo && hojeLisboa() > prazo;
+  return (
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      {c.siba_comunicado_em ? (
+        <span className="rounded-full bg-[#e3f1e5] px-2.5 py-0.5 font-semibold text-[#1f5f2b]">SIBA comunicado a {dataPT(c.siba_comunicado_em)}</span>
+      ) : (
+        <span className={`rounded-full px-2.5 py-0.5 font-semibold ${atrasado ? "bg-[#f6e0dd] text-[#8a2b1f]" : "bg-[#fde8b8] text-[#7a4b00]"}`}>
+          {estrangeiros} boletim{estrangeiros === 1 ? "" : "ns"} SIBA por comunicar · prazo {dataPT(prazo)}
+          {atrasado ? " (passou)" : ""}
+        </span>
+      )}
+      <form action={marcarSibaAcao}>
+        <input type="hidden" name="reserva" value={r.id} />
+        <input type="hidden" name="voltar" value={voltar} />
+        <input type="hidden" name="feito" value={c.siba_comunicado_em ? "0" : "1"} />
+        <button className="text-xs font-semibold underline underline-offset-4">
+          {c.siba_comunicado_em ? "Desmarcar" : "Marcar como comunicado no SIBA"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Cartão na página da reserva: link da estadia, mensagem para o hóspede e check-in recebido. */
+export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva }) {
+  if (r.cancelada || !r.al || !slugDoAl(r.al) || !r.id) return null;
+  const token = await tokenDaReserva(r.id);
+  if (!token) return null;
+  const link = linkEstadia(token);
+  const c = await obterCheckin(r.id);
+  const msg = mensagensEstadia(r, link);
+  const voltar = `/gestao/reservas/${r.id}`;
+  return (
+    <div className="mt-6 rounded-lg border border-ouro/40 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-cinza">Página da estadia (link do hóspede)</span>
+        <div className="flex gap-2">
+          <Copiar texto={link} rotulo="Copiar link" />
+          <a href={link} target="_blank" rel="noopener noreferrer" className="rounded-md border border-black/15 bg-white px-3 py-1.5 text-xs font-semibold hover:border-black/40">
+            Abrir
+          </a>
+        </div>
+      </div>
+      <p className="mt-2 break-all font-mono text-sm">{link}</p>
+      <p className="mt-1 text-xs text-cinza">Secreto, só desta reserva. O código do cofre aparece no dia da chegada e depois de feito o check-in.</p>
+
+      <div className="mt-4 border-t border-black/5 pt-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-cinza">Check-in online</p>
+        {c ? (
+          <div className="mt-2 space-y-3">
+            <p className="text-sm">
+              <span className="font-semibold text-[#1f5f2b]">✓ Feito a {dataPT(c.criado_em)}</span>
+              {" · "}chegada prevista {c.hora_chegada} · {c.telefone}
+              {c.email ? ` · ${c.email}` : ""}
+            </p>
+            {c.notas && <p className="rounded-md bg-pedra/60 p-2 text-sm">“{c.notas}”</p>}
+            <TabelaHospedes c={c} />
+            <EstadoSiba r={r} c={c} voltar={voltar} />
+            <form action={apagarCheckinAcao}>
+              <input type="hidden" name="reserva" value={r.id} />
+              <input type="hidden" name="voltar" value={voltar} />
+              <button className="text-xs text-cinza underline underline-offset-4 hover:text-[#8a2b1f]">Apagar o check-in (o hóspede volta a poder preenchê-lo)</button>
+            </form>
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-cinza">Ainda não foi feito.</p>
+        )}
+      </div>
+
+      <div className="mt-4 grid gap-3 border-t border-black/5 pt-4 md:grid-cols-2">
+        {(["pt", "en"] as const).map((k) => (
+          <div key={k}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-cinza">Mensagem com o link ({k === "pt" ? "português" : "inglês"})</span>
+              <Copiar texto={msg[k]} rotulo="Copiar" />
+            </div>
+            <pre className="mt-2 whitespace-pre-wrap rounded-md bg-pedra/60 p-3 font-sans text-sm">{msg[k]}</pre>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+

@@ -352,6 +352,27 @@ create table if not exists fotos_casa (
   criado_em timestamptz not null default now(),
   unique (casa, src)
 );
+
+-- Página da estadia (/estadia/<código>): um link secreto por reserva para o hóspede,
+-- e o código do cofre de cada casa (só aparece ao hóspede no dia da chegada).
+alter table reservas add column if not exists estadia_token text;
+create unique index if not exists reservas_estadia_token on reservas (estadia_token) where estadia_token is not null;
+alter table alojamentos add column if not exists cofre text not null default '';
+
+-- Check-in online: dados dos hóspedes de cada reserva (registo obrigatório e boletins SIBA).
+-- hospedes = lista de pessoas (nome, apelido, nascimento, nacionalidade, residência, documento).
+create table if not exists checkins (
+  id serial primary key,
+  reserva_id integer not null unique,
+  criado_em timestamptz not null default now(),
+  hora_chegada text,
+  telefone text,
+  email text,
+  notas text,
+  lingua text,
+  hospedes jsonb not null default '[]',
+  siba_comunicado_em timestamptz
+);
 `;
 
 /** Cria as tabelas na primeira utilização (não apaga nada se já existirem). */

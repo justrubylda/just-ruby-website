@@ -455,6 +455,7 @@ export async function guardarAlojamentos(f: FormData) {
   const originais = f.getAll("original").map(String);
   const wifiRede = f.getAll("wifi_rede").map(String);
   const wifiSenha = f.getAll("wifi_senha").map(String);
+  const cofres = f.getAll("cofre").map(String);
   for (let i = 0; i < nomes.length; i++) {
     const nome = nomes[i].trim();
     const orig = originais[i] ?? "";
@@ -463,12 +464,12 @@ export async function guardarAlojamentos(f: FormData) {
       await sql()`update alojamentos set nome = ${nome} where nome = ${orig}`;
       await sql()`update reservas set al = ${nome} where al = ${orig}`;
     }
-    await sql()`insert into alojamentos (nome, ordem, antes_entrada, antes_saida, final, wifi_rede, wifi_senha)
+    await sql()`insert into alojamentos (nome, ordem, antes_entrada, antes_saida, final, wifi_rede, wifi_senha, cofre)
       values (${nome}, ${i + 1}, ${antes[i] ?? ""}, ${saida[i] ?? ""}, ${final[i] ?? ""},
-        ${(wifiRede[i] ?? "").trim()}, ${(wifiSenha[i] ?? "").trim()})
+        ${(wifiRede[i] ?? "").trim()}, ${(wifiSenha[i] ?? "").trim()}, ${(cofres[i] ?? "").trim()})
       on conflict (nome) do update set ordem = excluded.ordem, antes_entrada = excluded.antes_entrada,
         antes_saida = excluded.antes_saida, final = excluded.final,
-        wifi_rede = excluded.wifi_rede, wifi_senha = excluded.wifi_senha`;
+        wifi_rede = excluded.wifi_rede, wifi_senha = excluded.wifi_senha, cofre = excluded.cofre`;
   }
   revalidatePath("/gestao", "layout");
   for (const slug of Object.keys(AL_DO_SLUG)) revalidatePath(`/guia/${slug}`);

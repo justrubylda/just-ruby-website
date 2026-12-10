@@ -1,0 +1,120 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import type { Reserva } from "./calculos";
+import { garantirTabelas, sql, temBaseDados } from "./db";
+import type { DadosCheckin, HospedeCheckin } from "@/app/components/estadia/comum";
+
+// Página da estadia: cada reserva tem um link secreto (/estadia/<código>) para o hóspede,
+// com a chegada, o código do cofre (só no dia da chegada) e o check-in online.
+// Os dados ficam só na base de dados (o repositório é público).
+
+const FORMATO_TOKEN = /^[A-Za-z0-9_-]{20,40}$/;
+
+/** Dia de hoje em Portugal continental (AAAA-MM-DD). */
+export function hojeLisboa(agora = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(agora);
+}
+
+/** Link da estadia de uma reserva; cria o código na primeira vez. */
+export async function tokenDaReserva(id: number): Promise<string | null> {
+  await garantirTabelas();
+  const [r] = await sql()`select estadia_token from reservas where id = ${id}`;
+  if (!r) return null;
+  if (r.estadia_token) return String(r.estadia_token);
+  const novo = randomBytes(18).toString("base64url"); // 24 caracteres, impossível de adivinhar
+  const [g] = await sql()`update reservas set estadia_token = coalesce(estadia_token, ${novo})
+    where id = ${id} returning estadia_token`;
+  return g ? String(g.estadia_token) : null;
+}
+
+/** Reserva a que pertence o link (nunca devolve reservas canceladas). */
+export async function reservaDoToken(token: string): Promise<Reserva | null> {
+  if (!FORMATO_TOKEN.test(token) || !temBaseDados()) return null;
+  await garantirTabelas();
+  const [r] = await sql()`select * from reservas where estadia_token = ${token} and not cancelada`;
+  return (r as unknown as Reserva) ?? null;
+}
+
+export async function cofreDaCasa(al: string): Promise<string> {
+  await garantirTabelas();
+  const [l] = await sql()`select cofre from alojamentos where nome = ${al}`;
+  return String(l?.cofre ?? "").trim();
+}
+
+export type Checkin = {
+  id: number;
+  reserva_id: number;
+  criado_em: string;
+  hora_chegada: string | null;
+  telefone: string | null;
+  email: string | null;
+  notas: string | null;
+  lingua: string | null;
+  hospedes: HospedeCheckin[];
+  siba_comunicado_em: string | null;
+};
+
+export async function obterCheckin(reservaId: number): Promise<Checkin | null> {
+  await garantirTabelas();
+  const [c] = await sql()`select * from checkins where reserva_id = ${reservaId}`;
+  return (c as unknown as Checkin) ?? null;
+}
+
+/** Grava o check-in (só uma vez por reserva; para corrigir, o hóspede fala com o anfitrião). */
+export async function gravarCheckin(reservaId: number, d: DadosCheckin): Promise<boolean> {
+  await garantirTabelas();
+  const linhas = await sql()`insert into checkins (reserva_id, hora_chegada, telefone, email, notas, lingua, hospedes)
+    values (${reservaId}, ${d.horaChegada}, ${d.telefone}, ${d.email || null}, ${d.notas || null}, ${d.lingua || null},
+      ${sql().json(d.hospedes as never)})
+    on conflict (reserva_id) do nothing returning id`;
+  return linhas.length > 0;
+}
+
+/** A gestão pode apagar o check-in (para o hóspede o voltar a fazer, ou depois do prazo legal). */
+export async function apagarCheckin(reservaId: number) {
+  await garantirTabelas();
+  await sql()`delete from checkins where reserva_id = ${reservaId}`;
+}
+
+export async function marcarSiba(reservaId: number, feito: boolean) {
+  await garantirTabelas();
+  if (feito) await sql()`update checkins set siba_comunicado_em = now() where reserva_id = ${reservaId}`;
+  else await sql()`update checkins set siba_comunicado_em = null where reserva_id = ${reservaId}`;
+}
+
+export type LinhaCheckins = Reserva & { estadia_token: string | null; checkin_dados: Checkin | null };
+
+/** Reservas das casas com guia, da semana passada para a frente, com o check-in de cada uma. */
+export async function listarEstadias(desde: string): Promise<LinhaCheckins[]> {
+  await garantirTabelas();
+  const linhas = await sql()`
+    select r.*, case when c.id is null then null else to_jsonb(c) end as checkin_dados
+    from reservas r left join checkins c on c.reserva_id = r.id
+    where not r.cancelada and r.checkout >= ${desde} and r.al in ('Kingdom of Stone', 'Nosso Cantinho')
+    order by r.checkin, r.id`;
+  return linhas as unknown as LinhaCheckins[];
+}
+
+/** Estrangeiro para o SIBA = nacionalidade diferente de Portugal. */
+export const precisaSiba = (h: HospedeCheckin) => h.nacionalidade !== "PT";
+
+/** Fim do prazo do boletim: 3 dias úteis depois da entrada (sem contar feriados). */
+export function prazoSiba(checkin: string) {
+  const d = new Date(`${checkin}T12:00:00Z`);
+  let uteis = 0;
+  while (uteis < 3) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const dia = d.getUTCDay();
+    if (dia !== 0 && dia !== 6) uteis++;
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+/** Nome do país em português a partir do código. */
+export function paisPT(codigo: string) {
+  try {
+    return new Intl.DisplayNames(["pt-PT"], { type: "region" }).of(codigo) ?? codigo;
+  } catch {
+    return codigo;
+  }
+}

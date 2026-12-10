@@ -52,6 +52,7 @@ export type Alojamento = {
   final: string;
   wifi_rede?: string;
   wifi_senha?: string;
+  cofre?: string;
 };
 
 export type Calculo = {

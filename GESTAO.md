@@ -140,6 +140,22 @@ As páginas públicas das casas juntam Airbnb + Booking + estes bloqueios.
 
 Em /gestao/alojamentos (campos "Rede Wi-Fi" e "Palavra-passe Wi-Fi"). O guia lê-os da base de dados.
 
+## Página da estadia e check-in online (/estadia/<código>, /gestao/checkins)
+- Cada reserva do Kingdom of Stone e d'O Nosso Cantinho tem um **link secreto** só dela
+  (`/estadia/<código>`, coluna `reservas.estadia_token`, criado na primeira vez que se abre a
+  reserva ou a página Check-ins). Está no cartão "Página da estadia" de cada reserva, com a
+  mensagem pronta (PT e EN) para enviar ao hóspede.
+- A página mostra datas, chegada (mapa e passos do `app/guias.ts`), Wi-Fi, regras e o
+  **check-in online**. O **código do cofre** (escrito em /gestao/alojamentos, coluna
+  `alojamentos.cofre`, nunca no código) só aparece **no dia da chegada até ao dia da saída** e
+  **depois de feito o check-in**. Depois da saída, a página só agradece.
+- O check-in grava os hóspedes na tabela `checkins` (um por reserva; para corrigir, apaga-se na
+  gestão e o hóspede volta a preencher). Hóspedes estrangeiros = boletim SIBA, até 3 dias úteis
+  depois da entrada (o prazo calculado não conta feriados).
+- **/gestao/checkins**: reservas desde há 14 dias, estado do check-in, hóspedes, prazo SIBA e
+  botão "Marcar como comunicado no SIBA"; CSV com todos os hóspedes (12 meses) para o SIBA e o
+  livro de hóspedes. O site não comunica ao SIBA sozinho.
+
 ## Faturação
 
 /gestao/faturar lista as estadias terminadas sem nº de fatura, com a descrição pronta a

@@ -10,10 +10,10 @@ export default async function Alojamentos({ searchParams }: { searchParams: Prom
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
   const als = await listarAlojamentos();
-  const linhas = [...als, { nome: "", ordem: als.length + 1, antes_entrada: "Prestação de serviços de alojamento mobilado, Check in a", antes_saida: " e check out efectuado a", final: "", wifi_rede: "", wifi_senha: "" }];
+  const linhas = [...als, { nome: "", ordem: als.length + 1, antes_entrada: "Prestação de serviços de alojamento mobilado, Check in a", antes_saida: " e check out efectuado a", final: "", wifi_rede: "", wifi_senha: "", cofre: "" }];
   return (
     <div>
-      <Titulo sub="Textos da fatura e Wi-Fi do guia do hóspede. Ficam na base de dados (não no código público do site).">
+      <Titulo sub="Textos da fatura, Wi-Fi do guia e código do cofre. Ficam na base de dados (não no código público do site).">
         Alojamentos
       </Titulo>
       {sp.ok && <p className="mb-4 rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Guardado.</p>}
@@ -48,6 +48,10 @@ export default async function Alojamentos({ searchParams }: { searchParams: Prom
                   <input name="wifi_senha" defaultValue={a.wifi_senha ?? ""} autoComplete="off" className={campo} />
                 </label>
               </div>
+              <label className="block max-w-sm">
+                <span className={rotulo}>Código do cofre (página da estadia, só no dia da chegada)</span>
+                <input name="cofre" defaultValue={a.cofre ?? ""} autoComplete="off" inputMode="numeric" className={campo} />
+              </label>
               {a.nome && (
                 <p className="text-xs text-cinza">
                   Exemplo: {descricaoFatura({ al: a.nome, checkin: "2026-08-01", checkout: "2026-08-05" }, [a])}
