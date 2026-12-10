@@ -63,6 +63,9 @@ export default function FormReserva({
   const [estado, acao, aGuardar] = useActionState(guardarReserva, null);
   const erro = estado?.erro;
   const conflitos = estado?.conflitos;
+  const duplicados = estado?.duplicados;
+  // ao abrir a reserva existente, leva os dados que estavam a ser preenchidos (email ou pedido)
+  const sufixo = emailId ? `?email=${emailId}` : !reserva.id && reserva.pedido_id ? `?pedido=${reserva.pedido_id}` : "";
   const [v, setV] = useState<Valores>(() => {
     const o: Valores = {};
     for (const [k, x] of Object.entries(reserva)) o[k] = paraTexto(x);
@@ -321,10 +324,28 @@ export default function FormReserva({
           {erro}
         </p>
       )}
+      {duplicados && duplicados.length > 0 && (
+        <div role="alert" className="space-y-3 rounded-lg border border-[#8a2b1f] bg-[#f6e0dd] p-4 text-sm">
+          <p className="font-semibold text-[#8a2b1f]">
+            Não gravei: já existe {duplicados.length === 1 ? "uma reserva" : "reservas"} nestas datas nesta casa (ou com o mesmo código).
+            Não pode haver reservas duplicadas — complete a que já existe:
+          </p>
+          <ul className="space-y-2 text-[#8a2b1f]">
+            {duplicados.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2">
+                <span>{d.texto}</span>
+                <a href={`/gestao/reservas/${d.id}${sufixo}`} className="rounded-md bg-[#8a2b1f] px-3 py-1.5 font-semibold text-white">
+                  {sufixo ? "Completar esta reserva com estes dados" : "Abrir esta reserva"}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {conflitos && (
         <div role="alert" className="space-y-3 rounded-lg border border-[#c9a24a] bg-[#fbf5e6] p-4 text-sm">
           <p className="font-semibold text-[#6b4f12]">
-            Estas datas já têm reserva ou bloqueio nesta casa. Confirme se quer gravar mesmo assim:
+            Estas datas têm um bloqueio no calendário desta casa (pode ser desta própria reserva). Confirme se quer gravar:
           </p>
           <ul className="list-disc space-y-1 pl-5 text-[#6b4f12]">
             {conflitos.map((c) => (

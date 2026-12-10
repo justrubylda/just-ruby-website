@@ -1,21 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { casas } from "@/app/site";
 import { exigirSessao } from "../../lib/acesso";
-import { garantirTabelas, sql, temBaseDados } from "../../lib/db";
+import { garantirTabelas, temBaseDados } from "../../lib/db";
 import { listarAlojamentos, listarHospedes } from "../../lib/reservas";
 import type { Reserva } from "../../lib/calculos";
 import FormReserva from "../../componentes/FormReserva";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
 import EmailsReservas from "../../componentes/EmailsReservas";
-import { estadoOutlook, listarEmailsPendentes, listarPedidosNovos, obterEmail, verificarEmailSeAntigo } from "../../lib/emailsReservas";
+import { dadosDoPedido, estadoOutlook, listarEmailsPendentes, listarPedidosNovos, obterEmail, verificarEmailSeAntigo } from "../../lib/emailsReservas";
 
 const AVISOS_OUTLOOK: Record<string, string> = {
   ligado: "Outlook ligado: o site passa a verificar os emails de reserva sozinho.",
   "sem-configuracao": "Faltam as variáveis MS_CLIENT_ID e MS_CLIENT_SECRET na Vercel.",
 };
-
-const AL_DO_SLUG: Record<string, string> = { "o-nosso-cantinho": "Nosso Cantinho", "kingdom-of-stone": "Kingdom of Stone" };
 
 export default async function Nova({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await exigirSessao();
@@ -46,23 +43,8 @@ export default async function Nova({ searchParams }: { searchParams: Promise<Rec
   const inicial: Partial<Reserva> = { taxa_iva: 0.06, plataforma: "JUSTRUBY" };
   const pedidoId = Number(sp.pedido);
   if (pedidoId) {
-    const [p] = await sql()`select * from pedidos where id = ${pedidoId}`;
-    if (p) {
-      const casa = casas.find((c) => c.slug === p.casa);
-      Object.assign(inicial, {
-        checkin: p.chegada,
-        checkout: p.partida,
-        al: AL_DO_SLUG[p.casa as string] ?? casa?.nome ?? null,
-        // reservas do site são JUSTRUBY (pedido do Bruno, 08/12/2026), para seguirem para "Por faturar"
-        plataforma: "JUSTRUBY",
-        taxa_iva: 0.06,
-        hospede: p.nome,
-        hospedes: p.hospedes,
-        notas: p.mensagem ? `Pedido do site: ${p.mensagem}` : "Pedido do site",
-        pedido_id: p.id,
-        ...(p.preco != null ? { total: Number(p.preco) } : {}),
-      });
-    }
+    const p = await dadosDoPedido(pedidoId);
+    if (p) Object.assign(inicial, p);
   }
   // Reserva vinda de um email (Airbnb, Booking, outra plataforma): campos preenchidos sozinhos.
   const emailId = Number(sp.email) || undefined;

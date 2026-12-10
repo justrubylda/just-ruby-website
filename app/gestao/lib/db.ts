@@ -276,6 +276,9 @@ create table if not exists emails_reservas (
   criado_em timestamptz not null default now()
 );
 create index if not exists emails_reservas_estado on emails_reservas (estado);
+-- id da mensagem no Outlook e se já levou a categoria "Tratado - Claude - Reserva"
+alter table emails_reservas add column if not exists graph_id text;
+alter table emails_reservas add column if not exists categorizado boolean not null default false;
 
 -- regras para classificar os movimentos pelo texto da descrição
 create table if not exists regras_banco (

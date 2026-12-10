@@ -67,7 +67,14 @@ export function juntarEmail(r: Reserva, d: NovaReserva): Reserva {
   return o as unknown as Reserva;
 }
 
-export async function guardarEmail(e: { msgId: string; recebidoEm: string; assunto: string; conteudo: string; remetente?: string }) {
+export async function guardarEmail(e: {
+  msgId: string;
+  recebidoEm: string;
+  assunto: string;
+  conteudo: string;
+  remetente?: string;
+  graphId?: string;
+}) {
   await garantirTabelas();
   const lido = lerEmailReserva(e.conteudo, { assunto: e.assunto, recebidoEm: e.recebidoEm, remetente: e.remetente });
   const d = lido.dados;
@@ -75,8 +82,8 @@ export async function guardarEmail(e: { msgId: string; recebidoEm: string; assun
   const existente = reservaDoEmail(d, await listarReservas());
   const jaCompleta = Boolean(existente && existente.total != null && !ehNomeGenerico(existente.hospede));
   const [l] = await sql()`
-    insert into emails_reservas (msg_id, recebido_em, assunto, plataforma, cod_reserva, dados, avisos, estado, reserva_id)
-    values (${e.msgId}, ${e.recebidoEm}, ${e.assunto}, ${d.plataforma ?? null}, ${d.cod_reserva ?? null},
+    insert into emails_reservas (msg_id, graph_id, recebido_em, assunto, plataforma, cod_reserva, dados, avisos, estado, reserva_id)
+    values (${e.msgId}, ${e.graphId ?? null}, ${e.recebidoEm}, ${e.assunto}, ${d.plataforma ?? null}, ${d.cod_reserva ?? null},
       ${sql().json(d as never)}, ${sql().json(lido.avisos as never)}, ${jaCompleta ? "usado" : "novo"},
       ${jaCompleta ? existente!.id : null})
     on conflict (msg_id) do nothing
@@ -114,6 +121,8 @@ export async function listarEmailsPendentes(): Promise<EmailPendente[]> {
 export async function marcarEmail(id: number, estado: "novo" | "usado" | "ignorado", reservaId: number | null = null) {
   await garantirTabelas();
   await sql()`update emails_reservas set estado = ${estado}, reserva_id = ${reservaId} where id = ${id}`;
+  // reserva certificada e gravada: o email leva já a categoria no Outlook (se estiver ligado)
+  if (estado === "usado") await categorizarEmailsTratados().catch((e) => console.error("[gestao] categoria do Outlook falhou", e));
 }
 
 // ---------------- Outlook (Microsoft Graph, só leitura) ----------------
@@ -122,7 +131,10 @@ export async function marcarEmail(id: number, estado: "novo" | "usado" | "ignora
 // renovação fica na tabela config (chave outlook_refresh) depois de o Bruno ligar a conta.
 
 const AUTORIDADE = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
-const ESCOPOS = "offline_access openid Mail.Read";
+// Mail.ReadWrite: ler os emails e pôr-lhes a categoria; MailboxSettings.ReadWrite: criar a categoria.
+const ESCOPOS = "offline_access openid Mail.ReadWrite MailboxSettings.ReadWrite";
+/** Categoria posta no Outlook nos emails cuja reserva já foi certificada e gravada (pedido do Bruno, 10/12/2026). */
+export const CATEGORIA_TRATADO = "Tratado - Claude - Reserva";
 
 export const outlookConfigurado = () => Boolean(process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET);
 
@@ -229,13 +241,14 @@ export async function lerEmailsOutlook(): Promise<{ lidos: number; novos: number
         if (!rc.ok) continue;
         const conteudo = corpo.body?.content ?? "";
         if (!detetarPlataforma(m.subject ?? "", remetente, conteudo)) continue;
-        await guardarEmail({ msgId, recebidoEm: m.receivedDateTime, assunto: m.subject ?? "", conteudo, remetente });
+        await guardarEmail({ msgId, graphId: m.id, recebidoEm: m.receivedDateTime, assunto: m.subject ?? "", conteudo, remetente });
         novos++;
       }
       url = j["@odata.nextLink"] ?? null;
     }
     await gravarConfig("outlook_ultima", new Date().toISOString());
     await gravarConfig("outlook_erro", "");
+    await categorizarEmailsTratados(token); // os que ficaram por categorizar (ex.: Outlook em baixo)
     return { lidos, novos };
   } catch (e) {
     await gravarConfig("outlook_erro", `${new Date().toISOString()} · ${(e as Error).message}`);
@@ -271,10 +284,103 @@ export type PedidoNovo = {
   preco: number | null;
 };
 
+const AL_DO_SLUG: Record<string, string> = { "o-nosso-cantinho": "Nosso Cantinho", "kingdom-of-stone": "Kingdom of Stone" };
+
+/** Dados de um pedido do site para uma reserva (plataforma JUSTRUBY, regra de 08/12/2026). */
+export async function dadosDoPedido(id: number): Promise<(NovaReserva & { pedido_id: number }) | null> {
+  await garantirTabelas();
+  const [p] = await sql()`select * from pedidos where id = ${id}`;
+  if (!p) return null;
+  return {
+    checkin: p.chegada,
+    checkout: p.partida,
+    al: AL_DO_SLUG[p.casa as string] ?? null,
+    plataforma: "JUSTRUBY",
+    taxa_iva: 0.06,
+    hospede: p.nome,
+    hospedes: p.hospedes,
+    notas: p.mensagem ? `Pedido do site: ${p.mensagem}` : "Pedido do site",
+    pedido_id: p.id,
+    ...(p.preco != null ? { total: Number(p.preco) } : {}),
+  };
+}
+
 /** Pedidos feitos no formulário do site que ainda não deram reserva (estado "novo"). */
 export async function listarPedidosNovos(): Promise<PedidoNovo[]> {
   await garantirTabelas();
   return (await sql()`
     select id, criado_em, casa, chegada::text as chegada, partida::text as partida, hospedes, nome, preco::float8 as preco
     from pedidos where estado = 'novo' order by criado_em desc limit 30`) as unknown as PedidoNovo[];
+}
+
+// ---------------- Categoria "Tratado - Claude - Reserva" no Outlook ----------------
+
+async function tokenOutlook() {
+  if (!outlookConfigurado()) return null;
+  const refresh = await lerConfig("outlook_refresh");
+  if (!refresh) return null;
+  return pedirToken({ grant_type: "refresh_token", refresh_token: refresh });
+}
+
+/** Cria a categoria na lista de categorias do Outlook, se ainda não existir. */
+async function garantirCategoria(token: string) {
+  const url = "https://graph.microsoft.com/v1.0/me/outlook/masterCategories";
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  const j = (await r.json().catch(() => ({}))) as { value?: { displayName: string }[] };
+  if (r.ok && j.value?.some((c) => c.displayName.toLowerCase() === CATEGORIA_TRATADO.toLowerCase())) return;
+  await fetch(url, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ displayName: CATEGORIA_TRATADO, color: "preset4" }),
+    cache: "no-store",
+  });
+}
+
+/**
+ * Põe a categoria "Tratado - Claude - Reserva" nos emails cuja reserva já está gravada no site
+ * (estado "usado"), mantendo as categorias que o email já tinha. Só depois da certificação: a
+ * reserva tem de ter sido gravada (sem duplicados). Emails colados no site não têm mensagem
+ * no Outlook e ficam de fora.
+ */
+export async function categorizarEmailsTratados(tokenDado?: string) {
+  await garantirTabelas();
+  const pendentes = (await sql()`
+    select id, msg_id, graph_id from emails_reservas
+    where estado = 'usado' and categorizado = false and msg_id not like 'colado:%'
+    order by id limit 30`) as unknown as { id: number; msg_id: string; graph_id: string | null }[];
+  if (!pendentes.length) return 0;
+  const token = tokenDado ?? (await tokenOutlook());
+  if (!token) return 0;
+  await garantirCategoria(token);
+  const cab = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  let feitos = 0;
+  for (const e of pendentes) {
+    // o id da mensagem muda se o email for movido de pasta: procura-se pelo Message-ID
+    let graphId = e.graph_id;
+    let categorias: string[] | null = null;
+    if (graphId) {
+      const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(graphId)}?$select=categories`, { headers: cab, cache: "no-store" });
+      if (r.ok) categorias = ((await r.json()) as { categories?: string[] }).categories ?? [];
+      else graphId = null;
+    }
+    if (!graphId) {
+      const filtro = encodeURIComponent(`internetMessageId eq '${e.msg_id.replace(/'/g, "''")}'`);
+      const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages?$filter=${filtro}&$select=id,categories&$top=1`, { headers: cab, cache: "no-store" });
+      const m = r.ok ? ((await r.json()) as { value?: { id: string; categories?: string[] }[] }).value?.[0] : undefined;
+      if (!m) continue;
+      graphId = m.id;
+      categorias = m.categories ?? [];
+    }
+    const novas = Array.from(new Set([...(categorias ?? []), CATEGORIA_TRATADO]));
+    const r = await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(graphId)}`, {
+      method: "PATCH",
+      headers: cab,
+      body: JSON.stringify({ categories: novas }),
+      cache: "no-store",
+    });
+    if (!r.ok) continue;
+    await sql()`update emails_reservas set categorizado = true, graph_id = ${graphId} where id = ${e.id}`;
+    feitos++;
+  }
+  return feitos;
 }

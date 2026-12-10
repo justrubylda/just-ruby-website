@@ -185,23 +185,50 @@ export async function importarLote(novas: NovaReserva[], substituirNomeGenerico 
 // Reservas (de qualquer plataforma) e bloqueios que se sobrepõem às datas numa casa.
 // Dois períodos só se sobrepõem se um começar antes de o outro acabar: check-out e check-in
 // no mesmo dia não é conflito.
-export async function conflitosDeDatas(al: string, checkin: string, checkout: string | null | undefined, excluirId: number | null): Promise<string[]> {
+export type Duplicado = { id: number; texto: string };
+
+/**
+ * Reservas que seriam duplicadas por esta: na mesma casa com noites sobrepostas (qualquer
+ * plataforma, exceto canceladas) ou com o mesmo código de reserva (pedido do Bruno, 10/12/2026:
+ * "Não pode haver duplicado de reservas"). Estas nunca se gravam: abre-se e completa-se a existente.
+ */
+export async function reservasDuplicadas(
+  al: string,
+  checkin: string,
+  checkout: string | null | undefined,
+  codReserva: string | null | undefined,
+  excluirId: number | null
+): Promise<Duplicado[]> {
   await garantirTabelas();
   const fim = checkout && checkout > checkin ? checkout : somarUmDia(checkin);
-  const reservas = (await sql()`
-    select id, checkin, checkout, hospede, plataforma from reservas
-    where al = ${al} and cancelada = false and checkin is not null and checkout is not null
-      and checkout > checkin and checkin < ${fim} and checkout > ${checkin}
+  const cod = codReserva?.trim() || null;
+  const linhas = (await sql()`
+    select id, al, checkin, checkout, hospede, plataforma, cod_reserva from reservas
+    where cancelada = false
       and (${excluirId}::int is null or id <> ${excluirId}::int)
-    order by checkin`) as unknown as { id: number; checkin: string; checkout: string; hospede: string | null; plataforma: string | null }[];
+      and (
+        (al = ${al} and checkin is not null and checkin < ${fim}
+          and coalesce(case when checkout > checkin then checkout end, checkin + 1) > ${checkin})
+        or (${cod}::text is not null and upper(cod_reserva) = upper(${cod}::text))
+      )
+    order by checkin`) as unknown as {
+    id: number; al: string; checkin: string; checkout: string | null; hospede: string | null; plataforma: string | null; cod_reserva: string | null;
+  }[];
+  return linhas.map((r) => ({
+    id: r.id,
+    texto: `${r.hospede || "Reserva sem nome"}${r.plataforma ? ` (${r.plataforma}${r.cod_reserva ? ` ${r.cod_reserva}` : ""})` : ""}, ${r.al}, ${r.checkin} a ${r.checkout ?? "?"}`,
+  }));
+}
+
+/** Bloqueios do calendário nas mesmas noites (podem ser desta reserva): pedem confirmação. */
+export async function bloqueiosNasDatas(al: string, checkin: string, checkout: string | null | undefined): Promise<string[]> {
+  await garantirTabelas();
+  const fim = checkout && checkout > checkin ? checkout : somarUmDia(checkin);
   const bloqueios = (await sql()`
     select id, inicio, fim, motivo from bloqueios
     where al = ${al} and inicio < ${fim} and fim > ${checkin}
     order by inicio`) as unknown as { id: number; inicio: string; fim: string; motivo: string | null }[];
-  return [
-    ...reservas.map((r) => `Reserva ${r.hospede || "sem nome"}${r.plataforma ? ` (${r.plataforma})` : ""}, ${r.checkin} a ${r.checkout}`),
-    ...bloqueios.map((b) => `Bloqueio${b.motivo ? ` (${b.motivo})` : ""}, ${b.inicio} a ${b.fim}`),
-  ];
+  return bloqueios.map((b) => `Bloqueio${b.motivo ? ` (${b.motivo})` : ""}, ${b.inicio} a ${b.fim}`);
 }
 
 function somarUmDia(iso: string) {

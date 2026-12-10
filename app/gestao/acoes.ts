@@ -9,7 +9,7 @@ import { garantirTabelas, sql, temBaseDados } from "./lib/db";
 import { apagarPeriodo, criarPeriodo, guardarComissoes, guardarLimpeza, guardarPrecosCasa } from "./lib/precos";
 import { lerFicheiro } from "./lib/ficheiros";
 import { importarFolhas, numero } from "./lib/importar";
-import { apagarReserva, atualizarReserva, conflitosDeDatas, criarReserva, listarAlojamentos, listarReservas, type NovaReserva } from "./lib/reservas";
+import { apagarReserva, atualizarReserva, bloqueiosNasDatas, criarReserva, reservasDuplicadas, type Duplicado, listarAlojamentos, listarReservas, type NovaReserva } from "./lib/reservas";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { confirmarAtivar, digitalCerta, opcoesAtivar, opcoesConfirmar, removerAparelho } from "./lib/digital";
 import {
@@ -201,7 +201,7 @@ function dadosDoFormulario(f: FormData): NovaReserva {
   };
 }
 
-export type EstadoReserva = { erro?: string; conflitos?: string[] } | null;
+export type EstadoReserva = { erro?: string; conflitos?: string[]; duplicados?: Duplicado[] } | null;
 
 export async function guardarReserva(_: EstadoReserva, f: FormData): Promise<EstadoReserva> {
   await exigirSessao();
@@ -210,15 +210,21 @@ export async function guardarReserva(_: EstadoReserva, f: FormData): Promise<Est
   if (d.checkout && d.checkout <= d.checkin) return { erro: "O check-out tem de ser depois do check-in." };
   if (!d.al) return { erro: "Escolha o alojamento." };
   const id = num(f, "id");
-  // Datas já ocupadas nesta casa (reserva de qualquer plataforma ou bloqueio): pede confirmação
-  // antes de gravar, para não criar duplicados nem ignorar um bloqueio por engano.
+  // Certificação antes de gravar (pedido do Bruno, 10/12/2026: "Não pode haver duplicado de
+  // reservas"): outra reserva nas mesmas noites desta casa, ou com o mesmo código, bloqueia
+  // sempre — abre-se e completa-se a existente. Bloqueios do calendário só pedem confirmação.
+  const duplicados = await reservasDuplicadas(d.al, d.checkin, d.checkout, d.cod_reserva, id);
+  if (duplicados.length) return { duplicados };
   if (f.get("confirmar") !== "1") {
-    const conflitos = await conflitosDeDatas(d.al, d.checkin, d.checkout, id);
+    const conflitos = await bloqueiosNasDatas(d.al, d.checkin, d.checkout);
     if (conflitos.length) return { conflitos };
   }
   let novoId = id;
-  if (id) await atualizarReserva(id, d);
-  else {
+  if (id) {
+    await atualizarReserva(id, d);
+    // reserva existente completada com um pedido do site: o pedido fica tratado
+    if (d.pedido_id) await sql()`update pedidos set estado = 'reserva', reserva_id = ${id} where id = ${d.pedido_id}`;
+  } else {
     novoId = await criarReserva({ ...d, fonte: d.pedido_id ? "site" : num(f, "email_id") ? "email" : "manual" });
     if (d.pedido_id) await sql()`update pedidos set estado = 'reserva', reserva_id = ${novoId} where id = ${d.pedido_id}`;
   }

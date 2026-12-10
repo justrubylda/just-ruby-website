@@ -62,13 +62,25 @@ reservas novas por registar.
 
 Sem Outlook ligado, ou para um email antigo: “Colar um email de reserva” e colar o texto.
 
+**Sem duplicados (certificação antes de gravar):** ao guardar, o site procura outra reserva
+na mesma casa com noites sobrepostas (qualquer plataforma, exceto canceladas) ou com o mesmo
+código de reserva. Se houver, **não grava** e mostra “Completar esta reserva com estes dados”,
+que abre a existente com os dados do email/pedido. Bloqueios do calendário só pedem
+confirmação (podem ser da própria reserva).
+
+**Categoria no Outlook:** depois de a reserva ficar gravada, o email leva a categoria
+**“Tratado - Claude - Reserva”** (criada sozinha no Outlook; as categorias que já tinha
+mantêm-se). Se o Outlook falhar nesse momento, fica para a próxima leitura. Emails colados
+no site não têm mensagem no Outlook e não levam categoria.
+
 **Ligar o Outlook (uma vez)** — o site lê a caixa sozinho (só leitura) pela Microsoft Graph:
 
 1. Em https://entra.microsoft.com (com a conta just_ruby@outlook.pt): App registrations →
    New registration → nome “justruby.pt gestão”; tipo de conta **Personal Microsoft accounts
    only**; Redirect URI **Web** `https://www.justruby.pt/api/gestao/outlook`. (A Microsoft pode
    pedir para criar primeiro um diretório/conta Azure gratuita.)
-2. API permissions → Add → Microsoft Graph → Delegated → **Mail.Read** (e `offline_access`).
+2. API permissions → Add → Microsoft Graph → Delegated → **Mail.ReadWrite**,
+   **MailboxSettings.ReadWrite** e `offline_access` (ler os emails e pôr-lhes a categoria).
 3. Certificates & secrets → New client secret (24 meses) → copiar o **Value**.
 4. Na Vercel: `MS_CLIENT_ID` (Application (client) ID) e `MS_CLIENT_SECRET` (o Value), em
    Production. Redeploy.
