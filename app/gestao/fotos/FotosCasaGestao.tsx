@@ -2,8 +2,8 @@
 
 import { upload } from "@vercel/blob/client";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
-import { alternarFotoAcao, apagarFotoAcao, legendaFotoAcao, moverFotoAcao, registarFotosAcao } from "../acoes-fotos";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { alternarFotoAcao, apagarFotoAcao, legendaFotoAcao, moverFotoAcao, ordenarFotosAcao, registarFotosAcao } from "../acoes-fotos";
 import { comprimirImagem } from "../componentes/comprimirImagem";
 import { botao, botaoSec, campo, cartao, rotulo } from "../componentes/ui";
 import type { FotoGestao } from "@/app/lib/fotos";
@@ -14,7 +14,17 @@ function nomeSeguro(nome: string) {
 
 const mini = "rounded border border-black/10 bg-white px-2 py-1 text-xs font-semibold hover:border-ouro disabled:opacity-40";
 
-export default function FotosCasaGestao({ casa, nome, fotos }: { casa: string; nome: string; fotos: FotoGestao[] }) {
+export default function FotosCasaGestao({ casa, nome, fotos: fotosServidor }: { casa: string; nome: string; fotos: FotoGestao[] }) {
+  // ordem local, para a foto mudar de lugar enquanto se arrasta
+  const [fotos, setFotos] = useState(fotosServidor);
+  const [anterior, setAnterior] = useState(fotosServidor);
+  if (anterior !== fotosServidor) {
+    setAnterior(fotosServidor);
+    setFotos(fotosServidor);
+  }
+  const [arrastar, setArrastar] = useState<number | null>(null);
+  const ordemInicial = useRef<string>("");
+  const [zoom, setZoom] = useState<number | null>(null);
   const id = useId();
   const router = useRouter();
   const [aEnviar, setAEnviar] = useState<string | null>(null);
@@ -22,6 +32,37 @@ export default function FotosCasaGestao({ casa, nome, fotos }: { casa: string; n
   const [legenda, setLegenda] = useState("");
   const [editar, setEditar] = useState<number | null>(null);
   const [pendente, comecar] = useTransition();
+
+  // Arrastar com o dedo ou o rato (pointer events: funciona no telemóvel, ao contrário do drag & drop do HTML).
+  function inicioArrastar(e: React.PointerEvent, fid: number) {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    ordemInicial.current = fotos.map((f) => f.id).join(",");
+    setArrastar(fid);
+  }
+  function moverArrastar(e: React.PointerEvent) {
+    if (arrastar === null) return;
+    const alvo = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-foto]");
+    const sobre = alvo ? Number(alvo.dataset.foto) : null;
+    if (sobre === null || sobre === arrastar) return;
+    setFotos((lista) => {
+      const de = lista.findIndex((f) => f.id === arrastar);
+      const para = lista.findIndex((f) => f.id === sobre);
+      if (de < 0 || para < 0) return lista;
+      const nova = [...lista];
+      const [f] = nova.splice(de, 1);
+      nova.splice(para, 0, f);
+      return nova;
+    });
+  }
+  function fimArrastar() {
+    if (arrastar === null) return;
+    setArrastar(null);
+    const ids = fotos.map((f) => f.id);
+    if (ids.join(",") !== ordemInicial.current) fazer(() => ordenarFotosAcao(casa, ids));
+  }
+
+  const fotoZoom = zoom === null ? null : fotos.findIndex((f) => f.id === zoom);
 
   const visiveis = fotos.filter((f) => f.visivel).length;
   const noCartao = fotos.filter((f) => f.visivel && f.cartao).length;
@@ -94,12 +135,24 @@ export default function FotosCasaGestao({ casa, nome, fotos }: { casa: string; n
       </div>
       {erro && <p className="mt-2 text-sm text-[#8a2b1f]">{erro}</p>}
 
-      <ul className={`mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 ${pendente ? "opacity-60" : ""}`}>
+      <p className="mt-3 text-xs text-cinza">Para mudar a ordem, carregue em ⠿ e arraste a foto. Toque na foto para a ver em grande.</p>
+      <ul className={`mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 ${pendente ? "opacity-60" : ""}`}>
         {fotos.map((f, i) => (
-          <li key={f.id} className={`overflow-hidden rounded-md border ${f.visivel ? "border-black/10" : "border-dashed border-black/20 opacity-50"}`}>
+          <li key={f.id} data-foto={f.id} className={`overflow-hidden rounded-md border ${arrastar === f.id ? "scale-95 ring-2 ring-ouro" : ""} ${f.visivel ? "border-black/10" : "border-dashed border-black/20 opacity-50"}`}>
             <div className="relative aspect-[4/3] bg-black/5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={f.src} alt={f.alt} loading="lazy" className="h-full w-full object-cover" />
+              <img src={f.src} alt={f.alt} loading="lazy" onClick={() => setZoom(f.id)} className="h-full w-full cursor-zoom-in object-cover" />
+              <button
+                type="button"
+                aria-label="Arrastar para mudar a ordem"
+                onPointerDown={(e) => inicioArrastar(e, f.id)}
+                onPointerMove={moverArrastar}
+                onPointerUp={fimArrastar}
+                onPointerCancel={fimArrastar}
+                className="absolute right-1 top-1 cursor-grab touch-none rounded bg-white/90 px-2 py-1 text-lg leading-none shadow active:cursor-grabbing"
+              >
+                ⠿
+              </button>
               <div className="absolute left-1 top-1 flex gap-1 text-[0.7rem] font-semibold">
                 {f.visivel && fotos.filter((x) => x.visivel)[0]?.id === f.id && <span className="rounded bg-ouro px-1.5 py-0.5 text-preto">Capa</span>}
                 {f.cartao && f.visivel && <span className="rounded bg-preto/70 px-1.5 py-0.5 text-white">Cartão</span>}
@@ -154,6 +207,56 @@ export default function FotosCasaGestao({ casa, nome, fotos }: { casa: string; n
           </li>
         ))}
       </ul>
+      {fotoZoom !== null && fotoZoom >= 0 && (
+        <Zoom
+          key={zoom}
+          fotos={fotos}
+          indice={fotoZoom}
+          mudar={(i) => setZoom(fotos[(i + fotos.length) % fotos.length].id)}
+          fechar={() => setZoom(null)}
+        />
+      )}
     </section>
+  );
+}
+
+/** Foto em grande, com zoom: tocar/clicar amplia (e arrasta-se para ver o resto), ← → mudam de foto. */
+function Zoom({ fotos, indice, mudar, fechar }: { fotos: FotoGestao[]; indice: number; mudar: (i: number) => void; fechar: () => void }) {
+  const [ampliado, setAmpliado] = useState(false);
+  const f = fotos[indice];
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") fechar();
+      if (e.key === "ArrowRight") mudar(indice + 1);
+      if (e.key === "ArrowLeft") mudar(indice - 1);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [indice, mudar, fechar]);
+  const btn = "rounded bg-white/15 px-3 py-2 text-lg font-semibold text-white hover:bg-white/30";
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/95" role="dialog" aria-modal="true">
+      <div className="flex items-center justify-between gap-2 p-2 text-sm text-white">
+        <span className="truncate">{indice + 1} / {fotos.length} · {f.alt || "(sem descrição)"}</span>
+        <div className="flex gap-1">
+          <button className={btn} onClick={() => setAmpliado((a) => !a)}>{ampliado ? "−" : "+"}</button>
+          <button className={btn} onClick={fechar} aria-label="Fechar">✕</button>
+        </div>
+      </div>
+      <div className="relative flex-1 overflow-auto">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={f.src}
+          alt={f.alt}
+          onClick={() => setAmpliado((a) => !a)}
+          className={ampliado ? "max-w-none cursor-zoom-out" : "mx-auto h-full w-full cursor-zoom-in object-contain"}
+          style={ampliado ? { width: "250%" } : undefined}
+        />
+      </div>
+      <div className="flex justify-between p-2">
+        <button className={btn} onClick={() => mudar(indice - 1)} aria-label="Foto anterior">←</button>
+        <button className={btn} onClick={() => mudar(indice + 1)} aria-label="Foto seguinte">→</button>
+      </div>
+    </div>
   );
 }

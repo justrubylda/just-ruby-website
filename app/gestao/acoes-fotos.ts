@@ -79,3 +79,12 @@ export async function apagarFotoAcao(id: number) {
   }
   publicar();
 }
+
+/** Grava a ordem nova (lista de ids pela ordem em que ficaram depois de arrastar). */
+export async function ordenarFotosAcao(casa: string, ids: number[]) {
+  await exigirSessao();
+  if (!casaValida(casa)) throw new Error("Casa inválida.");
+  const db = sql();
+  for (const [n, id] of ids.entries()) await db`update fotos_casa set ordem = ${n} where id = ${id} and casa = ${casa}`;
+  publicar();
+}
