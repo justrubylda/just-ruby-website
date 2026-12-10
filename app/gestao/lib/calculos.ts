@@ -66,7 +66,16 @@ export type Calculo = {
   ano: number | null;
   mes: number | null;
   faltaValor: boolean;
+  /** Plataforma que cobra comissão (Airbnb, Booking…) sem comissão registada: o total pode estar sem ela. */
+  faltaComissao: boolean;
 };
+
+/**
+ * Plataformas que cobram comissão ao anfitrião. Nestas, o "Total c/ IVA" a faturar é o que o
+ * hóspede pagou (= o que recebemos + a comissão). Uma fatura emitida só com o valor recebido
+ * fica errada (caso Iberia Blue, FR 2.1/90, 10/12/2026: "não pode voltar a acontecer").
+ */
+export const PLATAFORMAS_COM_COMISSAO = ["Airbnb", "Booking", "VRBO", "Homeway"];
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -112,6 +121,8 @@ export function calcular(r: Reserva, hoje = hojeISO()): Calculo {
     ano: r.checkin ? Number(r.checkin.slice(0, 4)) : null,
     mes: r.checkin ? Number(r.checkin.slice(5, 7)) : null,
     faltaValor: r.total == null && !r.cancelada,
+    faltaComissao:
+      !r.cancelada && PLATAFORMAS_COM_COMISSAO.includes(r.plataforma ?? "") && !((r.comissao ?? 0) > 0),
   };
 }
 

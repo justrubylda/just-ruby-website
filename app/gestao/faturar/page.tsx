@@ -42,7 +42,12 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
     .filter(({ r, c }) => c.estado === "Por faturar" && (ano === "Todos" || r.checkin?.slice(0, 4) === ano));
   const anos = [...new Set(todas.map((r) => r.checkin?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
   const soma = pendentes.reduce((s, x) => s + (x.r.total ?? 0), 0);
-  const prontas = pendentes.filter(({ r }) => r.pronta_faturar).length;
+  const prontas = pendentes.filter(({ r, c }) => r.pronta_faturar && !c.faltaComissao).length;
+  // já faturadas de plataformas com comissão, sem comissão registada: a fatura pode ter saído
+  // só com o valor recebido (erro da FR 2.1/90 Iberia Blue, 10/12/2026) — para rever uma a uma
+  const faturadasSemComissao = todas
+    .map((r) => ({ r, c: calcular(r, hoje) }))
+    .filter(({ c }) => c.estado === "Faturado" && c.faltaComissao);
   // dinheiro que entrou no banco e não está ligado a nenhuma reserva: pode ser uma estadia por faturar
   const entradasSoltas = (await listarMovimentos()).filter(
     (m) => m.montante > 0 && !m.reserva_id && (m.classe === "Por classificar" || CLASSES_RECEITA.includes(m.classe))
@@ -131,6 +136,27 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
           </div>
         </details>
       </section>
+      {faturadasSemComissao.length > 0 && (
+        <details className="mb-5 rounded-lg border border-[#8a2b1f]/40 bg-[#f6e0dd] p-4 text-sm text-[#8a2b1f]">
+          <summary className="cursor-pointer font-semibold">
+            Rever: {faturadasSemComissao.length} fatura(s) de Airbnb/Booking sem comissão registada na reserva
+          </summary>
+          <p className="mt-2">
+            Nestas reservas não há comissão: confirme na plataforma se o total faturado é o que o hóspede pagou (recebido +
+            comissão). Se faltar a comissão, a fatura tem de ser corrigida.
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            {faturadasSemComissao.map(({ r }) => (
+              <li key={r.id}>
+                <Link href={`/gestao/reservas/${r.id}?voltar=/gestao/faturar`} className="underline">
+                  {r.hospede || "—"}
+                </Link>{" "}
+                · {dataPT(r.checkin)} → {dataPT(r.checkout)} · {r.plataforma} · {eur(r.total)} · {r.fatura}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {pendentes.length === 0 && <p className="text-cinza">Nada por faturar. 🎉</p>}
       <ul className="space-y-4">
         {pendentes.map(({ r, c }) => {
@@ -157,6 +183,12 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
                   Pré-visualizar fatura (PDF) ↗
                 </Link>
               </div>
+              {c.faltaComissao && (
+                <div className="mt-3 rounded-md bg-[#f6e0dd] p-3 text-sm font-semibold text-[#8a2b1f]">
+                  Falta a comissão do {r.plataforma}. O total a faturar é o que o hóspede pagou (recebido + comissão): preencha a
+                  comissão e confirme o total na reserva antes de faturar.
+                </div>
+              )}
               {jaEmitidas.length > 0 && (
                 <div className="mt-3 rounded-md bg-[#f6e0dd] p-3 text-sm text-[#8a2b1f]">
                   <p className="font-semibold">Atenção: pode já estar faturada no CentralGest</p>
@@ -193,7 +225,7 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
                 <CampoCG rotulo="Total a confirmar" valor={eur(r.total)} forte />
               </dl>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                {r.pronta_faturar ? (
+                {r.pronta_faturar && !c.faltaComissao ? (
                   <>
                     <span className="inline-block rounded-full bg-[#e3f1e5] px-2.5 py-0.5 text-xs font-semibold text-[#1f5f2b]">
                       Pronta para faturar · a tarefa diária emite sozinha
@@ -208,7 +240,7 @@ export default async function Faturar({ searchParams }: { searchParams: Promise<
                   <form action={confirmarFaturaAcao}>
                     <input type="hidden" name="id" value={r.id} />
                     <input type="hidden" name="pronta" value="1" />
-                    <button className={botao} disabled={c.faltaValor || !(r.hospede ?? "").trim()}>
+                    <button className={botao} disabled={c.faltaValor || c.faltaComissao || !(r.hospede ?? "").trim()}>
                       Confirmar para faturar
                     </button>
                   </form>

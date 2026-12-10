@@ -324,6 +324,12 @@ export default function FormReserva({
           {erro}
         </p>
       )}
+      {c.faltaComissao && (
+        <p role="alert" className="rounded-md bg-[#f6e0dd] p-3 text-sm font-semibold text-[#8a2b1f]">
+          {r.plataforma}: falta a comissão. O total c/ IVA tem de ser o que o hóspede pagou (o que recebemos + a comissão da
+          plataforma); sem comissão esta reserva não pode ser confirmada para faturar.
+        </p>
+      )}
       {duplicados && duplicados.length > 0 && (
         <div role="alert" className="space-y-3 rounded-lg border border-[#8a2b1f] bg-[#f6e0dd] p-4 text-sm">
           <p className="font-semibold text-[#8a2b1f]">

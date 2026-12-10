@@ -6,10 +6,11 @@ import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { AL_DO_SLUG, apagarBloqueio, criarBloqueio } from "./lib/calendario";
 import { garantirTabelas, sql, temBaseDados } from "./lib/db";
+import { calcular } from "./lib/calculos";
 import { apagarPeriodo, criarPeriodo, guardarComissoes, guardarLimpeza, guardarPrecosCasa } from "./lib/precos";
 import { lerFicheiro } from "./lib/ficheiros";
 import { importarFolhas, numero } from "./lib/importar";
-import { apagarReserva, atualizarReserva, bloqueiosNasDatas, criarReserva, reservasDuplicadas, type Duplicado, listarAlojamentos, listarReservas, type NovaReserva } from "./lib/reservas";
+import { apagarReserva, atualizarReserva, bloqueiosNasDatas, obterReserva, criarReserva, reservasDuplicadas, type Duplicado, listarAlojamentos, listarReservas, type NovaReserva } from "./lib/reservas";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import { confirmarAtivar, digitalCerta, opcoesAtivar, opcoesConfirmar, removerAparelho } from "./lib/digital";
 import {
@@ -267,7 +268,14 @@ export async function confirmarFaturaAcao(f: FormData) {
   await exigirSessao();
   const id = num(f, "id");
   const pronta = f.get("pronta") === "1";
-  if (id) await atualizarReserva(id, { pronta_faturar: pronta });
+  if (!id) return;
+  if (pronta) {
+    // Nunca confirmar uma fatura de plataforma (Airbnb, Booking…) sem a comissão registada:
+    // o total tem de ser o que o hóspede pagou, não o que recebemos (erro da FR 2.1/90, 10/12/2026).
+    const r = await obterReserva(id);
+    if (!r || calcular(r).faltaComissao || r.total == null) return;
+  }
+  await atualizarReserva(id, { pronta_faturar: pronta });
   revalidatePath("/gestao", "layout");
 }
 
