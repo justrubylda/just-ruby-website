@@ -27,9 +27,26 @@ export async function tokenDaReserva(id: number): Promise<string | null> {
   return g ? String(g.estadia_token) : null;
 }
 
-/** Reserva a que pertence o link (nunca devolve reservas canceladas). */
+/** Código de confirmação do Airbnb (ex.: HMAY23FH4D) — o que a mensagem automática do Airbnb põe no link. */
+export const CODIGO_AIRBNB = /^HM[A-Z0-9]{8}$/i;
+
+/**
+ * Reserva a que pertence o link (nunca devolve reservas canceladas). Aceita o código secreto
+ * do site ou o código de confirmação do Airbnb (/estadia/HMXXXXXXXX), para o link poder seguir
+ * sozinho nas mensagens automáticas do Airbnb. As reservas do Airbnb entram no site com o código
+ * pela sincronização do calendário (todas as manhãs) e pelos emails de reserva.
+ */
 export async function reservaDoToken(token: string): Promise<Reserva | null> {
-  if (!FORMATO_TOKEN.test(token) || !temBaseDados()) return null;
+  if (!temBaseDados()) return null;
+  if (CODIGO_AIRBNB.test(token)) {
+    await garantirTabelas();
+    const [r] = await sql()`select * from reservas
+      where upper(cod_reserva) = ${token.toUpperCase()} and not cancelada
+        and al in ('Kingdom of Stone', 'Nosso Cantinho')
+      order by (total is not null) desc, id limit 1`;
+    return (r as unknown as Reserva) ?? null;
+  }
+  if (!FORMATO_TOKEN.test(token)) return null;
   await garantirTabelas();
   const [r] = await sql()`select * from reservas where estadia_token = ${token} and not cancelada`;
   return (r as unknown as Reserva) ?? null;

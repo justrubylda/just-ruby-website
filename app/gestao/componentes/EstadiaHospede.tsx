@@ -1,7 +1,7 @@
 import { apagarCheckinAcao, marcarSibaAcao } from "../acoes-estadia";
 import type { Reserva } from "../lib/calculos";
 import { slugDoAl } from "../lib/calendario";
-import { hojeLisboa, obterCheckin, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
+import { CODIGO_AIRBNB, hojeLisboa, obterCheckin, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
 import { site } from "@/app/site";
 import Copiar from "./Copiar";
 
@@ -12,6 +12,32 @@ const dataPT = (v: string | Date | null | undefined) => {
 };
 
 export const linkEstadia = (token: string) => `${site.url}/estadia/${token}`;
+
+/** Texto para as mensagens automáticas do Airbnb; [código] = atalho "Código de confirmação" do Airbnb. */
+export const MENSAGEM_AIRBNB = {
+  pt: [
+    "Olá [nome próprio do hóspede]!",
+    "",
+    "Obrigado pela reserva. Nesta página tem tudo para a sua estadia: como chegar, como entrar e o check-in online, que é obrigatório por lei e demora cerca de 3 minutos:",
+    `${site.url}/estadia/[código de confirmação]`,
+    "",
+    "O código do cofre aparece nessa página no dia da chegada, depois de feito o check-in.",
+    "",
+    "Até breve,",
+    "Bruno & Rúbia",
+  ].join("\n"),
+  en: [
+    "Hello [guest first name]!",
+    "",
+    "Thank you for your booking. This page has everything for your stay: how to get there, how to get in and the online check-in, which is required by Portuguese law and takes about 3 minutes:",
+    `${site.url}/estadia/[confirmation code]`,
+    "",
+    "The key safe code appears on that page on arrival day, once check-in is done.",
+    "",
+    "See you soon,",
+    "Bruno & Rúbia",
+  ].join("\n"),
+};
 
 export function mensagensEstadia(r: Reserva, link: string) {
   const nome = (r.hospede ?? "").trim().split(/\s+/)[0];
@@ -131,6 +157,12 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
       </div>
       <p className="mt-2 break-all font-mono text-sm">{link}</p>
       <p className="mt-1 text-xs text-cinza">Secreto, só desta reserva. O código do cofre aparece no dia da chegada e depois de feito o check-in.</p>
+      {r.cod_reserva && CODIGO_AIRBNB.test(r.cod_reserva) && (
+        <p className="mt-1 text-xs text-cinza">
+          Também abre com o código do Airbnb (é o link que segue na mensagem automática do Airbnb):{" "}
+          <span className="font-mono">{linkEstadia(r.cod_reserva.toUpperCase())}</span>
+        </p>
+      )}
 
       <div className="mt-4 border-t border-black/5 pt-4">
         <p className="text-xs font-semibold uppercase tracking-wider text-cinza">Check-in online</p>

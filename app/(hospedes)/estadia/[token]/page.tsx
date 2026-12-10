@@ -8,7 +8,7 @@ import { LinguaProvider, SeletorLingua } from "@/app/components/guia/Lingua";
 import T, { l } from "@/app/components/guia/T";
 import { anfitrioes, getGuia, type L } from "@/app/guias";
 import { slugDoAl, wifiDaCasa } from "@/app/gestao/lib/calendario";
-import { cofreDaCasa, hojeLisboa, obterCheckin, reservaDoToken } from "@/app/gestao/lib/estadia";
+import { CODIGO_AIRBNB, cofreDaCasa, hojeLisboa, obterCheckin, reservaDoToken } from "@/app/gestao/lib/estadia";
 import { getCasa, site } from "@/app/site";
 
 // Página da estadia de UMA reserva: /estadia/<código secreto>.
@@ -103,12 +103,51 @@ const H2 = ({ id, t }: { id: string; t: L }) => (
   </h2>
 );
 
+// Link do Airbnb com o código de uma reserva que ainda não chegou ao site (a sincronização
+// do calendário corre de manhã): em vez de "página não encontrada", pede para voltar mais tarde.
+function AindaNao() {
+  const t = l(
+    "Estamos a preparar a página da sua reserva. Volte a abrir este link daqui a algumas horas. Se precisar de alguma coisa entretanto, fale connosco.",
+    "We are preparing the page for your booking. Please open this link again in a few hours. If you need anything in the meantime, get in touch.",
+    "Estamos preparando la página de su reserva. Vuelva a abrir este enlace dentro de unas horas. Si necesita algo mientras tanto, hable con nosotros.",
+    "Nous préparons la page de votre réservation. Rouvrez ce lien dans quelques heures. Pour toute question d’ici là, contactez-nous.",
+  );
+  return (
+    <LinguaProvider>
+      <header className="border-b border-ouro/40 bg-preto text-white">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-5 py-3">
+          <Image src="/logo-just-ruby.png" alt={site.nome} width={748} height={294} loading="eager" className="h-9 w-auto" />
+          <SeletorLingua />
+        </div>
+      </header>
+      <main className="mx-auto max-w-3xl flex-1 px-5 py-16">
+        <h1 className="text-4xl">
+          <T t={S.titulo} />
+        </h1>
+        <p className="mt-6 text-lg">
+          <T t={t} />
+        </p>
+        <p className="mt-6 font-display text-2xl tabular-nums">{anfitrioes.telefoneVisivel}</p>
+        <a
+          href={`https://wa.me/${anfitrioes.telefone}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 inline-block rounded-sm bg-[#1f7a4a] px-5 py-3 font-semibold text-white hover:bg-[#186139]"
+        >
+          WhatsApp
+        </a>
+      </main>
+    </LinguaProvider>
+  );
+}
+
 export default async function EstadiaPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const r = await reservaDoToken(token);
   const slug = r?.al ? slugDoAl(r.al) : null;
   const guia = slug ? getGuia(slug) : undefined;
   const casa = slug ? getCasa(slug) : undefined;
+  if ((!r || !r.checkin || !r.checkout || !guia || !casa) && CODIGO_AIRBNB.test(token)) return <AindaNao />;
   if (!r || !r.checkin || !r.checkout || !guia || !casa) notFound();
 
   const [checkin, wifi, cofre] = await Promise.all([obterCheckin(r.id), wifiDaCasa(guia.slug), cofreDaCasa(r.al!)]);

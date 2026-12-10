@@ -3,7 +3,7 @@ import { exigirSessao } from "../lib/acesso";
 import { temBaseDados } from "../lib/db";
 import { hojeLisboa, listarEstadias, prazoSiba, precisaSiba, tokenDaReserva } from "../lib/estadia";
 import Copiar from "../componentes/Copiar";
-import { EstadoSiba, TabelaHospedes, linkEstadia } from "../componentes/EstadiaHospede";
+import { EstadoSiba, MENSAGEM_AIRBNB, TabelaHospedes, linkEstadia } from "../componentes/EstadiaHospede";
 import { SemBaseDados, Titulo, botaoSec, cartao } from "../componentes/ui";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +41,25 @@ export default async function Checkins() {
           Abrir o portal SIBA
         </a>
       </div>
+
+      <details className={`${cartao} mb-5`}>
+        <summary className="cursor-pointer font-semibold">Mensagem automática do Airbnb (envia o link sozinha a cada reserva)</summary>
+        <p className="mt-2 text-sm text-cinza">
+          No Airbnb: Mensagens → Mensagens programadas → Nova mensagem, nas duas casas, enviada na confirmação da reserva (e, se quiser, outra 2 dias
+          antes da chegada). No sítio de [código de confirmação] e [nome próprio do hóspede], inserir os atalhos do Airbnb com esses nomes.
+        </p>
+        <div className="mt-3 grid gap-3 md:grid-cols-2">
+          {(["pt", "en"] as const).map((k) => (
+            <div key={k}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-cinza">{k === "pt" ? "Português" : "Inglês"}</span>
+                <Copiar texto={MENSAGEM_AIRBNB[k]} rotulo="Copiar" />
+              </div>
+              <pre className="mt-2 whitespace-pre-wrap rounded-md bg-pedra/60 p-3 font-sans text-sm">{MENSAGEM_AIRBNB[k]}</pre>
+            </div>
+          ))}
+        </div>
+      </details>
 
       {!linhas.length && <p className={cartao}>Não há reservas a partir de {dataPT(d.toISOString().slice(0, 10))}.</p>}
 
