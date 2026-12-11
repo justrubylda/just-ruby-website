@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
 import { camposDaFatura, textoDoFicheiro } from "./lib/extrairFatura";
-import { lerQrDeImagem } from "./lib/qrFatura";
+import { lerQrDeImagem, lerQrDePdf } from "./lib/qrFatura";
 import { lerFicheiro } from "./lib/ficheiros";
 import { numero } from "./lib/importar";
 import { listarAlojamentos } from "./lib/reservas";
@@ -96,14 +96,18 @@ async function camposDoFicheiroCarregado(caminho: string) {
     const campos = camposDaFatura(await textoDoFicheiro(bytes, tipo));
     // O QR da AT é a fonte mais fiável (data, nº, NIF e total já estruturados): quando existe,
     // prevalece sobre o que se tenha lido do texto. Só se usam os campos que o QR trouxe.
-    const qr = lerQrDeImagem(bytes, tipo);
-    if (!qr) return campos;
+    const qr = tipo === "application/pdf" ? await lerQrDePdf(bytes) : lerQrDeImagem(bytes, tipo);
+    if (!qr) return { ...campos, iva: null, notasIva: null };
     return {
       ...campos,
       ...(qr.data ? { data: qr.data } : {}),
       ...(qr.documento ? { documento: qr.documento } : {}),
       ...(qr.nif_fornecedor ? { nif_fornecedor: qr.nif_fornecedor } : {}),
       ...(qr.total != null ? { total: qr.total } : {}),
+      iva: qr.iva,
+      notasIva: qr.ivaPorTaxa.length
+        ? "IVA do QR: " + qr.ivaPorTaxa.map((t) => `${t.taxa} base ${t.base.toFixed(2)} / IVA ${t.iva.toFixed(2)}`).join("; ")
+        : null,
     };
   } catch {
     return null;
@@ -158,13 +162,14 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
       fornecedor: campos?.fornecedor ?? undefined,
       nif_fornecedor: campos?.nif_fornecedor ?? undefined,
       documento: campos?.documento ?? undefined,
+      iva: campos?.iva ?? undefined,
       categoria: campos?.categoria ?? undefined,
       cidade: campos?.cidade ?? undefined,
       pago_por: "Empresa",
       estado: "Pendente",
       nif_cliente: NIF_EMPRESA,
       ficheiro: `blob:${item.caminho}`,
-      notas: item.nome ? `Ficheiro enviado do site: ${item.nome}` : null,
+      notas: [item.nome ? `Ficheiro enviado do site: ${item.nome}` : null, campos?.notasIva].filter(Boolean).join("\n") || null,
       origem: "upload",
     });
     criadas++;
