@@ -582,7 +582,7 @@ function lerMovimentosDaFolha(f: Folha, casas: string[], origem: string): NovoMo
 }
 
 /** Lê despesas de uma folha (lista de faturas da folha de acerto ou linhas coladas). */
-function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | null {
+export function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | null {
   const cab = acharCabecalho(
     f,
     { fornecedor: /fornecedor|entidade|emitente|comerciante|^empresa$/, total: /^total|^valor|^montante/ },
@@ -594,6 +594,7 @@ function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | null {
       iva: /^iva/,
       base: /^base|incidencia|s iva|sem iva/,
       casa: /^casa|alojamento|^al$/,
+      tipoDoc: /^tipo$|^tipo (de )?doc/,
       categoria: /categoria|^tipo/,
       estado: /^estado|situacao/,
       pagoPor: /pago por|pagador|quem pagou|meio de pagamento/,
@@ -606,26 +607,52 @@ function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | null {
   );
   if (!cab) return null;
   const { linha, col } = cab;
+  const cabTxt = (k: string) => (col[k] != null ? chaveCab((f.linhas[linha] ?? [])[col[k]]) : "");
+  // CSV exportado do e-Fatura (Portal das Finanças > e-Fatura > Adquirente > Consultar faturas)
+  const docComAtcud = /atcud/.test(cabTxt("documento"));
   const lista: NovaDespesa[] = [];
   for (const l of f.linhas.slice(linha + 1)) {
-    const fornecedor = txt(l[col.fornecedor]);
-    const total = numDe(l[col.total]);
-    if (!fornecedor || total == null || total === 0 || /^total/i.test(fornecedor)) continue;
     const g = (k: string) => (col[k] != null ? txt(l[col[k]]) : "");
+    let fornecedor = txt(l[col.fornecedor]);
+    let nifFornecedor = g("nifFornecedor").replace(/\D/g, "");
+    // e-Fatura: "Emitente" vem como "500829993 - PINGO DOCE ..."
+    const m = fornecedor.match(/^(\d{9})\s*-\s*(.+)$/);
+    if (m) {
+      fornecedor = m[2].trim();
+      if (!nifFornecedor) nifFornecedor = m[1];
+    }
+    let total = numDe(l[col.total]);
+    if (!fornecedor || total == null || total === 0 || /^total/i.test(fornecedor)) continue;
+    const situacao = normalizar(g("estado"));
+    if (/ANULAD/.test(situacao)) continue; // documentos anulados no e-Fatura não são despesa
+    // "Tipo" do e-Fatura é o tipo de documento (Fatura, Fatura-recibo, Nota de crédito…), não a categoria
+    const tipoDoc = normalizar(g("tipoDoc"));
+    const eTipoDocumento = /FATURA|RECIBO|NOTA DE (CREDITO|DEBITO)|SIMPLIFICADA|^FT$|^FR$|^FS$|^NC$|^ND$/.test(tipoDoc);
+    const notaCredito = /NOTA DE CREDITO|^NC$/.test(tipoDoc);
+    let base = col.base != null ? numDe(l[col.base]) : null;
+    let iva = col.iva != null ? numDe(l[col.iva]) : null;
+    if (notaCredito && total > 0) {
+      total = -total;
+      if (base != null) base = -Math.abs(base);
+      if (iva != null) iva = -Math.abs(iva);
+    }
+    const categoriaTxt = g("categoria") || (eTipoDocumento ? "" : g("tipoDoc"));
+    let documento = /sem n/i.test(g("documento")) ? "" : g("documento");
+    if (docComAtcud) documento = documento.replace(/\s+\/\s+\S+$/, "").trim(); // tira o ATCUD do fim
     const estado = estadoDeTexto(g("estado"));
     const pagoPor = normalizar(g("pagoPor"));
     const nifCliente = g("nifCliente").replace(/\D/g, "") || null;
     lista.push({
       data: col.data != null ? dataDe(l[col.data]) : null,
       fornecedor,
-      nif_fornecedor: g("nifFornecedor").replace(/\D/g, "") || null,
-      documento: /sem n/i.test(g("documento")) ? null : g("documento") || null,
+      nif_fornecedor: nifFornecedor || null,
+      documento: documento || null,
       nif_cliente: nifCliente ?? NIF_EMPRESA,
       casa: casaDeTexto(g("casa"), casas),
       categoria:
-        categoriaDeTexto(g("categoria")) ?? categoriaDeTexto(`${fornecedor} ${g("descricao")}`) ?? (g("categoria") || null),
-      base: col.base != null ? numDe(l[col.base]) : null,
-      iva: col.iva != null ? numDe(l[col.iva]) : null,
+        categoriaDeTexto(categoriaTxt) ?? categoriaDeTexto(`${fornecedor} ${g("descricao")}`) ?? (categoriaTxt || null),
+      base,
+      iva,
       total: r2(total), // negativo = nota de crédito
       pago_por: /RUBIA/.test(pagoPor)
         ? "Rúbia"
@@ -642,13 +669,25 @@ function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | null {
   return lista;
 }
 
-export type RelatorioContas = { ok: boolean; titulo: string; linhas: string[] };
+export type RelatorioContas = {
+  ok: boolean;
+  titulo: string;
+  linhas: string[];
+  /** Período das faturas de despesa lidas (datas ISO), para guardar o ficheiro original com esse nome. */
+  periodo?: { de: string; ate: string } | null;
+  /** Quantas faturas de despesa foram lidas do ficheiro. */
+  faturas?: number;
+};
+
+const dataPt = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Importa um ficheiro: extrato do banco, lista de faturas, ou a folha de acerto (as duas coisas). */
 export async function importarContas(folhas: Folha[], casas: string[], origem: string): Promise<RelatorioContas> {
   await garantirRegras();
   const linhas: string[] = [];
   let algum = false;
+  let periodo: { de: string; ate: string } | null = null;
+  let faturas = 0;
   for (const f of folhas) {
     // folha de faturas ou de movimentos? pelo nome da folha; sem pistas, pelo saldo/débito do extrato
     const nome = normalizar(f.nome);
@@ -669,7 +708,16 @@ export async function importarContas(folhas: Folha[], casas: string[], origem: s
     const desp = lerDespesasDaFolha(f, casas);
     if (desp?.length) {
       const r = await importarDespesasLote(desp, origem);
-      linhas.push(`${f.nome}: ${desp.length} fatura(s) de despesa — ${r.novas} nova(s), ${r.existentes} já estavam.`);
+      const comData = desp.map((d) => d.data).filter((d): d is string => Boolean(d)).sort();
+      let per = "";
+      if (comData.length) {
+        const de = comData[0], ate = comData[comData.length - 1];
+        const antes = periodo as { de: string; ate: string } | null;
+        periodo = { de: antes && antes.de < de ? antes.de : de, ate: antes && antes.ate > ate ? antes.ate : ate };
+        per = ` de ${dataPt(de)} a ${dataPt(ate)}`;
+      }
+      faturas += desp.length;
+      linhas.push(`${f.nome}: ${desp.length} fatura(s) de despesa${per} — ${r.novas} nova(s), ${r.existentes} já estavam.`);
       algum = true;
     }
   }
@@ -681,8 +729,9 @@ export async function importarContas(folhas: Folha[], casas: string[], origem: s
     };
   const classificados = await classificar();
   const c = await conciliarContas();
+  if (periodo) linhas.unshift(`Período das faturas: ${dataPt(periodo.de)} a ${dataPt(periodo.ate)}.`);
   linhas.push(`${classificados} movimento(s) classificados pelas regras.`, ...c.linhas);
-  return { ok: true, titulo: "Importado.", linhas };
+  return { ok: true, titulo: "Importado.", linhas, periodo, faturas };
 }
 
 /** Linhas coladas (separadas por tabulações ou ponto e vírgula), com cabeçalho. */

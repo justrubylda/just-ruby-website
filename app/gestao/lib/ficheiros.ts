@@ -203,7 +203,11 @@ export function lerFicheiro(buf: Buffer): Folha[] {
     throw new Error("Este é um .xls antigo. Abra-o e guarde como .xlsx ou .csv, e volte a carregar.");
   let texto: string;
   if (buf[0] === 0xff && buf[1] === 0xfe) texto = buf.subarray(2).toString("utf16le");
-  else texto = buf.toString("utf8");
+  else {
+    texto = buf.toString("utf8");
+    // CSV do e-Fatura (e outros do Windows) pode vir em Latin-1: sem acentos válidos em UTF-8, lê como Latin-1
+    if (texto.includes("\uFFFD")) texto = buf.toString("latin1");
+  }
   folhas = /<table\b/i.test(texto) ? [lerHtml(texto)] : [lerCsv(texto)];
   }
   let linhas = 0, celulas = 0;

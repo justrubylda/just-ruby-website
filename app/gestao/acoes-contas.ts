@@ -1,6 +1,6 @@
 "use server";
 
-import { del, get } from "@vercel/blob";
+import { del, get, put } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
@@ -49,7 +49,20 @@ export async function importarContasAcao(_: RelatorioContas | null, f: FormData)
     const colado = String(f.get("colado") ?? "").trim();
     let r: RelatorioContas;
     if (ficheiro instanceof File && ficheiro.size > 0) {
-      r = await importarContas(lerFicheiro(Buffer.from(await ficheiro.arrayBuffer())), casas, ficheiro.name);
+      const buf = Buffer.from(await ficheiro.arrayBuffer());
+      r = await importarContas(lerFicheiro(buf), casas, ficheiro.name);
+      // guarda o ficheiro original (ex.: o CSV exportado do e-Fatura), com o período no nome
+      if (r.ok && r.faturas) {
+        try {
+          const per = r.periodo ? `${r.periodo.de}_a_${r.periodo.ate}` : new Date().toISOString().slice(0, 10);
+          const nome = ficheiro.name.replace(/[^\w.\-]+/g, "_").slice(-80) || "faturas.csv";
+          const caminho = `importacoes-faturas/${per}_${nome}`;
+          await put(caminho, buf, { access: "private", addRandomSuffix: true, contentType: ficheiro.type || undefined });
+          r.linhas.push(`Ficheiro guardado (${r.periodo ? `período ${r.periodo.de.split("-").reverse().join("/")} a ${r.periodo.ate.split("-").reverse().join("/")}` : "sem datas"}) — está na lista "Ficheiros importados" desta página.`);
+        } catch (e) {
+          r.linhas.push(`Atenção: as faturas foram importadas, mas o ficheiro não ficou guardado (${(e as Error).message}).`);
+        }
+      }
     } else if (colado) {
       r = await importarContas([folhaDeTexto(colado)], casas, "colado");
     } else return { ok: false, titulo: "Escolha um ficheiro ou cole as linhas.", linhas: [] };

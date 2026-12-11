@@ -7,7 +7,7 @@ import { temSessao } from "@/app/gestao/lib/acesso";
 // aqui, nunca pela URL direta do Blob.
 // Com ?download=1 força o descarregamento (Content-Disposition: attachment) em vez de
 // abrir no browser.
-const PREFIXOS_PERMITIDOS = ["faturas-despesas/", "faturas-cg/"];
+const PREFIXOS_PERMITIDOS = ["faturas-despesas/", "faturas-cg/", "importacoes-faturas/"];
 
 export async function GET(request: Request) {
   if (!(await temSessao())) return new Response("Não autorizado", { status: 401 });

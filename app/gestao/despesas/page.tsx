@@ -1,3 +1,4 @@
+import { list } from "@vercel/blob";
 import Link from "next/link";
 import { atribuirCasaAcao, marcarAtDespesaAcao, marcarFechoMesAcao, marcarPorReporAcao } from "../acoes-contas";
 import { exigirSessao } from "../lib/acesso";
@@ -42,12 +43,28 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
   const hoje = hojeISO();
-  const [todas, als, movs, fechos] = await Promise.all([
+  const [todas, als, movs, fechos, importados] = await Promise.all([
     listarDespesas(),
     listarAlojamentos(),
     listarMovimentos(),
     listarFechoMeses(),
+    list({ prefix: "importacoes-faturas/", limit: 200 })
+      .then((r) => r.blobs)
+      .catch(() => []),
   ]);
+  const ficheirosImportados = importados
+    .map((b) => {
+      const nome = b.pathname.split("/").pop() ?? b.pathname;
+      const m = nome.match(/^(\d{4}-\d{2}-\d{2})_a_(\d{4}-\d{2}-\d{2})_(.+)$/);
+      return {
+        caminho: b.pathname,
+        de: m?.[1] ?? null,
+        ate: m?.[2] ?? null,
+        nome: (m?.[3] ?? nome).replace(/-[A-Za-z0-9]{20,}(\.[a-z0-9]+)$/i, "$1"),
+        enviado: new Date(b.uploadedAt).toISOString().slice(0, 10),
+      };
+    })
+    .sort((a, b) => (b.ate ?? "").localeCompare(a.ate ?? "") || b.enviado.localeCompare(a.enviado));
   const anos = [...new Set(todas.map((d) => d.data?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
   if (!anos.includes(hoje.slice(0, 4))) anos.unshift(hoje.slice(0, 4));
   const ano = sp.ano ?? hoje.slice(0, 4);
@@ -356,6 +373,11 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
       <section className={cartao}>
         <h2 className="font-display text-xl">Importar faturas</h2>
         <p className="mt-1 text-sm text-cinza">
+          <strong>Faturas da AT:</strong> no e-Fatura (Adquirente → Consultar faturas), filtre o período, exporte o ficheiro e carregue-o
+          aqui tal como sai. O site lê o NIF e o nome do emitente, o nº (sem o ATCUD), as notas de crédito e ignora as anuladas; no fim
+          diz o período das faturas e guarda o ficheiro em &quot;Ficheiros importados&quot;.
+        </p>
+        <p className="mt-1 text-sm text-cinza">
           A folha de acerto (Acerto_Particular_Empresa_JustRuby.xlsx) traz as faturas e o extrato classificado de uma vez. Também
           serve qualquer lista com as colunas Fornecedor e Total (e, se houver, Data, Nº, NIF, IVA, Casa, Categoria, Estado). Nada é
           duplicado: a mesma fatura (fornecedor + nº) só completa o que faltar.
@@ -365,6 +387,31 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
             rotuloFicheiro="Ficheiro (.xlsx ou .csv)"
             dicaColar={"Data\tFornecedor\tNIF fornecedor\tNº documento\tNIF cliente\tTotal\tIVA\tCasa\tCategoria\tFicheiro\n15/08/2026\tPingo Doce\t500829993\tFS 1/123\t518785483\t42,10\t3,20\tKingdom of Stone\tConsumíveis e supermercado\t08_Faturas Despesas Ago26/pingo.pdf"}
           />
+        </div>
+        <div className="mt-5">
+          <h3 className="font-semibold">Ficheiros importados</h3>
+          {ficheirosImportados.length === 0 ? (
+            <p className="mt-1 text-sm text-cinza">Ainda nenhum ficheiro guardado.</p>
+          ) : (
+            <ul className="mt-1 divide-y divide-black/5 text-sm">
+              {ficheirosImportados.map((fi) => (
+                <li key={fi.caminho} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div>
+                    <div className="font-medium">{fi.de && fi.ate ? `${dataPT(fi.de)} a ${dataPT(fi.ate)}` : "Período desconhecido"}</div>
+                    <div className="text-xs text-cinza">
+                      {fi.nome} · carregado a {dataPT(fi.enviado)}
+                    </div>
+                  </div>
+                  <a
+                    href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(fi.caminho)}&download=1`}
+                    className="rounded border border-black/15 px-2 py-1 text-xs font-semibold hover:border-black/40"
+                  >
+                    Descarregar
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
     </div>
