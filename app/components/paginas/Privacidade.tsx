@@ -15,7 +15,7 @@ const TEXTOS = {
     paraTexto:
       "Para responder ao seu pedido e, se reservar, para gerir a estadia e cumprir as obrigações legais do alojamento local, como a comunicação de hóspedes às autoridades e a faturação. Não vendemos nem partilhamos os seus dados para publicidade.",
     cookies: "Cookies",
-    cookiesTexto: "O site não usa cookies de publicidade nem de análise.",
+    cookiesTexto: "O site não usa cookies de publicidade nem de análise. Contamos as visitas de forma anónima (página vista, site de onde veio, tipo de aparelho e país), sem cookies e sem guardar o endereço IP.",
     direitos: "Os seus direitos",
     direitosTexto:
       "Pode pedir para consultar, corrigir ou apagar os seus dados a qualquer momento, através do email acima. Se considerar que os seus dados não foram bem tratados, pode apresentar queixa à Comissão Nacional de Proteção de Dados (CNPD).",
@@ -31,7 +31,7 @@ const TEXTOS = {
     paraTexto:
       "To answer your request and, if you book, to manage your stay and meet the legal obligations of local accommodation in Portugal, such as registering guests with the authorities and invoicing. We do not sell or share your data for advertising.",
     cookies: "Cookies",
-    cookiesTexto: "This site does not use advertising or analytics cookies.",
+    cookiesTexto: "This site does not use advertising or analytics cookies. We count visits anonymously (page viewed, referring site, device type and country), without cookies and without storing your IP address.",
     direitos: "Your rights",
     direitosTexto:
       "You can ask to see, correct or delete your data at any time, using the email address above. If you believe your data has not been handled properly, you can complain to the Portuguese data protection authority (CNPD, Comissão Nacional de Proteção de Dados).",
@@ -47,7 +47,7 @@ const TEXTOS = {
     paraTexto:
       "Para responder a su solicitud y, si reserva, para gestionar la estancia y cumplir las obligaciones legales del alojamiento local en Portugal, como la comunicación de huéspedes a las autoridades y la facturación. No vendemos ni compartimos sus datos con fines publicitarios.",
     cookies: "Cookies",
-    cookiesTexto: "Este sitio no utiliza cookies de publicidad ni de análisis.",
+    cookiesTexto: "Este sitio no utiliza cookies de publicidad ni de análisis. Contamos las visitas de forma anónima (página vista, sitio de procedencia, tipo de dispositivo y país), sin cookies y sin guardar la dirección IP.",
     direitos: "Sus derechos",
     direitosTexto:
       "Puede pedir consultar, corregir o borrar sus datos en cualquier momento, escribiendo al email indicado arriba. Si considera que sus datos no se han tratado correctamente, puede presentar una reclamación ante la autoridad portuguesa de protección de datos (CNPD, Comissão Nacional de Proteção de Dados).",
@@ -63,7 +63,7 @@ const TEXTOS = {
     paraTexto:
       "À répondre à votre demande et, si vous réservez, à gérer votre séjour et à respecter les obligations légales de l'hébergement local au Portugal, comme la déclaration des voyageurs aux autorités et la facturation. Nous ne vendons ni ne partageons vos données à des fins publicitaires.",
     cookies: "Cookies",
-    cookiesTexto: "Ce site n'utilise ni cookies publicitaires ni cookies de mesure d'audience.",
+    cookiesTexto: "Ce site n'utilise ni cookies publicitaires ni cookies de mesure d'audience. Nous comptons les visites de façon anonyme (page consultée, site de provenance, type d'appareil et pays), sans cookies et sans conserver l'adresse IP.",
     direitos: "Vos droits",
     direitosTexto:
       "Vous pouvez demander à consulter, corriger ou supprimer vos données à tout moment, à l'adresse e-mail ci-dessus. Si vous estimez que vos données n'ont pas été traitées correctement, vous pouvez adresser une réclamation à l'autorité portugaise de protection des données (CNPD, Comissão Nacional de Proteção de Dados).",

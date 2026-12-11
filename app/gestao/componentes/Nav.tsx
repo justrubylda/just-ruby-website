@@ -16,6 +16,7 @@ const ITENS = [
   { href: "/gestao/recebimentos", label: "Recebimentos" },
   { href: "/gestao/resumo", label: "Resumo" },
   { href: "/gestao/deslocacoes", label: "Deslocações" },
+  { href: "/gestao/visitas", label: "Visitas ao site" },
   { href: "/gestao/pedidos", label: "Pedidos do site" },
   { href: "/gestao/importar", label: "Importar" },
   { href: "/gestao/fotos", label: "Fotos" },

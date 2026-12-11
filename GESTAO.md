@@ -210,6 +210,12 @@ do Blob.
 - Código: `app/gestao/lib/contas.ts` (tabelas `despesas`, `movimentos`, `regras_banco`; leitura, regras,
   conferência), `lib/contas-comum.ts`, `acoes-contas.ts`.
 
+## Visitas ao site (/gestao/visitas)
+- O site conta as visitas sozinho, de forma anónima: sem cookies e sem guardar o IP (`app/components/ContadorVisitas.tsx` → `app/api/visita/route.ts`, tabela `visitas`).
+- Só conta em produção (justruby.pt). Não contam robôs, a gestão nem as páginas dos hóspedes (guia, estadia).
+- A página mostra, por período: pessoas, páginas vistas, pedidos de disponibilidade e % de pessoas que pediram (com comparação ao período anterior), gráfico por dia/mês, pessoas que viram cada casa, páginas mais vistas, de onde vêm (Google, Airbnb, Instagram…), países, aparelho e língua.
+- "Pessoas" = visitantes diferentes em cada dia (resumo diário de IP + navegador, que muda todos os dias).
+
 ## Deslocações dos sócios-gerentes (/gestao/deslocacoes)
 
 Mapas mensais de km e ajudas de custo do Bruno e da Rúbia (gerentes não remunerados).

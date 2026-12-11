@@ -373,6 +373,20 @@ create table if not exists checkins (
   hospedes jsonb not null default '[]',
   siba_comunicado_em timestamptz
 );
+
+-- Visitas ao site público, contadas de forma anónima: sem cookies e sem guardar o IP.
+-- visitante = resumo (hash) diário que muda todos os dias e não identifica ninguém.
+create table if not exists visitas (
+  id bigserial primary key,
+  em timestamptz not null default now(),
+  caminho text not null,
+  lingua text,
+  origem text,
+  aparelho text,
+  pais text,
+  visitante text
+);
+create index if not exists visitas_em on visitas (em);
 `;
 
 /** Cria as tabelas na primeira utilização (não apaga nada se já existirem). */

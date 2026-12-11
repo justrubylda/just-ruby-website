@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Figtree, Marcellus } from "next/font/google";
 import "./globals.css";
 import JsonLd from "./components/JsonLd";
+import ContadorVisitas from "./components/ContadorVisitas";
 import { site } from "./site";
 
 // Marcellus: letra de inscrição, lembra a pedra gravada. Figtree: texto corrido.
@@ -90,6 +91,7 @@ export default function RootLayout({
       <body className="flex min-h-full flex-col">
         <JsonLd data={organizacao} />
         {children}
+        <ContadorVisitas />
       </body>
     </html>
   );
