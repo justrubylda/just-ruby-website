@@ -150,6 +150,52 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         </div>
       </div>
 
+      {/* Importar faturas no início da página (pedido do Bruno, 11/12/2026) */}
+      <section className={cartao}>
+        <h2 id="importar" className="font-display text-xl">Importar faturas</h2>
+        <p className="mt-1 text-sm text-cinza">
+          <strong>Faturas da AT:</strong> no e-Fatura (Adquirente → Consultar faturas), filtre o período, exporte o ficheiro e carregue-o
+          aqui tal como sai. O site lê o NIF e o nome do emitente, o nº (sem o ATCUD), as notas de crédito e ignora as anuladas; no fim
+          diz o período das faturas e guarda o ficheiro em &quot;Ficheiros importados&quot;.
+        </p>
+        <p className="mt-1 text-sm text-cinza">
+          A folha de acerto (Acerto_Particular_Empresa_JustRuby.xlsx) traz as faturas e o extrato classificado de uma vez. Também
+          serve qualquer lista com as colunas Fornecedor e Total (e, se houver, Data, Nº, NIF, IVA, Casa, Categoria, Estado). Nada é
+          duplicado: a mesma fatura (fornecedor + nº) só completa o que faltar.
+        </p>
+        <div className="mt-3">
+          <FormContas
+            rotuloFicheiro="Ficheiro (.xlsx ou .csv)"
+            dicaColar={"Data\tFornecedor\tNIF fornecedor\tNº documento\tNIF cliente\tTotal\tIVA\tCasa\tCategoria\tFicheiro\n15/08/2026\tPingo Doce\t500829993\tFS 1/123\t518785483\t42,10\t3,20\tKingdom of Stone\tConsumíveis e supermercado\t08_Faturas Despesas Ago26/pingo.pdf"}
+          />
+        </div>
+        <div className="mt-5">
+          <h3 className="font-semibold">Ficheiros importados</h3>
+          {ficheirosImportados.length === 0 ? (
+            <p className="mt-1 text-sm text-cinza">Ainda nenhum ficheiro guardado.</p>
+          ) : (
+            <ul className="mt-1 divide-y divide-black/5 text-sm">
+              {ficheirosImportados.map((fi) => (
+                <li key={fi.caminho} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div>
+                    <div className="font-medium">{fi.de && fi.ate ? `${dataPT(fi.de)} a ${dataPT(fi.ate)}` : "Período desconhecido"}</div>
+                    <div className="text-xs text-cinza">
+                      {fi.nome} · carregado a {dataPT(fi.enviado)}
+                    </div>
+                  </div>
+                  <a
+                    href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(fi.caminho)}&download=1`}
+                    className="rounded border border-black/15 px-2 py-1 text-xs font-semibold hover:border-black/40"
+                  >
+                    Descarregar
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
       {mes !== "Todos" && (
         // Resumo do mês escolhido no filtro, bem à vista no topo (pedido do Bruno, 10/12/2026).
         // Respeita os outros filtros (casa, categoria, estado, cidade, procura).
@@ -370,50 +416,6 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         </ul>
       )}
 
-      <section className={cartao}>
-        <h2 className="font-display text-xl">Importar faturas</h2>
-        <p className="mt-1 text-sm text-cinza">
-          <strong>Faturas da AT:</strong> no e-Fatura (Adquirente → Consultar faturas), filtre o período, exporte o ficheiro e carregue-o
-          aqui tal como sai. O site lê o NIF e o nome do emitente, o nº (sem o ATCUD), as notas de crédito e ignora as anuladas; no fim
-          diz o período das faturas e guarda o ficheiro em &quot;Ficheiros importados&quot;.
-        </p>
-        <p className="mt-1 text-sm text-cinza">
-          A folha de acerto (Acerto_Particular_Empresa_JustRuby.xlsx) traz as faturas e o extrato classificado de uma vez. Também
-          serve qualquer lista com as colunas Fornecedor e Total (e, se houver, Data, Nº, NIF, IVA, Casa, Categoria, Estado). Nada é
-          duplicado: a mesma fatura (fornecedor + nº) só completa o que faltar.
-        </p>
-        <div className="mt-3">
-          <FormContas
-            rotuloFicheiro="Ficheiro (.xlsx ou .csv)"
-            dicaColar={"Data\tFornecedor\tNIF fornecedor\tNº documento\tNIF cliente\tTotal\tIVA\tCasa\tCategoria\tFicheiro\n15/08/2026\tPingo Doce\t500829993\tFS 1/123\t518785483\t42,10\t3,20\tKingdom of Stone\tConsumíveis e supermercado\t08_Faturas Despesas Ago26/pingo.pdf"}
-          />
-        </div>
-        <div className="mt-5">
-          <h3 className="font-semibold">Ficheiros importados</h3>
-          {ficheirosImportados.length === 0 ? (
-            <p className="mt-1 text-sm text-cinza">Ainda nenhum ficheiro guardado.</p>
-          ) : (
-            <ul className="mt-1 divide-y divide-black/5 text-sm">
-              {ficheirosImportados.map((fi) => (
-                <li key={fi.caminho} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <div>
-                    <div className="font-medium">{fi.de && fi.ate ? `${dataPT(fi.de)} a ${dataPT(fi.ate)}` : "Período desconhecido"}</div>
-                    <div className="text-xs text-cinza">
-                      {fi.nome} · carregado a {dataPT(fi.enviado)}
-                    </div>
-                  </div>
-                  <a
-                    href={`/api/gestao/ficheiro?caminho=${encodeURIComponent(fi.caminho)}&download=1`}
-                    className="rounded border border-black/15 px-2 py-1 text-xs font-semibold hover:border-black/40"
-                  >
-                    Descarregar
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </section>
     </div>
   );
 }
