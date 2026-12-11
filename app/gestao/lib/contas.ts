@@ -294,10 +294,11 @@ export async function apagarDespesa(id: number) {
 }
 
 /** Junta despesas sem duplicar (mesmo fornecedor e nº de documento): completa o que faltar. */
-export async function importarDespesasLote(lista: NovaDespesa[], origem: string) {
+export async function importarDespesasLote(lista: NovaDespesa[], origem: string, opcoes: { at?: boolean } = {}) {
   await garantirTabelas();
   let novas = 0;
   let existentes = 0;
+  const ids: number[] = []; // despesas tocadas por esta importação (para marcar "AT" quando vêm do e-Fatura)
   for (const d of lista) {
     const chave = chaveDespesa(d);
     // a fatura que faltava: completa a despesa criada a partir do extrato, em vez de a duplicar
@@ -311,6 +312,7 @@ export async function importarDespesasLote(lista: NovaDespesa[], origem: string)
         delete resto.pago_por;
         delete resto.movimento_id;
         await sql()`update despesas set ${sql()({ ...limparDespesa(resto), chave, origem, atualizado_em: new Date() })} where id = ${ph[0].id}`;
+        ids.push(Number(ph[0].id));
         existentes++;
         continue;
       }
@@ -342,6 +344,7 @@ export async function importarDespesasLote(lista: NovaDespesa[], origem: string)
           itens = coalesce(itens, ${d.itens ?? null}),
           atualizado_em = now()
           where id = ${c.id}`;
+        ids.push(Number(c.id));
         existentes++;
         continue;
       }
@@ -359,11 +362,19 @@ export async function importarDespesasLote(lista: NovaDespesa[], origem: string)
         notas = coalesce(despesas.notas, excluded.notas),
         cidade = coalesce(despesas.cidade, excluded.cidade),
         itens = coalesce(despesas.itens, excluded.itens)
-      returning (xmax = 0) as nova`;
+      returning id, (xmax = 0) as nova`;
+    if (r?.id != null) ids.push(Number(r.id));
     if (r?.nova) novas++;
     else existentes++;
   }
-  return { novas, existentes };
+  // vieram do ficheiro do e-Fatura: estão confirmadas na AT (marca "AT" da despesa)
+  let marcadasAt = 0;
+  if (opcoes.at && ids.length) {
+    const m = await sql()`update despesas set at_confirmada_em = now(), atualizado_em = now()
+      where id in ${sql()(ids)} and at_confirmada_em is null returning id`;
+    marcadasAt = m.length;
+  }
+  return { novas, existentes, marcadasAt };
 }
 
 // ---------- movimentos ----------
@@ -712,7 +723,8 @@ export async function importarContas(folhas: Folha[], casas: string[], origem: s
     }
     const desp = lerDespesasDaFolha(f, casas);
     if (desp?.length) {
-      const r = await importarDespesasLote(desp, origem);
+      const eFatura = /atcud/.test(linhaCab); // CSV exportado do e-Fatura da AT
+      const r = await importarDespesasLote(desp, origem, { at: eFatura });
       const comData = desp.map((d) => d.data).filter((d): d is string => Boolean(d)).sort();
       let per = "";
       if (comData.length) {
@@ -723,6 +735,7 @@ export async function importarContas(folhas: Folha[], casas: string[], origem: s
       }
       faturas += desp.length;
       linhas.push(`${f.nome}: ${desp.length} fatura(s) de despesa${per} — ${r.novas} nova(s), ${r.existentes} já estavam.`);
+      if (eFatura) linhas.push(`Ficheiro do e-Fatura: ${r.marcadasAt} fatura(s) marcadas agora como confirmadas na AT (as outras já estavam marcadas).`);
       algum = true;
     }
   }
