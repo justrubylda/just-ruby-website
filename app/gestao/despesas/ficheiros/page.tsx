@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { list } from "@vercel/blob";
-import { apagarFicheiroAcao } from "../../acoes-contas";
+import { apagarFicheiroAcao, criarDespesaDoFicheiroOrfaoAcao } from "../../acoes-contas";
 import { exigirSessao } from "../../lib/acesso";
 import { dataPT } from "../../lib/calculos";
 import { listarDespesas } from "../../lib/contas";
@@ -83,7 +83,17 @@ export default async function FicheirosDespesas() {
                               despesa: {d.fornecedor || `#${d.id}`}
                             </Link>
                           ) : (
-                            <span className="text-[#8a2b1f]">sem despesa associada</span>
+                            <>
+                              <span className="text-[#8a2b1f]">sem despesa associada</span>
+                              {" · "}
+                              <form action={criarDespesaDoFicheiroOrfaoAcao} className="inline">
+                                <input type="hidden" name="caminho" value={b.pathname} />
+                                <input type="hidden" name="nome" value={nomeLegivel(b.pathname)} />
+                                <button type="submit" className="text-ouro underline hover:no-underline">
+                                  criar despesa agora
+                                </button>
+                              </form>
+                            </>
                           )}
                         </div>
                       </div>

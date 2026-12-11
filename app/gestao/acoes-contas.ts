@@ -160,6 +160,22 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
   return { ok: criadas > 0 || duplicadas > 0, criadas, duplicadas };
 }
 
+/** Repara um ficheiro "sem despesa associada" na lista `/gestao/despesas/ficheiros` — faturas que
+ * ficaram órfãs no Blob porque o envio foi interrompido a meio (antes da correção que cria a
+ * despesa logo a seguir a cada ficheiro, uma a uma). Lê o ficheiro já guardado e cria a despesa
+ * agora, com o mesmo caminho (reconciliação, não um novo envio). */
+export async function criarDespesaDoFicheiroOrfaoAcao(f: FormData) {
+  await exigirSessao();
+  const caminho = txt(f, "caminho");
+  const nome = txt(f, "nome");
+  if (!caminho || !caminho.startsWith("faturas-despesas/")) return;
+  const fd = new FormData();
+  fd.set("ficheiros", JSON.stringify([{ caminho, nome: nome ?? caminho }]));
+  await criarDespesasUploadAcao(fd);
+  atualizar();
+  redirect("/gestao/despesas/ficheiros");
+}
+
 export async function guardarDespesaAcao(_: string | null, f: FormData): Promise<string | null> {
   await exigirSessao();
   const total = num(f, "total");

@@ -27,10 +27,20 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
     if (!ficheiros.length) return;
     setErro(null);
 
-    const enviados: { caminho: string; nome: string }[] = [];
-    try {
-      for (const original of ficheiros) {
-        setAEnviar(ficheiros.length > 1 ? `A enviar ${enviados.length + 1} de ${ficheiros.length}…` : "A enviar…");
+    // Cada ficheiro é enviado para o Blob e, logo a seguir, tem já a sua despesa criada — um a
+    // um, não só no fim do ciclo todo. Assim, se um envio a meio falhar (ligação cai, telemóvel
+    // perde sinal), os ficheiros já enviados antes dele já ficam com despesa associada, em vez
+    // de ficarem "órfãos" no Blob sem nunca mais aparecerem em Despesas.
+    let totalCriadas = 0;
+    let totalDuplicadas = 0;
+    let falhas = 0;
+    for (const original of ficheiros) {
+      setAEnviar(
+        ficheiros.length > 1
+          ? `A enviar ${totalCriadas + totalDuplicadas + falhas + 1} de ${ficheiros.length}…`
+          : "A enviar…",
+      );
+      try {
         // Endireita a folha automaticamente (se a encontrar) antes de comprimir.
         const ficheiro = await comprimirImagem(await digitalizarDocumento(original));
         const pasta = new Date().toISOString().slice(0, 7);
@@ -38,24 +48,30 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
           access: "private",
           handleUploadUrl: "/api/gestao/upload-despesa",
         });
-        enviados.push({ caminho: blob.pathname, nome: original.name });
+        const fd = new FormData();
+        fd.set("ficheiros", JSON.stringify([{ caminho: blob.pathname, nome: original.name }]));
+        const r = await criarDespesasUploadAcao(fd);
+        totalCriadas += r.criadas;
+        totalDuplicadas += r.duplicadas;
+      } catch (err) {
+        falhas++;
+        setErro(
+          (err as Error).message ||
+            `Não consegui enviar "${original.name}". Os outros ficheiros já enviados ficaram guardados — tente este outra vez.`,
+        );
       }
-      const fd = new FormData();
-      fd.set("ficheiros", JSON.stringify(enviados));
-      const r = await criarDespesasUploadAcao(fd);
-      if (r.duplicadas > 0) {
+    }
+    setAEnviar(null);
+    if (totalCriadas > 0 || totalDuplicadas > 0) {
+      if (totalDuplicadas > 0) {
         window.alert(
-          r.criadas > 0
-            ? `${r.criadas} despesa(s) nova(s) criada(s). ${r.duplicadas} fatura(s) já tinha(m) sido carregada(s) antes — não ficaram duplicadas.`
+          totalCriadas > 0
+            ? `${totalCriadas} despesa(s) nova(s) criada(s). ${totalDuplicadas} fatura(s) já tinha(m) sido carregada(s) antes — não ficaram duplicadas.`
             : "Esta fatura já tinha sido carregada antes — não foi criada despesa duplicada.",
         );
       }
       router.push(`/gestao/despesas?ano=Todos&estado=Pendente`);
       router.refresh();
-    } catch (err) {
-      setErro((err as Error).message || "Não consegui enviar o ficheiro. Tente outra vez.");
-    } finally {
-      setAEnviar(null);
     }
   }
 
