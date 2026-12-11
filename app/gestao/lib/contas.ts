@@ -595,6 +595,7 @@ export function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | n
       base: /^base|incidencia|s iva|sem iva/,
       casa: /^casa|alojamento|^al$/,
       tipoDoc: /^tipo$|^tipo (de )?doc/,
+      setor: /^setor$/,
       categoria: /categoria|^tipo/,
       estado: /^estado|situacao/,
       pagoPor: /pago por|pagador|quem pagou|meio de pagamento/,
@@ -650,7 +651,11 @@ export function lerDespesasDaFolha(f: Folha, casas: string[]): NovaDespesa[] | n
       nif_cliente: nifCliente ?? NIF_EMPRESA,
       casa: casaDeTexto(g("casa"), casas),
       categoria:
-        categoriaDeTexto(categoriaTxt) ?? categoriaDeTexto(`${fornecedor} ${g("descricao")}`) ?? (categoriaTxt || null),
+        categoriaDeTexto(categoriaTxt) ??
+        categoriaDeTexto(`${fornecedor} ${g("descricao")}`) ??
+        // e-Fatura: setor "Alojamento, restauração e similares" → refeições
+        (/RESTAURA/.test(normalizar(g("setor"))) ? categoriaDeTexto("Refeições") : null) ??
+        (categoriaTxt || null),
       base,
       iva,
       total: r2(total), // negativo = nota de crédito
