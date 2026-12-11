@@ -8,6 +8,7 @@ import FormReserva from "../../componentes/FormReserva";
 import BotaoApagar from "../../componentes/BotaoApagar";
 import MensagemHospede, { MensagemLimpeza } from "../../componentes/MensagemHospede";
 import EstadiaHospede from "../../componentes/EstadiaHospede";
+import AvaliacaoHospede from "../../componentes/AvaliacaoHospede";
 import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
 import { dadosDoPedido, juntarEmail, obterEmail } from "../../lib/emailsReservas";
 
@@ -45,6 +46,7 @@ export default async function Editar({
       <EstadiaHospede reserva={guardada} />
       <MensagemHospede reserva={r} />
       <MensagemLimpeza reserva={r} />
+      <AvaliacaoHospede reserva={r} />
       <form action={apagarReservaAcao} className="mt-6">
         <input type="hidden" name="id" value={r.id} />
         <BotaoApagar />
