@@ -4,7 +4,7 @@ import { upload } from "@vercel/blob/client";
 import { useActionState, useId, useState } from "react";
 import { guardarDespesaAcao } from "../acoes-contas";
 import { eur } from "../lib/calculos";
-import { CATEGORIAS, ESTADOS_DESPESA, NIF_EMPRESA, NOMES_LOCALIDADES, PAGO_POR, TIPOS_COMBUSTIVEL, type Despesa } from "../lib/contas-comum";
+import { CATEGORIAS, ESTADOS_DESPESA, NIF_EMPRESA, NOMES_LOCALIDADES, PAGO_POR, TIPOS_COMBUSTIVEL, regraDedutivel, type Despesa } from "../lib/contas-comum";
 import { comprimirImagem } from "./comprimirImagem";
 import { botao, botaoSec, campo, rotulo } from "./ui";
 
@@ -30,12 +30,15 @@ export default function FormDespesa({
   const [iva, setIva] = useState(paraTexto(despesa.iva));
   const [pagoPor, setPagoPor] = useState(despesa.pago_por ?? "Empresa");
   const [categoria, setCategoria] = useState(despesa.categoria ?? "");
+  const [combustivel, setCombustivel] = useState(despesa.combustivel ?? "");
   const [ficheiro, setFicheiro] = useState(despesa.ficheiro ?? "");
   const [aEnviarFicheiro, setAEnviarFicheiro] = useState(false);
   const [erroFicheiro, setErroFicheiro] = useState<string | null>(null);
   const idFicheiro = useId();
   const t = num(total);
   const i = num(iva);
+  const regra = regraDedutivel(categoria, combustivel);
+  const autoDedutivel = i != null ? Math.round(i * regra.pct * 100) / 100 : null;
   // função (não componente) para os inputs não se recriarem a cada letra escrita no total/IVA
   const C = ({ nome, texto, tipo = "text", dica, ...resto }: { nome: keyof Despesa; texto: string; tipo?: string; dica?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
     <label className="block">
@@ -75,15 +78,15 @@ export default function FormDespesa({
         {categoria === "Combustível (viatura)" && (
           <label className="block">
             <span className={rotulo}>Tipo de combustível</span>
-            <select name="combustivel" defaultValue={despesa.combustivel ?? ""} className={campo}>
+            <select name="combustivel" value={combustivel} onChange={(e) => setCombustivel(e.target.value)} className={campo}>
               <option value="">— não sei —</option>
               {TIPOS_COMBUSTIVEL.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
             <span className="mt-0.5 block text-xs text-cinza">
-              Gasolina: IVA não dedutível. Gasóleo/GPL: 50% dedutível (art. 21.º do CIVA). Sem escolha, conta tudo como
-              dedutível.
+              Gasolina: IVA não dedutível. Gasóleo/GPL: 50% dedutível (art. 21.º do CIVA). Sem escolha, conta como
+              gasóleo/GPL (50%).
             </span>
           </label>
         )}
@@ -109,7 +112,8 @@ export default function FormDespesa({
           nome: "iva_dedutivel",
           texto: "IVA dedutível",
           inputMode: "decimal",
-          dica: "Só se não for o IVA todo (ex.: carro a GPL, 50%)",
+          placeholder: autoDedutivel != null ? `Automático: ${eur(autoDedutivel)}` : "Automático",
+          dica: `Vazio = automático pela categoria: ${regra.motivo}. Só com o NIF da empresa. Escrever um valor só nas exceções.`,
         })}
         <label className="block">
           <span className={rotulo}>Pago por</span>
