@@ -232,7 +232,8 @@ function LinhaMovimento({
       : repostas.length
         ? `Repõe ${repostas.length} despesa(s)`
         : null;
-  const candD = entrada ? [] : despesasCandidatas(m, desp.filter((d) => m.classe === "Reposição aos sócios" ? d.estado === "Por repor" : true));
+  const ligDesp = m.classe === "Reposição aos sócios" ? repostas : pagas;
+  const candD = entrada ? [] : despesasCandidatas(m, desp.filter((d) => m.classe === "Reposição aos sócios" ? !d.movimento_id && (!d.reposicao_id || d.reposicao_id === m.id) && d.estado !== "Pago pela empresa" : true));
   const candR = entrada ? reservasCandidatas(m, reservas) : [];
   return (
     <li className="px-4 py-3">
@@ -300,10 +301,10 @@ function LinhaMovimento({
           ) : (
             <label className="block sm:col-span-2">
               <span className={rotulo}>{m.classe === "Reposição aos sócios" ? "Despesa reposta" : "Fatura de despesa"}</span>
-              <select name="despesa_id" defaultValue={pagas[0]?.id ?? ""} className={pequeno}>
-                <option value="">{pagas.length ? "— manter —" : "— nenhuma —"}</option>
-                {pagas.length > 0 && <option value="0">— tirar a ligação —</option>}
-                {candD.map((d) => (
+              <select name="despesa_id" defaultValue="" className={pequeno}>
+                <option value="">{ligDesp.length ? "— manter —" : "— nenhuma —"}</option>
+                {ligDesp.length > 0 && <option value="0">— tirar a ligação —</option>}
+                {candD.filter((d) => !ligDesp.some((x) => x.id === d.id)).map((d) => (
                   <option key={d.id} value={d.id}>
                     {dataPT(d.data)} · {d.fornecedor} {d.documento ?? ""} · {eur(d.total)} · {d.estado}
                     {d.movimento_id && d.movimento_id !== m.id ? " · já tem pagamento: junta este como parte" : ""}
