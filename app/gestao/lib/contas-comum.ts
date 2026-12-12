@@ -9,6 +9,7 @@ export const CATEGORIAS = [
   "Água",
   "Gás doméstico",
   "Combustível (viatura)",
+  "Viatura (portagens e manutenção)",
   "Telecomunicações",
   "Seguros",
   "Obras e manutenção",
@@ -127,9 +128,9 @@ export const TIPOS_COMBUSTIVEL = ["Gasolina", "Gasóleo", "GPL"] as const;
  * um valor à mão na despesa. `pct` é a parte do IVA da fatura que se deduz (0 a 1).
  * - "Compra de viatura": a viatura da empresa é para TVDE (exploração da viatura é a atividade,
  *   exceção do art. 21.º n.º 1 a)), por isso conta 100 % — confirmado pelo Bruno a 12/12/2026.
- * - n.º 1 b) e n.º 2 d)/g): combustível da viatura — gasolina 0 %, gasóleo/GPL 50 %
- *   (sem tipo escolhido conta como gasóleo/GPL, 50 %: nunca é 100 % numa viatura ligeira).
- * - n.º 1 c): transportes e viagens, incluindo portagens — 0 %.
+ * - Viatura da empresa (TVDE: a exploração da viatura é a atividade): compra, combustível,
+ *   portagens, reparações e manutenção — 100 % (decisão do Bruno, 12/12/2026).
+ * - n.º 1 c): outros transportes e viagens (comboio, avião, táxi, ...) — 0 %.
  * - n.º 1 d): alojamento, alimentação e bebidas do próprio — 0 %. Os produtos comprados para os
  *   hóspedes (supermercado, consumíveis) são da atividade de alojamento local e deduzem-se a 100 %
  *   (n.º 2 a)).
@@ -138,14 +139,13 @@ export const TIPOS_COMBUSTIVEL = ["Gasolina", "Gasóleo", "GPL"] as const;
  */
 export const DEDUCAO_CATEGORIA: Record<string, { pct: number; motivo: string }> = {
   "Refeições": { pct: 0, motivo: "refeições não são dedutíveis (art. 21.º n.º 1 d) do CIVA)" },
-  "Deslocações": { pct: 0, motivo: "transportes, viagens e portagens não são dedutíveis (art. 21.º n.º 1 c))" },
+  "Deslocações": { pct: 0, motivo: "transportes e viagens não são dedutíveis (art. 21.º n.º 1 c)); portagens do carro: usar \"Viatura\"" },
+  "Compra de viatura": { pct: 1, motivo: "viatura TVDE: IVA todo dedutível" },
+  "Combustível (viatura)": { pct: 1, motivo: "viatura TVDE: IVA todo dedutível" },
+  "Viatura (portagens e manutenção)": { pct: 1, motivo: "viatura TVDE: IVA todo dedutível" },
 };
 
 export function regraDedutivel(categoria: string | null | undefined, combustivel?: string | null) {
-  if (categoria === "Combustível (viatura)") {
-    if (combustivel === "Gasolina") return { pct: 0, motivo: "gasolina não é dedutível (art. 21.º n.º 1 b))" };
-    return { pct: 0.5, motivo: `${combustivel || "gasóleo/GPL"} dedutível a 50% (art. 21.º n.º 1 b))` };
-  }
   return DEDUCAO_CATEGORIA[categoria ?? ""] ?? { pct: 1, motivo: "despesa da atividade: IVA todo dedutível" };
 }
 
