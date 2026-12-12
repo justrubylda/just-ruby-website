@@ -1,5 +1,6 @@
 import { temBaseDados } from "@/app/gestao/lib/db";
 import { sincronizar } from "@/app/gestao/lib/sincronizar";
+import { conferirSozinho } from "@/app/gestao/lib/contas";
 import { lerEmailsOutlook } from "@/app/gestao/lib/emailsReservas";
 import { avisarIndexNow } from "@/app/lib/indexnow";
 
@@ -39,8 +40,10 @@ export async function GET(request: Request) {
   const r = await sincronizar();
   // Emails de reserva do Airbnb no Outlook (se estiver ligado); nunca impede o resto.
   const email = await lerEmailsOutlook().catch(() => null);
+  // Conferência das contas (banco ↔ faturas ↔ reposições aos sócios ↔ reservas), sem interação.
+  const contas = await conferirSozinho();
   return Response.json(
-    { ok: true, ...(r ?? { recente: true }), email, indexnow },
+    { ok: true, ...(r ?? { recente: true }), email, contas: contas?.linhas ?? null, indexnow },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

@@ -197,9 +197,11 @@ do Blob.
   não duplica. Cada movimento tem tipo (Despesa, Receita Airbnb/Booking/direta, Reposição aos sócios, …),
   categoria e casa, pelas **regras** (texto da descrição → tipo/categoria/casa; os códigos de contrato da
   Endesa, Águas de Santarém e Tranquilidade já dizem a casa). O que se muda à mão não é alterado pelas regras.
-- **Conferência automática** (ao importar e com "Conferir agora"), só quando não há dúvida:
+- **Conferência automática, sem interação** (`conferirSozinho`): corre ao abrir Banco, Despesas e Recebimentos,
+  depois de cada importação e todas as manhãs na tarefa da Vercel. Só liga quando não há dúvida:
   saída ↔ fatura (mesmo valor, 7 dias antes a 75 depois da fatura); transferência para os sócios ↔ conjunto
-  único de despesas Por repor com essa soma; entrada ↔ reserva (valor recebido ou total, 90 dias antes da
+  único de despesas Por repor com essa soma, e depois uma a uma ↔ fatura sem pagamento com o mesmo valor
+  (fica Reposta e paga pelo sócio); entrada ↔ reserva (valor recebido ou total, 90 dias antes da
   entrada a 60 depois da saída). O resto liga-se à mão em cada movimento.
 - **/gestao/resumo** — por ano: recebido e pago no banco por mês, faturas de despesa e IVA dedutível,
   despesas por categoria e casa, saídas sem fatura (documentos em falta para o contabilista), recebido sem

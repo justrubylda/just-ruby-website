@@ -11,11 +11,11 @@ import {
   type Despesa,
   type Movimento,
 } from "../lib/contas-comum";
-import { despesasCandidatas, listarDespesas, listarMovimentos, listarRegras, reservasCandidatas } from "../lib/contas";
+import { conferirSozinho, despesasCandidatas, listarDespesas, listarMovimentos, listarRegras, reservasCandidatas } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
 import { listarAlojamentos, listarReservas } from "../lib/reservas";
 import { SelectAuto } from "../componentes/Filtros";
-import FormContas, { BotaoConferir } from "../componentes/FormContas";
+import FormContas from "../componentes/FormContas";
 import { SemBaseDados, Titulo, botao, botaoSec, campo, cartao, rotulo } from "../componentes/ui";
 
 export const maxDuration = 60;
@@ -29,6 +29,7 @@ export default async function Banco({ searchParams }: { searchParams: Promise<Re
   await exigirSessao();
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
+  await conferirSozinho(); // conferência automática, sem botão
   const [movs, desp, reservas, als, regras] = await Promise.all([
     listarMovimentos(),
     listarDespesas(),
@@ -100,7 +101,7 @@ export default async function Banco({ searchParams }: { searchParams: Promise<Re
           <a href={exportar} className={botaoSec}>
             Descarregar Excel
           </a>
-          <BotaoConferir />
+          <span className="self-center text-xs text-cinza">Conferido automaticamente ao abrir</span>
         </div>
       </div>
 
