@@ -125,7 +125,8 @@ export const TIPOS_COMBUSTIVEL = ["Gasolina", "Gasóleo", "GPL"] as const;
 /**
  * Regra automática do IVA dedutível por categoria (art. 21.º do CIVA), para quando não se escreve
  * um valor à mão na despesa. `pct` é a parte do IVA da fatura que se deduz (0 a 1).
- * - n.º 1 a): viaturas ligeiras de passageiros (compra, aluguer, reparação) — 0 %.
+ * - "Compra de viatura": a viatura da empresa é para TVDE (exploração da viatura é a atividade,
+ *   exceção do art. 21.º n.º 1 a)), por isso conta 100 % — confirmado pelo Bruno a 12/12/2026.
  * - n.º 1 b) e n.º 2 d)/g): combustível da viatura — gasolina 0 %, gasóleo/GPL 50 %
  *   (sem tipo escolhido conta como gasóleo/GPL, 50 %: nunca é 100 % numa viatura ligeira).
  * - n.º 1 c): transportes e viagens, incluindo portagens — 0 %.
@@ -138,7 +139,6 @@ export const TIPOS_COMBUSTIVEL = ["Gasolina", "Gasóleo", "GPL"] as const;
 export const DEDUCAO_CATEGORIA: Record<string, { pct: number; motivo: string }> = {
   "Refeições": { pct: 0, motivo: "refeições não são dedutíveis (art. 21.º n.º 1 d) do CIVA)" },
   "Deslocações": { pct: 0, motivo: "transportes, viagens e portagens não são dedutíveis (art. 21.º n.º 1 c))" },
-  "Compra de viatura": { pct: 0, motivo: "viatura ligeira de passageiros não é dedutível (art. 21.º n.º 1 a)); GPL/elétrica: escrever à mão" },
 };
 
 export function regraDedutivel(categoria: string | null | undefined, combustivel?: string | null) {
