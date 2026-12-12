@@ -348,7 +348,16 @@ export async function guardarMovimentoAcao(f: FormData) {
   const despesa = num(f, "despesa_id");
   const s = sql();
   if (classe === "Reposição aos sócios") {
-    if (despesa) await s`update despesas set reposicao_id = ${id}, estado = 'Reposto', atualizado_em = now() where id = ${despesa}`;
+    if (despesa === 0) await s`update despesas set reposicao_id = null, estado = 'Por repor', atualizado_em = now() where reposicao_id = ${id}`;
+    else if (despesa) {
+      // a transferência devolve ao sócio uma fatura que ele pagou do bolso: fica Reposta e paga por esse sócio
+      const [mv] = await s`select descricao from movimentos where id = ${id}`;
+      const d = String(mv?.descricao ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+      const socio = /RUBIA/.test(d) && !/BRUNO|JUSTINO/.test(d) ? "Rúbia" : "Bruno";
+      await s`update despesas set reposicao_id = ${id}, estado = 'Reposto',
+        pago_por = case when pago_por = 'Empresa' or pago_por is null or pago_por = '' then ${socio} else pago_por end,
+        atualizado_em = now() where id = ${despesa}`;
+    }
   } else if (despesa) {
     await s`update despesas set movimento_id = null, estado = 'Pendente' where movimento_id = ${id} and id <> ${despesa}`;
     const [d] = await s`select movimento_id from despesas where id = ${despesa}`;

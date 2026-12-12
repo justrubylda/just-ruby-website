@@ -801,6 +801,7 @@ export type Conferencia = { despesasPagas: number; reposicoes: number; entradas:
  * Liga o que não deixa dúvida:
  *  1. saídas do banco ↔ faturas de despesa (mesmo valor, até 7 dias antes e 75 depois da fatura);
  *  2. transferências para os sócios ↔ despesas por repor (um só conjunto de faturas com essa soma);
+ *     depois, uma a uma: transferência ↔ fatura sem pagamento com o mesmo valor (fica Reposta, paga pelo sócio);
  *  3. entradas ↔ reservas (valor recebido ou total, de 90 dias antes da entrada a 60 depois da saída).
  */
 export async function conciliarContas(): Promise<Conferencia> {
@@ -841,6 +842,7 @@ export async function conciliarContas(): Promise<Conferencia> {
   const porRepor = desp.filter((d) => d.estado === "Por repor" && !d.reposicao_id && d.data);
   let reposicoes = 0;
   const usadas = new Set<number>();
+  const movUsadas = new Set<number>();
   for (const m of movs.filter((x) => x.classe === "Reposição aos sócios" && x.montante < 0 && !movRepos.has(x.id))) {
     const cand = porRepor
       .filter((d) => !usadas.has(d.id) && d.data! <= m.data && diasEntre(d.data!, m.data) <= 400)
@@ -851,7 +853,61 @@ export async function conciliarContas(): Promise<Conferencia> {
       usadas.add(d.id);
       await s`update despesas set reposicao_id = ${m.id}, estado = 'Reposto', atualizado_em = now() where id = ${d.id}`;
     }
+    movUsadas.add(m.id);
     reposicoes++;
+  }
+
+  // 2b. reposições uma a uma (Bruno, 12/12/2026): a empresa devolveu aos sócios, mais tarde, cada fatura
+  // que eles pagaram do bolso, com uma transferência do mesmo valor. A fatura pode estar ainda como
+  // "Pendente" (sem pagamento no banco). Liga pelo valor exato, fatura antes da transferência (até 450 dias),
+  // só quando não há dúvida; com valores repetidos, fica a fatura mais próxima na data, se a escolha for recíproca.
+  const transf = movs.filter(
+    (x) => x.classe === "Reposição aos sócios" && x.montante < 0 && !movRepos.has(x.id) && !movUsadas.has(x.id)
+  );
+  const semLigacao = desp.filter(
+    (d) => d.data && !d.movimento_id && !d.reposicao_id && !usadas.has(d.id) && d.estado !== "Pago pela empresa"
+  );
+  const parT = new Map<number, Despesa[]>();
+  for (const m of transf)
+    parT.set(
+      m.id,
+      semLigacao.filter((d) => igual(d.total, -m.montante) && diasEntre(d.data!, m.data) >= 0 && diasEntre(d.data!, m.data) <= 450)
+    );
+  const socio = (m: Movimento) => (/RUBIA/.test(normalizar(m.descricao)) && !/BRUNO|JUSTINO/.test(normalizar(m.descricao)) ? "Rúbia" : "Bruno");
+  const feitasT = new Set<number>();
+  const feitasDT = new Set<number>();
+  const ligarReposicao = async (m: Movimento, d: Despesa) => {
+    await s`update despesas set reposicao_id = ${m.id}, estado = 'Reposto',
+      pago_por = case when pago_por = 'Empresa' or pago_por is null or pago_por = '' then ${socio(m)} else pago_por end,
+      atualizado_em = now() where id = ${d.id}`;
+    feitasT.add(m.id);
+    feitasDT.add(d.id);
+    reposicoes++;
+  };
+  for (let volta = 0; volta < 20; volta++) {
+    let mudou = false;
+    const restT = transf.filter((m) => !feitasT.has(m.id));
+    const livresDe = (m: Movimento) => parT.get(m.id)!.filter((d) => !feitasDT.has(d.id));
+    const rivaisDe = (d: Despesa) => restT.filter((m) => !feitasT.has(m.id) && livresDe(m).some((x) => x.id === d.id));
+    for (const m of restT) {
+      if (feitasT.has(m.id)) continue;
+      const l = livresDe(m);
+      if (!l.length) continue;
+      let d: Despesa | null = null;
+      if (l.length === 1 && rivaisDe(l[0]).length === 1) d = l[0];
+      else {
+        // valores repetidos: a fatura mais próxima (antes) da transferência, e essa transferência é a mais próxima dela
+        const ord = [...l].sort((a, b) => diasEntre(a.data!, m.data) - diasEntre(b.data!, m.data));
+        const c = ord[0];
+        if (ord.length > 1 && diasEntre(ord[1].data!, m.data) === diasEntre(c.data!, m.data)) continue;
+        const rv = rivaisDe(c).sort((a, b) => diasEntre(c.data!, a.data) - diasEntre(c.data!, b.data));
+        if (rv[0]?.id !== m.id || (rv.length > 1 && diasEntre(c.data!, rv[1].data) === diasEntre(c.data!, m.data))) continue;
+        d = c;
+      }
+      await ligarReposicao(m, d);
+      mudou = true;
+    }
+    if (!mudou) break;
   }
 
   // 3. recebimentos das reservas

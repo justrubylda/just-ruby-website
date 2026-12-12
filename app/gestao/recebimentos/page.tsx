@@ -94,6 +94,25 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
     return t;
   };
   const porRepor = (s: string) => desp.filter((d) => d.estado === "Por repor" && d.pago_por === s).reduce((t, d) => t + d.total, 0);
+  // dinheiro entre o banco da empresa e os sócios, de todos os anos (pedido do Bruno, 11–12/12/2026):
+  // reforços que meteram na conta (sem o capital social) e transferências de volta que não repõem uma fatura
+  const socioDe = (descricao: string) => {
+    const t = normalizar(descricao);
+    const b = /BRUNO|JUSTINO/.test(t);
+    const r = /RUBIA/.test(t);
+    return b && r ? "Conta em comum" : r ? "Rúbia" : "Bruno";
+  };
+  const reforcos = (s: string) =>
+    movs
+      .filter((m) => m.classe === "Entrada dos sócios" && m.montante > 0 && !/CAPITAL SOCIAL/.test(normalizar(m.descricao)) && socioDe(m.descricao) === s)
+      .reduce((t, m) => t + m.montante, 0);
+  const repostoPor = new Map<number, number>();
+  for (const d of desp) if (d.reposicao_id) repostoPor.set(d.reposicao_id, (repostoPor.get(d.reposicao_id) ?? 0) + d.total);
+  const devolvidoSemFatura = (s: string) =>
+    movs
+      .filter((m) => m.classe === "Reposição aos sócios" && m.montante < 0 && socioDe(m.descricao) === s)
+      .reduce((t, m) => t + Math.max(0, -m.montante - (repostoPor.get(m.id) ?? 0)), 0);
+  const saldoSocio = (s: string) => reforcos(s) + porRepor(s) - recebeu(s) - devolvidoSemFatura(s);
   const semRecibo = linhas.filter((x) => x.semRecibo);
 
   const candidatas = (x: Linha) => {
@@ -182,27 +201,30 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
       <div className={cartao}>
         <h2 className="font-display text-xl">Acerto entre os sócios e a empresa</h2>
         <p className="mt-1 text-sm text-cinza">
-          O que um sócio recebeu a título particular é da empresa; o que pagou do seu bolso, a empresa repõe-lhe. Despesas de todos os anos;
-          recebimentos do ano escolhido.
+          O que um sócio meteu na conta da empresa (reforços, sem o capital social) ou pagou do seu bolso, a empresa deve-lhe; o que recebeu a
+          título particular, ou a empresa lhe transferiu sem ser para repor uma fatura, abate. Banco e despesas de todos os anos; recebimentos do
+          ano escolhido. As transferências que repõem uma fatura ligam-se em Banco (uma a uma, pelo valor).
         </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           {RECEBIDO_POR.map((s) => {
-            const pagou = porRepor(s);
-            const r = recebeu(s);
-            const saldo = pagou - r;
+            const linhasS: [string, number][] = [
+              ["Reforços no banco", reforcos(s)],
+              ["Despesas pagas do bolso, por repor", porRepor(s)],
+              ["Recebido a título particular", -recebeu(s)],
+              ["Transferido pela empresa sem fatura ligada", -devolvidoSemFatura(s)],
+            ];
+            const saldo = saldoSocio(s);
             return (
               <div key={s} className="rounded-md bg-pedra/40 p-3 text-sm">
                 <div className="font-semibold">{s === "Conta em comum" ? "Conta em comum (Bruno e Rúbia)" : s}</div>
-                {s !== "Conta em comum" && (
-                  <div className="mt-1 flex justify-between">
-                    <span>A empresa tem de repor (despesas)</span>
-                    <span className="tabular-nums">{eur(pagou)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between">
-                  <span>Recebido a título particular</span>
-                  <span className="tabular-nums">− {eur(r)}</span>
-                </div>
+                {linhasS
+                  .filter(([, v]) => Math.abs(v) >= 0.005)
+                  .map(([t, v]) => (
+                    <div key={t} className="mt-1 flex justify-between gap-2">
+                      <span>{t}</span>
+                      <span className="tabular-nums">{v < 0 ? `− ${eur(-v)}` : eur(v)}</span>
+                    </div>
+                  ))}
                 <div className="mt-1 flex justify-between border-t border-black/10 pt-1 font-semibold">
                   <span>{saldo >= 0 ? "A empresa deve" : "Deve à empresa"}</span>
                   <span className="tabular-nums">{eur(Math.abs(saldo))}</span>
@@ -212,8 +234,11 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
           })}
         </div>
         {(() => {
-          const total = RECEBIDO_POR.reduce((t, s) => t + porRepor(s) - recebeu(s), 0);
+          const total = RECEBIDO_POR.reduce((t, s) => t + saldoSocio(s), 0);
           const ref = de("Por confirmar").filter((x) => x.r?.recebido_por && x.r.recebido_confirmado === false);
+          const transfSemFatura = movs.filter(
+            (m) => m.classe === "Reposição aos sócios" && m.montante < 0 && -m.montante - (repostoPor.get(m.id) ?? 0) >= 0.005
+          ).length;
           return (
             <p className="mt-3 text-sm">
               <strong>No total:</strong> {total >= 0 ? "a empresa deve aos sócios" : "os sócios devem à empresa"} {eur(Math.abs(total))}
@@ -221,6 +246,15 @@ export default async function Recebimentos({ searchParams }: { searchParams: Pro
                 <span className="text-cinza">
                   {" "}
                   · {ref.length} recebimento(s) como referência ainda por confirmar ({eur(ref.reduce((t, x) => t + x.liquido, 0))}), não contam
+                </span>
+              )}
+              {transfSemFatura > 0 && (
+                <span className="text-cinza">
+                  {" "}
+                  ·{" "}
+                  <Link href="/gestao/banco?ano=Todos&ver=Todos&q=reposi%C3%A7%C3%A3o" className="underline">
+                    {transfSemFatura} transferência(s) para os sócios ainda sem fatura ligada
+                  </Link>
                 </span>
               )}
             </p>
