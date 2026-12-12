@@ -85,8 +85,7 @@ export default function FormDespesa({
               ))}
             </select>
             <span className="mt-0.5 block text-xs text-cinza">
-              Gasolina: IVA não dedutível. Gasóleo/GPL: 50% dedutível (art. 21.º do CIVA). Sem escolha, conta como
-              gasóleo/GPL (50%).
+              Só para registo: a viatura é TVDE, o IVA conta todo como dedutível.
             </span>
           </label>
         )}

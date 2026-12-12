@@ -293,6 +293,12 @@ create table if not exists regras_banco (
 -- regras de bombas de combustível (cartão na bomba, nunca gás doméstico): já não é "Gás e combustível"
 update regras_banco set categoria = 'Combustível (viatura)'
   where categoria = 'Gás e combustível' and texto in ('REPSOL', 'GALP', 'PRIO', 'ECOBRENT');
+-- portagens e estacionamento do carro (viatura TVDE, IVA 100 % dedutível) saem de "Deslocações"
+update regras_banco set categoria = 'Viatura (portagens e manutenção)'
+  where categoria = 'Deslocações' and texto in ('VIA VERDE');
+update despesas set categoria = 'Viatura (portagens e manutenção)'
+  where categoria = 'Deslocações'
+    and concat_ws(' ', fornecedor, itens, notas) ~* '(via verde|portage|brisa|ascendi|estaciona)';
 
 -- mapas de deslocações dos sócios-gerentes (km e ajudas de custo)
 create table if not exists deslocacoes (
