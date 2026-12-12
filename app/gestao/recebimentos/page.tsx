@@ -4,7 +4,7 @@ import { exigirSessao } from "../lib/acesso";
 import { calcular, dataPT, diasEntre, eur, hojeISO, type Reserva } from "../lib/calculos";
 import { conciliarRecibos, docsDaReserva, listarDocs, listarRecibos, type DocCG, type ReciboCG } from "../lib/centralgest";
 import { CLASSES_RECEITA, RECEBIDO_POR, normalizar, type Movimento } from "../lib/contas-comum";
-import { listarDespesas, listarMovimentos } from "../lib/contas";
+import { conferirSozinho, listarDespesas, listarMovimentos } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
 import { listarReservas } from "../lib/reservas";
 import { SelectAuto } from "../componentes/Filtros";
@@ -27,10 +27,13 @@ type Linha = {
   semRecibo: boolean; // FT paga no banco mas ainda "por receber" no CentralGest
 };
 
+export const maxDuration = 60;
+
 export default async function Recebimentos({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await exigirSessao();
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
+  await conferirSozinho(); // conferência automática com o banco, sem botão
   const [reservasAntes, movs, docsTodos, recibosAntes, desp] = await Promise.all([
     listarReservas(),
     listarMovimentos(),

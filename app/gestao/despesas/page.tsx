@@ -4,7 +4,7 @@ import { atribuirCasaAcao, marcarAtDespesaAcao, marcarFechoMesAcao, marcarPorRep
 import { exigirSessao } from "../lib/acesso";
 import { MESES, dataPT, eur, hojeISO } from "../lib/calculos";
 import { CATEGORIAS, CORES_ESTADO, ESTADOS_DESPESA, GERAL, type Despesa, dedutivel } from "../lib/contas-comum";
-import { listarDespesas, listarFechoMeses, listarMovimentos, type FechoMes, type PassoFechoMes } from "../lib/contas";
+import { conferirSozinho, listarDespesas, listarFechoMeses, listarMovimentos, type FechoMes, type PassoFechoMes } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
 import { listarAlojamentos } from "../lib/reservas";
 import { CheckboxAuto } from "../componentes/CheckboxAuto";
@@ -43,6 +43,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
   const hoje = hojeISO();
+  await conferirSozinho(); // conferência automática com o banco, sem botão
   const [todas, als, movs, fechos, importados] = await Promise.all([
     listarDespesas(),
     listarAlojamentos(),

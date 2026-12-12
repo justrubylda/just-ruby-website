@@ -795,6 +795,21 @@ function subconjuntoUnico(valor: number, cand: Despesa[]) {
   return quantos === 1 && achado ? (achado as number[]).map((i) => c[i]) : null;
 }
 
+/**
+ * Conferência automática, sem interação (Bruno, 12/12/2026): classifica pelas regras e liga
+ * banco ↔ faturas ↔ reposições aos sócios ↔ reservas. Corre ao abrir Banco, Despesas e Recebimentos,
+ * depois de cada importação e todas as manhãs na tarefa da Vercel. Nunca impede a página de abrir.
+ */
+export async function conferirSozinho(): Promise<Conferencia | null> {
+  try {
+    await classificar();
+    return await conciliarContas();
+  } catch (e) {
+    console.error("[contas] conferência automática falhou:", e);
+    return null;
+  }
+}
+
 export type Conferencia = { despesasPagas: number; reposicoes: number; entradas: number; linhas: string[] };
 
 /**
