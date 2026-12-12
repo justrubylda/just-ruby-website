@@ -123,11 +123,35 @@ export const CORES_ESTADO: Record<EstadoDespesa, string> = {
 export const TIPOS_COMBUSTIVEL = ["Gasolina", "Gasóleo", "GPL"] as const;
 
 /**
- * IVA que a empresa pode deduzir: só faturas com o NIF da empresa; o valor indicado na despesa
- * quando é só uma parte (ex.: viatura ligeira a GPL, 50% — art. 21.º do CIVA), ou, na categoria
- * "Combustível (viatura)" sem valor indicado à mão, pela regra do art. 21.º n.º 1 al. b) e n.º 2
- * al. d)/g): gasolina não é dedutível, gasóleo e GPL são dedutíveis a 50%. Gás doméstico (outra
- * categoria) segue sempre a regra normal.
+ * Regra automática do IVA dedutível por categoria (art. 21.º do CIVA), para quando não se escreve
+ * um valor à mão na despesa. `pct` é a parte do IVA da fatura que se deduz (0 a 1).
+ * - n.º 1 a): viaturas ligeiras de passageiros (compra, aluguer, reparação) — 0 %.
+ * - n.º 1 b) e n.º 2 d)/g): combustível da viatura — gasolina 0 %, gasóleo/GPL 50 %
+ *   (sem tipo escolhido conta como gasóleo/GPL, 50 %: nunca é 100 % numa viatura ligeira).
+ * - n.º 1 c): transportes e viagens, incluindo portagens — 0 %.
+ * - n.º 1 d): alojamento, alimentação e bebidas do próprio — 0 %. Os produtos comprados para os
+ *   hóspedes (supermercado, consumíveis) são da atividade de alojamento local e deduzem-se a 100 %
+ *   (n.º 2 a)).
+ * - Restantes categorias da atividade: 100 % do IVA da fatura.
+ * As exceções (ex.: viatura a GPL/elétrica, deslocação para formação) escrevem-se à mão.
+ */
+export const DEDUCAO_CATEGORIA: Record<string, { pct: number; motivo: string }> = {
+  "Refeições": { pct: 0, motivo: "refeições não são dedutíveis (art. 21.º n.º 1 d) do CIVA)" },
+  "Deslocações": { pct: 0, motivo: "transportes, viagens e portagens não são dedutíveis (art. 21.º n.º 1 c))" },
+  "Compra de viatura": { pct: 0, motivo: "viatura ligeira de passageiros não é dedutível (art. 21.º n.º 1 a)); GPL/elétrica: escrever à mão" },
+};
+
+export function regraDedutivel(categoria: string | null | undefined, combustivel?: string | null) {
+  if (categoria === "Combustível (viatura)") {
+    if (combustivel === "Gasolina") return { pct: 0, motivo: "gasolina não é dedutível (art. 21.º n.º 1 b))" };
+    return { pct: 0.5, motivo: `${combustivel || "gasóleo/GPL"} dedutível a 50% (art. 21.º n.º 1 b))` };
+  }
+  return DEDUCAO_CATEGORIA[categoria ?? ""] ?? { pct: 1, motivo: "despesa da atividade: IVA todo dedutível" };
+}
+
+/**
+ * IVA que a empresa pode deduzir: só faturas com o NIF da empresa; o valor escrito à mão na
+ * despesa, se houver; senão, a regra automática da categoria (`regraDedutivel`).
  */
 export const dedutivel = (
   d: Pick<Despesa, "nif_cliente" | "iva" | "categoria" | "combustivel"> & { iva_dedutivel?: number | null }
@@ -135,11 +159,7 @@ export const dedutivel = (
   if ((d.nif_cliente ?? "").replace(/\D/g, "") !== NIF_EMPRESA) return 0;
   if (d.iva_dedutivel != null) return d.iva_dedutivel;
   const iva = d.iva ?? 0;
-  if (d.categoria === "Combustível (viatura)") {
-    if (d.combustivel === "Gasolina") return 0;
-    if (d.combustivel === "Gasóleo" || d.combustivel === "GPL") return Math.round((iva / 2) * 100) / 100;
-  }
-  return iva;
+  return Math.round(iva * regraDedutivel(d.categoria, d.combustivel).pct * 100) / 100;
 };
 
 /** Texto normalizado para comparar descrições (maiúsculas, sem acentos nem pontuação). */
