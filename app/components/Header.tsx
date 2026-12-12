@@ -84,6 +84,22 @@ export default function Header({ l = "pt" }: { l?: Lingua }) {
         </nav>
 
         <div className="flex items-center gap-3">
+          {/* Área reservada (/gestao): discreta, só com cadeado em ecrãs pequenos. */}
+          <Link
+            href="/gestao"
+            prefetch={false}
+            rel="nofollow"
+            aria-label={t.areaReservada}
+            title={t.areaReservada}
+            className="flex items-center gap-1.5 rounded-sm px-2 py-2 text-sm text-white/70 transition-colors hover:text-ouro-claro"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="1.5" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+            <span className="hidden xl:inline">{t.areaReservada}</span>
+          </Link>
+
           {/* Seletor de língua: leva à mesma página na língua escolhida. */}
           <div ref={caixaLinguas} className="relative">
             <button
@@ -162,6 +178,21 @@ export default function Header({ l = "pt" }: { l?: Lingua }) {
                 </Link>
               </li>
             ))}
+            <li className="border-t border-white/10 mt-2 pt-3">
+              <Link
+                href="/gestao"
+                prefetch={false}
+                rel="nofollow"
+                onClick={() => setAberto(false)}
+                className="flex items-center gap-2 py-2 text-sm text-white/70 hover:text-ouro-claro"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+              <rect x="5" y="11" width="14" height="9" rx="1.5" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+            </svg>
+                {t.areaReservada}
+              </Link>
+            </li>
             <li className="pb-3 pt-4 sm:hidden">
               <Link
                 href={pedido}
