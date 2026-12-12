@@ -149,8 +149,12 @@ Em /gestao/alojamentos (campos "Rede Wi-Fi" e "Palavra-passe Wi-Fi"). O guia lê
   **check-in online**. O **código do cofre** (escrito em /gestao/alojamentos, coluna
   `alojamentos.cofre`, nunca no código) só aparece **no dia da chegada até ao dia da saída** e
   **depois de feito o check-in**. Depois da saída, a página só agradece.
-- O check-in grava os hóspedes na tabela `checkins` (um por reserva; para corrigir, apaga-se na
-  gestão e o hóspede volta a preencher). Hóspedes estrangeiros = boletim SIBA, até 3 dias úteis
+- O check-in grava os hóspedes na tabela `checkins` (um por reserva). Depois de feito, o
+  mesmo link mostra os dados preenchidos para o hóspede rever e corrigir (botão "Guardar
+  alterações", até ao dia da saída; coluna `atualizado_em`). O n.º do documento nunca volta ao
+  navegador: aparece só o fim (•••• 123) e fica igual se o campo ficar em branco. Se o hóspede
+  alterar depois de marcado o SIBA, a gestão avisa para rever o boletim. "Apagar o check-in"
+  continua a existir para recomeçar do zero. Hóspedes estrangeiros = boletim SIBA, até 3 dias úteis
   depois da entrada (o prazo calculado não conta feriados).
 - **/gestao/checkins**: reservas desde há 14 dias, estado do check-in, hóspedes, prazo SIBA e
   botão "Marcar como comunicado no SIBA"; CSV com todos os hóspedes (12 meses) para o SIBA e o

@@ -379,6 +379,8 @@ create table if not exists checkins (
   hospedes jsonb not null default '[]',
   siba_comunicado_em timestamptz
 );
+-- O hóspede pode rever e corrigir o check-in no mesmo link (data da última alteração).
+alter table checkins add column if not exists atualizado_em timestamptz;
 
 -- Visitas ao site público, contadas de forma anónima: sem cookies e sem guardar o IP.
 -- visitante = resumo (hash) diário que muda todos os dias e não identifica ninguém.

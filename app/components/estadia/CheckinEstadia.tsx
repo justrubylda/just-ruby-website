@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import type { Lingua } from "../../guias";
 import { CODIGOS_PAISES } from "../../paises";
 import { useLingua } from "../guia/Lingua";
-import { TIPOS_DOC, type HospedeCheckin } from "./comum";
-import { enviarCheckin } from "@/app/(hospedes)/estadia/acoes";
+import { TIPOS_DOC, type HospedeCheckin, type HospedeGuardado } from "./comum";
+import { enviarCheckin, guardarCheckin } from "@/app/(hospedes)/estadia/acoes";
 
 // Check-in online da página da estadia: os dados de cada hóspede ficam gravados na
 // reserva (base de dados), para o registo obrigatório e os boletins SIBA.
+// Depois de feito, o mesmo link mostra os dados para rever e corrigir (botão Guardar);
+// o n.º do documento aparece só com o fim e fica igual se o campo ficar em branco.
 
 type Txt = Record<Lingua, string>;
 const t = (pt: string, en: string, es: string, fr: string): Txt => ({ pt, en, es, fr });
@@ -40,6 +42,10 @@ const X = {
     "Vos données servent uniquement à l’enregistrement obligatoire des voyageurs auprès des autorités portugaises (SIBA) et à la facture. Elles sont conservées de façon privée et ne sont partagées avec personne.",
   ),
   enviar: t("Concluir check-in", "Complete check-in", "Completar check-in", "Terminer l’enregistrement"),
+  guardar: t("Guardar alterações", "Save changes", "Guardar cambios", "Enregistrer les modifications"),
+  guardado: t("Alterações guardadas.", "Changes saved.", "Cambios guardados.", "Modifications enregistrées."),
+  manter: t("guardado — deixe em branco para manter", "saved — leave blank to keep it", "guardado — déjelo en blanco para mantenerlo", "enregistré — laissez vide pour le garder"),
+  terminou: t("A estadia já terminou: os dados já não podem ser alterados.", "The stay has ended: details can no longer be changed.", "La estancia ya terminó: los datos ya no se pueden cambiar.", "Le séjour est terminé : les informations ne peuvent plus être modifiées."),
   aEnviar: t("A enviar…", "Sending…", "Enviando…", "Envoi…"),
   faltam: t("Faltam campos por preencher ou há dados inválidos. Estão assinalados.", "Some fields are missing or invalid. They are marked.", "Faltan campos o hay datos no válidos. Están marcados.", "Certains champs sont vides ou invalides. Ils sont signalés."),
   feito: t("O check-in desta reserva já tinha sido feito.", "Check-in for this booking was already completed.", "El check-in de esta reserva ya estaba hecho.", "L’enregistrement de cette réservation était déjà fait."),
@@ -53,7 +59,11 @@ const DOCS: Record<(typeof TIPOS_DOC)[number], Txt> = {
   Outro: t("Outro", "Other", "Otro", "Autre"),
 };
 
-const vazio = (): HospedeCheckin => ({
+type HospedeForm = HospedeCheckin & { ref?: number; docMascara?: string };
+
+export type CheckinGuardado = { horaChegada: string; telefone: string; email: string; notas: string; hospedes: HospedeGuardado[] };
+
+const vazio = (): HospedeForm => ({
   nome: "",
   apelido: "",
   nascimento: "",
@@ -70,18 +80,28 @@ export default function CheckinEstadia({
   hospedesIniciais,
   maxHospedes,
   horaSugerida,
+  guardado,
 }: {
   token: string;
   hospedesIniciais: number;
   maxHospedes: number;
   horaSugerida: string;
+  /** Check-in já feito: o formulário abre preenchido para rever e guardar. */
+  guardado?: CheckinGuardado | null;
 }) {
   const { lingua: L } = useLingua();
   const router = useRouter();
   const [pendente, comecar] = useTransition();
   const n0 = Math.min(maxHospedes, Math.max(1, hospedesIniciais || 2));
-  const [hospedes, setHospedes] = useState<HospedeCheckin[]>(() => Array.from({ length: n0 }, vazio));
-  const [geral, setGeral] = useState({ horaChegada: horaSugerida, telefone: "", email: "", notas: "", regras: false });
+  const [hospedes, setHospedes] = useState<HospedeForm[]>(() =>
+    guardado?.hospedes.length ? guardado.hospedes.slice(0, maxHospedes) : Array.from({ length: n0 }, vazio),
+  );
+  const [geral, setGeral] = useState(() =>
+    guardado
+      ? { horaChegada: guardado.horaChegada, telefone: guardado.telefone, email: guardado.email, notas: guardado.notas, regras: true }
+      : { horaChegada: horaSugerida, telefone: "", email: "", notas: "", regras: false },
+  );
+  const [ok, setOk] = useState(false);
   const [maus, setMaus] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState("");
 
@@ -103,8 +123,10 @@ export default function CheckinEstadia({
 
   const mudarN = (n: number) =>
     setHospedes((hs) => (n > hs.length ? [...hs, ...Array.from({ length: n - hs.length }, vazio)] : hs.slice(0, n)));
-  const mudarH = (i: number, k: keyof HospedeCheckin, v: string) =>
+  const mudarH = (i: number, k: keyof HospedeCheckin, v: string) => {
+    setOk(false);
     setHospedes((hs) => hs.map((h, j) => (j === i ? { ...h, [k]: v } : h)));
+  };
 
   const campo =
     "mt-1.5 block w-full rounded-sm border border-xisto/25 bg-white px-3 py-2.5 text-base text-xisto aria-[invalid=true]:border-[#9a2b1f] aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-[#9a2b1f]";
@@ -114,9 +136,12 @@ export default function CheckinEstadia({
   function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro("");
+    setOk(false);
     comecar(async () => {
-      const r = await enviarCheckin(token, { ...geral, lingua: L, hospedes });
+      const r = await (guardado ? guardarCheckin : enviarCheckin)(token, { ...geral, lingua: L, hospedes });
       if (r.ok) {
+        setMaus(new Set());
+        if (guardado) setOk(true);
         router.refresh();
         return;
       }
@@ -124,7 +149,7 @@ export default function CheckinEstadia({
         setMaus(new Set(r.faltam));
         setErro(X.faltam[L]);
         setTimeout(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(), 30);
-      } else setErro(r.erro === "feito" ? X.feito[L] : X.erro[L]);
+      } else setErro(r.erro === "feito" ? X.feito[L] : r.erro === "terminou" ? X.terminou[L] : X.erro[L]);
       if (r.erro === "feito") router.refresh();
     });
   }
@@ -209,7 +234,14 @@ export default function CheckinEstadia({
           </label>
           <label className={rotulo}>
             {X.numDoc[L]}
-            <input value={h.numDoc} onChange={(e) => mudarH(i, "numDoc", e.target.value)} autoComplete="off" aria-invalid={inv(`numDoc${i}`)} className={campo} />
+            <input
+              value={h.numDoc}
+              onChange={(e) => mudarH(i, "numDoc", e.target.value)}
+              autoComplete="off"
+              placeholder={h.docMascara ? `${h.docMascara} (${X.manter[L]})` : undefined}
+              aria-invalid={inv(`numDoc${i}`)}
+              className={campo}
+            />
           </label>
           <label className={`${rotulo} sm:col-span-2`}>
             {X.paisDoc[L]}
@@ -238,13 +270,18 @@ export default function CheckinEstadia({
           </span>
         </label>
         <p className="text-sm text-cinza">{X.privacidade[L]}</p>
+        {ok && (
+          <p role="status" className="font-semibold text-[#1f5f3b]">
+            ✓ {X.guardado[L]}
+          </p>
+        )}
         {erro && (
           <p role="alert" className="font-semibold text-[#9a2b1f]">
             {erro}
           </p>
         )}
         <button type="submit" disabled={pendente} className="justify-self-start rounded-sm bg-preto px-6 py-3.5 font-semibold text-white hover:bg-xisto disabled:opacity-60">
-          {pendente ? X.aEnviar[L] : X.enviar[L]}
+          {pendente ? X.aEnviar[L] : guardado ? X.guardar[L] : X.enviar[L]}
         </button>
       </div>
     </form>

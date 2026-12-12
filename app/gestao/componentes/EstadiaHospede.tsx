@@ -115,6 +115,11 @@ export function EstadoSiba({ r, c, voltar }: { r: Reserva; c: Checkin; voltar: s
   const atrasado = !c.siba_comunicado_em && prazo && hojeLisboa() > prazo;
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
+      {c.siba_comunicado_em && c.atualizado_em && new Date(c.atualizado_em) > new Date(c.siba_comunicado_em) && (
+        <span className="rounded-full bg-[#f6e0dd] px-2.5 py-0.5 font-semibold text-[#8a2b1f]">
+          O hóspede alterou os dados depois de comunicados ao SIBA: rever o boletim
+        </span>
+      )}
       {c.siba_comunicado_em ? (
         <span className="rounded-full bg-[#e3f1e5] px-2.5 py-0.5 font-semibold text-[#1f5f2b]">SIBA comunicado a {dataPT(c.siba_comunicado_em)}</span>
       ) : (
@@ -170,6 +175,7 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
           <div className="mt-2 space-y-3">
             <p className="text-sm">
               <span className="font-semibold text-[#1f5f2b]">✓ Feito a {dataPT(c.criado_em)}</span>
+              {c.atualizado_em ? ` · corrigido pelo hóspede a ${dataPT(c.atualizado_em)}` : ""}
               {" · "}chegada prevista {c.hora_chegada} · {c.telefone}
               {c.email ? ` · ${c.email}` : ""}
             </p>
@@ -179,7 +185,7 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
             <form action={apagarCheckinAcao}>
               <input type="hidden" name="reserva" value={r.id} />
               <input type="hidden" name="voltar" value={voltar} />
-              <button className="text-xs text-cinza underline underline-offset-4 hover:text-[#8a2b1f]">Apagar o check-in (o hóspede volta a poder preenchê-lo)</button>
+              <button className="text-xs text-cinza underline underline-offset-4 hover:text-[#8a2b1f]">Apagar o check-in (o hóspede preenche tudo de novo; para corrigir basta ele abrir o link, alterar e guardar)</button>
             </form>
           </div>
         ) : (

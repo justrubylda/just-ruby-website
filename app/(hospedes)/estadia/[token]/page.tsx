@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CheckinEstadia from "@/app/components/estadia/CheckinEstadia";
+import { paraNavegador } from "@/app/components/estadia/comum";
 import Copiar from "@/app/components/guia/Copiar";
 import { LinguaProvider, SeletorLingua } from "@/app/components/guia/Lingua";
 import T, { l } from "@/app/components/guia/T";
@@ -49,10 +50,10 @@ const S = {
   ),
   feito: l("Check-in concluído. Obrigado!", "Check-in complete. Thank you!", "Check-in completado. ¡Gracias!", "Enregistrement terminé. Merci !"),
   feitoTexto: l(
-    "Recebemos os dados de todos os hóspedes. Se precisar de corrigir alguma coisa, fale connosco.",
-    "We have received everyone’s details. If anything needs correcting, just get in touch.",
-    "Hemos recibido los datos de todos los huéspedes. Si necesita corregir algo, hable con nosotros.",
-    "Nous avons bien reçu les informations de tous les voyageurs. Pour corriger quoi que ce soit, contactez-nous.",
+    "Recebemos os dados de todos os hóspedes. Pode revê-los abaixo e, se precisar de corrigir alguma coisa, altere e carregue em Guardar.",
+    "We have received everyone’s details. You can review them below: if anything needs correcting, change it and press Save.",
+    "Hemos recibido los datos de todos los huéspedes. Puede revisarlos abajo: si necesita corregir algo, cámbielo y pulse Guardar.",
+    "Nous avons bien reçu les informations de tous les voyageurs. Vous pouvez les revoir ci-dessous : pour corriger quoi que ce soit, modifiez et appuyez sur Enregistrer.",
   ),
   chegada: l("Chegada", "Arrival", "Llegada", "Arrivée"),
   mapa: l("Abrir no Google Maps", "Open in Google Maps", "Abrir en Google Maps", "Ouvrir dans Google Maps"),
@@ -242,14 +243,31 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
             <section id="checkin" aria-labelledby="t-checkin">
               <H2 id="checkin" t={S.checkin} />
               {checkin ? (
-                <div className="mt-6 border-l-4 border-[#1f7a4a] bg-[#e8f3ec] p-5">
-                  <p className="text-xl font-semibold text-[#1f5f3b]">
-                    ✓ <T t={S.feito} />
-                  </p>
-                  <p className="mt-1">
-                    <T t={S.feitoTexto} />
-                  </p>
-                </div>
+                <>
+                  <div className="mt-6 border-l-4 border-[#1f7a4a] bg-[#e8f3ec] p-5">
+                    <p className="text-xl font-semibold text-[#1f5f3b]">
+                      ✓ <T t={S.feito} />
+                    </p>
+                    <p className="mt-1">
+                      <T t={S.feitoTexto} />
+                    </p>
+                  </div>
+                  <div className="mt-6">
+                    <CheckinEstadia
+                      token={token}
+                      hospedesIniciais={r.hospedes ?? 2}
+                      maxHospedes={guia.hospedesMax}
+                      horaSugerida={horaSugerida}
+                      guardado={{
+                        horaChegada: checkin.hora_chegada ?? horaSugerida,
+                        telefone: checkin.telefone ?? "",
+                        email: checkin.email ?? "",
+                        notas: checkin.notas ?? "",
+                        hospedes: paraNavegador(checkin.hospedes ?? []),
+                      }}
+                    />
+                  </div>
+                </>
               ) : (
                 <>
                   <p className="mt-4 text-cinza">

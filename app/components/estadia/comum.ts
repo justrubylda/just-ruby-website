@@ -27,6 +27,37 @@ export type DadosCheckin = {
   hospedes: HospedeCheckin[];
 };
 
+/**
+ * O n.º do documento nunca volta ao navegador depois de gravado (RGPD: o link pode ser
+ * reencaminhado). Mostra-se só o fim; deixar o campo em branco mantém o número guardado.
+ */
+export const mascararDoc = (n: string) => (n.length > 3 ? `•••• ${n.slice(-3)}` : "••••");
+
+/** Hóspede como volta à página da estadia: sem o n.º do documento, com a posição na lista gravada. */
+export type HospedeGuardado = HospedeCheckin & { ref: number; docMascara: string };
+
+export function paraNavegador(hs: HospedeCheckin[]): HospedeGuardado[] {
+  return hs.map((h, ref) => ({ ...h, numDoc: "", ref, docMascara: mascararDoc(h.numDoc) }));
+}
+
+/**
+ * Na correção, um n.º de documento em branco quer dizer "manter o que estava" — só se for o
+ * mesmo hóspede da lista gravada (ref) com o mesmo tipo e país do documento.
+ */
+export function reporDocumentos(entrada: unknown, gravados: HospedeCheckin[]) {
+  const e = (entrada ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(e.hospedes)) return entrada;
+  const hospedes = e.hospedes.map((h0) => {
+    const h = (h0 ?? {}) as Record<string, unknown>;
+    const ref = typeof h.ref === "number" ? h.ref : -1;
+    const g = gravados[ref];
+    const vazio = typeof h.numDoc !== "string" || !h.numDoc.trim();
+    if (vazio && g && g.tipoDoc === h.tipoDoc && g.paisDoc === h.paisDoc) return { ...h, numDoc: g.numDoc };
+    return h;
+  });
+  return { ...e, hospedes };
+}
+
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 const pais = (v: unknown) => {
   const c = texto(v, 2).toUpperCase();

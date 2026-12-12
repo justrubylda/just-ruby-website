@@ -69,6 +69,7 @@ export type Checkin = {
   lingua: string | null;
   hospedes: HospedeCheckin[];
   siba_comunicado_em: string | null;
+  atualizado_em: string | null;
 };
 
 export async function obterCheckin(reservaId: number): Promise<Checkin | null> {
@@ -77,13 +78,23 @@ export async function obterCheckin(reservaId: number): Promise<Checkin | null> {
   return (c as unknown as Checkin) ?? null;
 }
 
-/** Grava o check-in (só uma vez por reserva; para corrigir, o hóspede fala com o anfitrião). */
+/** Grava o check-in (só uma vez por reserva; para corrigir, o hóspede usa o mesmo link e guarda). */
 export async function gravarCheckin(reservaId: number, d: DadosCheckin): Promise<boolean> {
   await garantirTabelas();
   const linhas = await sql()`insert into checkins (reserva_id, hora_chegada, telefone, email, notas, lingua, hospedes)
     values (${reservaId}, ${d.horaChegada}, ${d.telefone}, ${d.email || null}, ${d.notas || null}, ${d.lingua || null},
       ${sql().json(d.hospedes as never)})
     on conflict (reserva_id) do nothing returning id`;
+  return linhas.length > 0;
+}
+
+/** O hóspede corrigiu o check-in no mesmo link. */
+export async function atualizarCheckin(reservaId: number, d: DadosCheckin): Promise<boolean> {
+  await garantirTabelas();
+  const linhas = await sql()`update checkins set hora_chegada = ${d.horaChegada}, telefone = ${d.telefone},
+      email = ${d.email || null}, notas = ${d.notas || null}, lingua = ${d.lingua || null},
+      hospedes = ${sql().json(d.hospedes as never)}, atualizado_em = now()
+    where reserva_id = ${reservaId} returning id`;
   return linhas.length > 0;
 }
 
