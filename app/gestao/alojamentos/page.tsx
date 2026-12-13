@@ -14,7 +14,7 @@ export default async function Alojamentos({ searchParams }: { searchParams: Prom
   return (
     <div>
       <Titulo sub="Textos da fatura, Wi-Fi do guia e código do cofre. Ficam na base de dados (não no código público do site).">
-        Alojamentos
+        Dados das casas
       </Titulo>
       {sp.ok && <p className="mb-4 rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Guardado.</p>}
       <form action={guardarAlojamentos} className="space-y-4">

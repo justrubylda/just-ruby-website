@@ -47,7 +47,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   return (
     <div className="space-y-6">
       <Titulo sub="Bloqueie aqui as datas em que a casa está ocupada por fora (contrato, uso próprio…). O Airbnb e o Booking fecham-nas sozinhos.">
-        Calendário
+        Bloqueios e calendários
       </Titulo>
 
       {sp.ok && <p className="rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Datas bloqueadas.</p>}

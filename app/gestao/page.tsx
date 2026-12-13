@@ -11,6 +11,7 @@ import AtualizarSozinho from "./componentes/AtualizarSozinho";
 import BotaoSincronizar from "./componentes/BotaoSincronizar";
 import { SelectAuto } from "./componentes/Filtros";
 import { SemBaseDados, cartao } from "./componentes/ui";
+import { MENU } from "./componentes/menu";
 
 export const dynamic = "force-dynamic";
 
@@ -123,11 +124,29 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
           Ative a entrada com impressão digital no telemóvel (serve também para repor a palavra-passe se se esquecer
           dela):{" "}
           <Link href="/gestao/conta" className="font-semibold underline">
-            Gestão → Acesso
+            Site e definições → Acesso
           </Link>
           .
         </p>
       )}
+      <nav aria-label="Atalhos" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {MENU.filter((g) => g.id !== "painel").map((g) => (
+          <div key={g.id} className="rounded-lg bg-white p-3 shadow-sm">
+            <Link href={g.paginas[0].href} className="font-display text-lg hover:underline">
+              {g.label}
+            </Link>
+            <ul className="mt-1 space-y-0.5 text-sm">
+              {g.paginas.map((pg) => (
+                <li key={pg.href}>
+                  <Link href={pg.href} title={pg.descricao} className="text-cinza hover:text-xisto hover:underline">
+                    {pg.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-[24rem]">
           <SelectAuto name="ano" rotulo="Ano" value={String(ano)} opcoes={anosDisp.map((a) => ({ valor: String(a), texto: String(a) }))} />

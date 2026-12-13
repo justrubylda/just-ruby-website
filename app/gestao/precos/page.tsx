@@ -27,7 +27,7 @@ export default async function Precos({ searchParams }: { searchParams: Promise<R
   return (
     <div className="space-y-6">
       <Titulo sub="O preço do site é o que quer receber numa reserva direta. O hóspede vê-o no calendário de cada casa, com o total da estadia. Ao lado fica o preço a pôr no Airbnb e no Booking para receber o mesmo depois da comissão.">
-        Preços
+        Preços e épocas
       </Titulo>
 
       {sp.periodo && <p className="rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Época guardada. O site já a usa.</p>}
