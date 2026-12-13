@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apagarReservaAcao } from "../../acoes";
+import { apagarReservaAcao, faturarAntesAcao } from "../../acoes";
+import { calcular } from "../../lib/calculos";
 import { exigirSessao } from "../../lib/acesso";
 import { temBaseDados } from "../../lib/db";
 import { listarAlojamentos, obterReserva } from "../../lib/reservas";
@@ -9,7 +10,7 @@ import BotaoApagar from "../../componentes/BotaoApagar";
 import MensagemHospede, { MensagemLimpeza } from "../../componentes/MensagemHospede";
 import EstadiaHospede from "../../componentes/EstadiaHospede";
 import AvaliacaoHospede from "../../componentes/AvaliacaoHospede";
-import { SemBaseDados, Titulo, cartao } from "../../componentes/ui";
+import { SemBaseDados, Titulo, botaoSec, cartao } from "../../componentes/ui";
 import { dadosDoPedido, juntarEmail, obterEmail } from "../../lib/emailsReservas";
 
 export default async function Editar({
@@ -33,6 +34,7 @@ export default async function Editar({
   const pedido = pedidoId ? await dadosDoPedido(pedidoId) : null;
   const r = email ? juntarEmail(guardada, email.dados) : pedido ? { ...juntarEmail(guardada, pedido), pedido_id: pedidoId! } : guardada;
   const als = await listarAlojamentos();
+  const estado = calcular(guardada).estado;
   const origem = [r.origem, r.fonte && `fonte: ${r.fonte}`].filter(Boolean).join(" · ");
   return (
     <div>
@@ -43,6 +45,23 @@ export default async function Editar({
       <div className={cartao}>
         <FormReserva key={`e${emailId ?? 0}-p${pedidoId ?? 0}`} reserva={r} als={als} voltar={sp.voltar} emailId={email ? emailId : undefined} />
       </div>
+      {/* Regra: só passa a "Por faturar" no check-out, exceto se o Bruno disser (13/12/2026). */}
+      {estado === "Futura" && guardada.plataforma !== "Direto" && (
+        <form action={faturarAntesAcao} className={`${cartao} mt-4 flex flex-wrap items-center justify-between gap-3`}>
+          <p className="text-sm text-cinza">Esta reserva só passa a &quot;Por faturar&quot; no dia da saída.</p>
+          <input type="hidden" name="id" value={guardada.id} />
+          <input type="hidden" name="antes" value="1" />
+          <button className={botaoSec}>Passar já a &quot;Por faturar&quot;</button>
+        </form>
+      )}
+      {guardada.faturar_antes && estado === "Por faturar" && (
+        <form action={faturarAntesAcao} className={`${cartao} mt-4 flex flex-wrap items-center justify-between gap-3`}>
+          <p className="text-sm text-cinza">Passada a &quot;Por faturar&quot; antes da saída, à mão.</p>
+          <input type="hidden" name="id" value={guardada.id} />
+          <input type="hidden" name="antes" value="0" />
+          <button className={botaoSec}>Voltar a esperar pela saída</button>
+        </form>
+      )}
       <EstadiaHospede reserva={guardada} />
       <MensagemHospede reserva={r} />
       <MensagemLimpeza reserva={r} />

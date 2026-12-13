@@ -240,6 +240,9 @@ alter table reservas add column if not exists recebido_confirmado boolean not nu
 -- o Bruno confirmou no site que os dados (nome/NIF/morada/datas) estão prontos para emitir a
 -- fatura; a tarefa agendada só emite no CentralGest as reservas com esta marca a true.
 alter table reservas add column if not exists pronta_faturar boolean not null default false;
+-- o Bruno passou a reserva a "Por faturar" antes do check-out (regra normal: só no dia da saída;
+-- pedido do Bruno, 13/12/2026: "Excepto se eu disser outra coisa").
+alter table reservas add column if not exists faturar_antes boolean not null default false;
 -- ficheiro (PDF/imagem) da fatura/FR e do recibo, emitidos no CentralGest Cloud e guardados no
 -- Vercel Blob como "blob:<caminho>" (mesma convenção do campo "ficheiro" em despesas).
 alter table reservas add column if not exists fatura_ficheiro text;

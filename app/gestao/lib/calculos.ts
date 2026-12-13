@@ -40,6 +40,8 @@ export type Reserva = {
   recebido_confirmado?: boolean;
   /** O Bruno confirmou no site que os dados estão prontos para emitir a fatura no CentralGest. */
   pronta_faturar?: boolean;
+  /** O Bruno passou a reserva a "Por faturar" antes do check-out. */
+  faturar_antes?: boolean;
 };
 
 export type Estado = "Faturado" | "Por faturar" | "Futura" | "Sem fatura" | "Cancelada";
@@ -108,6 +110,9 @@ export function calcular(r: Reserva, hoje = hojeISO()): Calculo {
   // Reservas feitas no site (plataforma JUSTRUBY) vão logo para "Por faturar", mesmo se forem futuras,
   // para aparecerem em /gestao/faturar e seguirem para o CentralGest (pedido do Bruno, 08/12/2026).
   else if (r.plataforma === "JUSTRUBY") estado = "Por faturar";
+  // As outras só passam a "Por faturar" no dia do check-out (fatura até 5 dias úteis depois do
+  // serviço concluído), exceto se o Bruno a passar antes à mão (pedido do Bruno, 13/12/2026).
+  else if (r.faturar_antes) estado = "Por faturar";
   else if ((r.checkout ?? r.checkin ?? "9999") > hoje || (r.checkin ?? "9999") > hoje) estado = "Futura";
   else estado = "Por faturar";
   return {

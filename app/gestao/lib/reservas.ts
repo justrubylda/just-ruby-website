@@ -5,7 +5,7 @@ import type { Alojamento, Reserva } from "./calculos";
 export const CAMPOS = [
   "checkin", "checkout", "noites", "al", "plataforma", "hospede", "nif", "morada", "cod_reserva",
   "hospedes", "total", "comissao", "recebido", "limpeza", "taxa_iva", "fatura", "recibo", "notas",
-  "origem", "fonte", "ical_uid", "pedido_id", "cancelada", "pronta_faturar", "fatura_ficheiro", "recibo_ficheiro",
+  "origem", "fonte", "ical_uid", "pedido_id", "cancelada", "pronta_faturar", "faturar_antes", "fatura_ficheiro", "recibo_ficheiro",
 ] as const;
 export type Campo = (typeof CAMPOS)[number];
 export type NovaReserva = Partial<Pick<Reserva, Campo>>;
@@ -48,6 +48,7 @@ function limpar(dados: NovaReserva) {
   for (const k of CAMPOS) if (k in dados) o[k] = (dados as Record<string, unknown>)[k] ?? null;
   // a coluna é not null com omissão false: uma reserva nova sem o campo não pode gravar null
   if (o.pronta_faturar == null) delete o.pronta_faturar;
+  if (o.faturar_antes == null) delete o.faturar_antes;
   return o;
 }
 
@@ -173,7 +174,7 @@ export async function importarLote(novas: NovaReserva[], substituirNomeGenerico 
   for (let i = 0; i < inserir.length; i += 200) {
     const bloco = inserir.slice(i, i + 200).map((o) => {
       const l: Record<string, unknown> = {};
-      for (const c of colunas) l[c] = o[c] ?? (c === "taxa_iva" ? 0.06 : c === "cancelada" || c === "pronta_faturar" ? false : null);
+      for (const c of colunas) l[c] = o[c] ?? (c === "taxa_iva" ? 0.06 : c === "cancelada" || c === "pronta_faturar" || c === "faturar_antes" ? false : null);
       return l;
     });
     await sql()`insert into reservas ${sql()(bloco, colunas)}`;

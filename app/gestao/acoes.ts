@@ -280,6 +280,21 @@ export async function confirmarFaturaAcao(f: FormData) {
 }
 
 /**
+ * Passa uma reserva a "Por faturar" antes do check-out, ou volta a esperar pelo check-out
+ * (pedido do Bruno, 13/12/2026: a regra é o check-out, "excepto se eu disser outra coisa").
+ * Só muda o estado: a fatura continua a precisar de "Confirmar para faturar".
+ */
+export async function faturarAntesAcao(f: FormData) {
+  await exigirSessao();
+  const id = num(f, "id");
+  if (!id) return;
+  const antes = f.get("antes") === "1";
+  // voltar a esperar pelo check-out tira também a confirmação, para não sair fatura antes do tempo
+  await atualizarReserva(id, antes ? { faturar_antes: true } : { faturar_antes: false, pronta_faturar: false });
+  revalidatePath("/gestao", "layout");
+}
+
+/**
  * Anexa (ou substitui) o ficheiro (PDF/imagem) da fatura ou do recibo emitidos no
  * CentralGest, já carregado para o Vercel Blob por UploadDocCG. "campo" é "fatura" ou
  * "recibo" (pedido do Bruno, 02/12/2026: guardar no site os documentos do CentralGest).
