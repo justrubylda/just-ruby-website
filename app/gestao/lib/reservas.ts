@@ -173,7 +173,7 @@ export async function importarLote(novas: NovaReserva[], substituirNomeGenerico 
   for (let i = 0; i < inserir.length; i += 200) {
     const bloco = inserir.slice(i, i + 200).map((o) => {
       const l: Record<string, unknown> = {};
-      for (const c of colunas) l[c] = o[c] ?? (c === "taxa_iva" ? 0.06 : c === "cancelada" ? false : null);
+      for (const c of colunas) l[c] = o[c] ?? (c === "taxa_iva" ? 0.06 : c === "cancelada" || c === "pronta_faturar" ? false : null);
       return l;
     });
     await sql()`insert into reservas ${sql()(bloco, colunas)}`;
