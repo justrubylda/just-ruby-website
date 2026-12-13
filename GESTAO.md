@@ -21,6 +21,20 @@ na base de dados e editam-se em /gestao/alojamentos.
    na mesma ao abrir o painel (no máximo de 3 em 3 horas) ou com o botão.
 5. Voltar a publicar (Redeploy).
 
+## Menu (arrumado a 13/12/2026)
+
+O menu de cima tem grupos; dentro de cada grupo, uma segunda linha mostra as páginas dele
+(lista em `app/gestao/componentes/menu.ts`, usada também nos atalhos do Painel):
+
+- **Painel**
+- **Reservas**: Reservas · Pedidos do site · Check-ins · Importar
+- **Calendário e preços**: Disponibilidade e preços · Bloqueios e calendários (`/gestao/calendario`) · Preços e épocas (`/gestao/precos`)
+- **Faturação**: Por faturar · Recebimentos
+- **Contas**: Despesas · Banco · Deslocações · Resumo do ano
+- **Site e definições**: Fotos · Visitas ao site · Dados das casas (`/gestao/alojamentos`) · Acesso
+
+Página nova da gestão: acrescentar uma linha em `menu.ts`, no grupo certo.
+
 ## Primeira utilização
 
 Entrar em /gestao → Importar → carregar `Faturacao_JustRuby.xlsx` (histórico de
