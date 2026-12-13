@@ -375,7 +375,7 @@ export async function importarFicheiro(_: Relatorio | null, f: FormData): Promis
     const alForcado = txt(f, "al");
     const r = await importarFolhas(folhas, alForcado, als);
     revalidatePath("/gestao", "layout");
-    const nomes = { excel: "Excel JUST RUBY", airbnb: "CSV do Airbnb", booking: "Exportação do Booking" };
+    const nomes = { excel: "Excel JUST RUBY", airbnb: "CSV do Airbnb", booking: "Exportação do Booking", "booking-pagamentos": "Extrato de pagamentos do Booking" };
     return {
       ok: true,
       titulo: `${nomes[r.tipo]}: ${r.lidas} reserva(s) lidas.`,

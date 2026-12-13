@@ -36,6 +36,11 @@ export default async function Importar() {
             <b>Booking</b>: Extranet → Reservas → escolher o período → Descarregar. Traz o nº da reserva, o hóspede, o preço
             e a comissão. Escolha acima o alojamento se o ficheiro for de uma só casa.
           </li>
+          <li>
+            <b>Booking — extrato de pagamentos</b>: Extranet → Finanças → Pagamentos → escolher as datas → Descarregar
+            (CSV “Payout_from_…”). Completa as reservas com o hóspede, o valor bruto, a comissão + taxa de pagamentos e o
+            valor recebido, e liga cada transferência ao movimento do banco (carregue antes o extrato do Millennium).
+          </li>
         </ol>
       </section>
 

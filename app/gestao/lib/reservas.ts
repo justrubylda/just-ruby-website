@@ -119,7 +119,7 @@ export function encontrar(nova: NovaReserva, existentes: Reserva[]): Reserva | u
 
 /** Campos que uma importação pode completar numa reserva já existente (só se estiverem vazios). */
 const COMPLETAVEIS: Campo[] = [
-  "checkout", "hospede", "nif", "morada", "cod_reserva", "hospedes", "total", "comissao", "limpeza", "ical_uid", "plataforma",
+  "checkout", "hospede", "nif", "morada", "cod_reserva", "hospedes", "total", "comissao", "recebido", "limpeza", "ical_uid", "plataforma",
   "fatura", "recibo",
 ];
 

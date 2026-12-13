@@ -33,6 +33,7 @@ Entrar em /gestao → Importar → carregar `Faturacao_JustRuby.xlsx` (históric
 | Airbnb / Booking (iCal) | automático | datas e, no Airbnb, o código da reserva |
 | CSV do Airbnb | Importar | código, hóspede, noites, valor bruto, taxa |
 | Exportação do Booking | Importar | nº da reserva, hóspede, preço, comissão |
+| Extrato de pagamentos do Booking (`Payout_from_….csv`) | Importar | nº da reserva, hóspede, bruto, comissão + taxa de pagamentos, valor recebido; liga cada transferência ao movimento do banco |
 | Email de reserva (Airbnb, Booking, VRBO, outras) | automático (Outlook ligado) ou colado | hóspede, casa, datas, hóspedes, código, total, comissão, limpeza (o que o email trouxer) |
 | Formulário do site | automático | pedido em /gestao/pedidos → “Criar reserva” |
 | À mão | Reservas → Nova | tudo |
