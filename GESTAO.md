@@ -19,7 +19,18 @@ na base de dados e editam-se em /gestao/alojamentos.
 4. **Opcional: leitura diária** — `CRON_SECRET` (qualquer texto comprido). A Vercel chama
    /api/gestao/sincronizar todas as manhãs (vercel.json). Sem ela, a leitura faz-se
    na mesma ao abrir o painel (no máximo de 3 em 3 horas) ou com o botão.
-5. Voltar a publicar (Redeploy).
+5. **Segredo do site** — `SEGREDO_SITE` (Production e Preview, o mesmo valor, «Sensitive»).
+   A página Acesso da gestão mostra um valor aleatório para copiar. Cifra na base de dados as
+   chaves do Mailtrap, do Outlook e os códigos dos calendários/tarefa dos emails
+   (`app/gestao/lib/cifra.ts`, AES-256-GCM, prefixo `cifra:v1:`) e assina a sessão da gestão.
+   Sem ela, tudo fica como antes. **Não mudar nem apagar**: as chaves cifradas deixam de se ler
+   (voltar a ligar Mailtrap/Outlook) e as sessões terminam.
+6. Voltar a publicar (Redeploy).
+
+Segurança geral (14/12/2026): cabeçalhos de segurança em `next.config.ts` (o site não abre
+dentro de outras páginas); limite de 8 tentativas/pedidos em 15 min por visitante
+(`limite-acesso.ts`) na entrada, na página da estadia, no código do cofre e no formulário de
+pedidos (`/api/pedidos`).
 
 ## Menu (arrumado a 13/12/2026)
 
@@ -163,7 +174,10 @@ Em /gestao/alojamentos (campos "Rede Wi-Fi" e "Palavra-passe Wi-Fi"). O guia lê
 - A página mostra datas, chegada (mapa e passos do `app/guias.ts`), Wi-Fi, regras e o
   **check-in online**. O **código do cofre** (escrito em /gestao/alojamentos, coluna
   `alojamentos.cofre`, nunca no código) só aparece **no dia da chegada até ao dia da saída** e
-  **depois de feito o check-in**. Depois da saída, a página só agradece.
+  **depois de feito o check-in**, e só a quem escrever o **n.º do documento de um dos hóspedes**
+  do check-in (`PedirCofre.tsx`, ação `verCofre`; fica lembrado no aparelho até à saída, cookie
+  `jr_cofre` assinado). Depois da saída, a página só agradece. Códigos errados no link ou no
+  documento contam para o limite de 8 tentativas em 15 minutos.
 - O check-in grava os hóspedes na tabela `checkins` (um por reserva). Depois de feito, o
   mesmo link mostra os dados preenchidos para o hóspede rever e corrigir (botão "Guardar
   alterações", até ao dia da saída; coluna `atualizado_em`). O n.º do documento nunca volta ao

@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
-import { garantirTabelas, sql } from "./db";
+import { garantirTabelas, sql, temBaseDados } from "./db";
 
 const LIMITE = 8;
 const JANELA_MINUTOS = 15;
@@ -18,6 +18,7 @@ async function chaveAcesso(ambito: string) {
 }
 
 export async function acessoBloqueado(ambito: string) {
+  if (!temBaseDados()) return false;
   await garantirTabelas();
   const chave = await chaveAcesso(ambito);
   const [linha] = await sql()`select tentativas, inicio, bloqueado_ate from tentativas_acesso where chave = ${chave}`;
@@ -31,6 +32,7 @@ export async function acessoBloqueado(ambito: string) {
 }
 
 export async function registarFalhaAcesso(ambito: string) {
+  if (!temBaseDados()) return;
   await garantirTabelas();
   const chave = await chaveAcesso(ambito);
   // Limpeza oportunista para a tabela não crescer indefinidamente.
@@ -56,6 +58,7 @@ export async function registarFalhaAcesso(ambito: string) {
 }
 
 export async function limparFalhasAcesso(ambito: string) {
+  if (!temBaseDados()) return;
   await garantirTabelas();
   const chave = await chaveAcesso(ambito);
   await sql()`delete from tentativas_acesso where chave = ${chave}`;

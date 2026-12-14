@@ -1,5 +1,6 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
+import { assinarSite, iguaisSeguro } from "./cifra";
 import type { Reserva } from "./calculos";
 import { garantirTabelas, sql, temBaseDados } from "./db";
 import type { DadosCheckin, HospedeCheckin } from "@/app/components/estadia/comum";
@@ -145,4 +146,26 @@ export function paisPT(codigo: string) {
   } catch {
     return codigo;
   }
+}
+
+// ---------- código do cofre: confirmação extra ----------
+// Para ver o código do cofre, o hóspede escreve o n.º do documento de um dos hóspedes do
+// check-in (o site nunca o mostra de volta). Fica lembrado neste aparelho até ao fim da
+// estadia, num cookie assinado só com o n.º da reserva.
+
+export const COOKIE_COFRE = "jr_cofre";
+
+const normDoc = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+export function documentoCerto(escrito: string, hospedes: HospedeCheckin[]) {
+  const e = normDoc(escrito);
+  return e.length >= 4 && hospedes.some((h) => iguaisSeguro(normDoc(h.numDoc ?? ""), e));
+}
+
+const assinaturaCofre = (id: number) => assinarSite(`cofre:${id}`, process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "");
+
+export const valorCookieCofre = (id: number) => `${id}.${assinaturaCofre(id)}`;
+
+export function cofreLiberado(valor: string | undefined, id: number) {
+  return Boolean(valor) && iguaisSeguro(valor!, valorCookieCofre(id));
 }

@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import CheckinEstadia from "@/app/components/estadia/CheckinEstadia";
+import PedirCofre from "@/app/components/estadia/PedirCofre";
 import { paraNavegador } from "@/app/components/estadia/comum";
 import Copiar from "@/app/components/guia/Copiar";
 import { LinguaProvider, SeletorLingua } from "@/app/components/guia/Lingua";
 import T, { l } from "@/app/components/guia/T";
 import { anfitrioes, getGuia, type L } from "@/app/guias";
 import { slugDoAl, wifiDaCasa } from "@/app/gestao/lib/calendario";
-import { CODIGO_AIRBNB, cofreDaCasa, hojeLisboa, obterCheckin, reservaDoToken } from "@/app/gestao/lib/estadia";
+import { CODIGO_AIRBNB, COOKIE_COFRE, cofreDaCasa, cofreLiberado, hojeLisboa, obterCheckin, reservaDoToken } from "@/app/gestao/lib/estadia";
+import { acessoBloqueado, registarFalhaAcesso } from "@/app/gestao/lib/limite-acesso";
 import { getCasa, site } from "@/app/site";
 
 // Página da estadia de UMA reserva: /estadia/<código secreto>.
 // Junta a chegada, o check-in online e o código do cofre — este só aparece no dia da
-// chegada (até ao dia da saída) e depois de feito o check-in. Nada disto está no código:
+// chegada (até ao dia da saída), depois de feito o check-in e de escrito o n.º do documento
+// de um dos hóspedes (PedirCofre). Nada disto está no código:
 // vem tudo da base de dados.
 export const dynamic = "force-dynamic";
 
@@ -144,7 +148,10 @@ function AindaNao() {
 
 export default async function EstadiaPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
+  // Limite de tentativas (8 em 15 min por visitante) contra quem tenta adivinhar códigos.
+  if (await acessoBloqueado("estadia")) notFound();
   const r = await reservaDoToken(token);
+  if (!r) await registarFalhaAcesso("estadia");
   const slug = r?.al ? slugDoAl(r.al) : null;
   const guia = slug ? getGuia(slug) : undefined;
   const casa = slug ? getCasa(slug) : undefined;
@@ -155,6 +162,7 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
   const hoje = hojeLisboa();
   const terminou = hoje > r.checkout;
   const diaDoCofre = hoje >= r.checkin && hoje <= r.checkout;
+  const cofreVisivel = cofreLiberado((await cookies()).get(COOKIE_COFRE)?.value, r.id);
   const noites = Math.round((Date.parse(r.checkout) - Date.parse(r.checkin)) / 86400000);
   const primeiroNome = (r.hospede ?? "").trim().split(/\s+/)[0];
   const generico = /^h[óo]spede\b/i.test(primeiroNome);
@@ -347,6 +355,8 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
                       <T t={S.cofreCheckin} />
                     </a>
                   </p>
+                ) : !cofreVisivel ? (
+                  <PedirCofre token={token} />
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-4 border border-dashed border-ouro bg-preto px-5 py-5 text-white">

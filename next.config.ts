@@ -3,6 +3,24 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // desenhar páginas de PDF como imagem para ler o QR das faturas (módulo nativo)
   serverExternalPackages: ["@napi-rs/canvas"],
+  // Cabeçalhos de segurança em todas as páginas: o site não pode ser aberto dentro de outra
+  // página (protege a gestão de cliques enganosos), o navegador não adivinha tipos de ficheiro,
+  // só se usa https e não se passa o endereço completo a outros sites.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=63072000" },
+          { key: "Permissions-Policy", value: "geolocation=(), microphone=(), payment=(), usb=()" },
+        ],
+      },
+    ];
+  },
   experimental: {
     // ficheiros do Excel/Airbnb/Booking carregados na área de gestão
     serverActions: { bodySizeLimit: "6mb" },

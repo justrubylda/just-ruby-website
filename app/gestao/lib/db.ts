@@ -1,5 +1,6 @@
 import "server-only";
 import postgres from "postgres";
+import { cifrar, decifrar, estaCifrado, segredoSite } from "./cifra";
 
 // Base de dados da gestão (Neon, ligada pela Vercel). O endereço vem da variável
 // DATABASE_URL, que a integração Neon da Vercel cria sozinha. Nada fica no código.
@@ -414,12 +415,21 @@ export function garantirTabelas() {
   return g.__jrTabelas;
 }
 
+// Chaves de serviços guardadas cifradas (ver cifra.ts), quando SEGREDO_SITE está definida.
+const CIFRADAS = new Set(["mailtrap_token", "mailtrap_segredo", "outlook_refresh", "calendario_codigo", "emails_codigo"]);
+
 export async function lerConfig(chave: string) {
   const [l] = await sql()`select valor from config where chave = ${chave}`;
-  return (l?.valor as string | undefined) ?? null;
+  const valor = (l?.valor as string | undefined) ?? null;
+  if (!valor || !CIFRADAS.has(chave)) return valor;
+  if (estaCifrado(valor)) return decifrar(valor);
+  // Ainda em texto simples: passa a cifrado assim que houver SEGREDO_SITE.
+  if (segredoSite()) await sql()`update config set valor = ${cifrar(valor)} where chave = ${chave} and valor = ${valor}`;
+  return valor;
 }
 
 export async function gravarConfig(chave: string, valor: string) {
-  await sql()`insert into config (chave, valor) values (${chave}, ${valor})
+  const guardar = CIFRADAS.has(chave) && valor ? cifrar(valor) : valor;
+  await sql()`insert into config (chave, valor) values (${chave}, ${guardar})
     on conflict (chave) do update set valor = excluded.valor`;
 }

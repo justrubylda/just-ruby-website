@@ -1,4 +1,4 @@
-// Sessão da área de gestão: um cookie assinado (HMAC), sem guardar nada no servidor.
+// Sessão da área de gestão: um cookie assinado (HMAC, chave SEGREDO_SITE), sem guardar nada no servidor.
 // A palavra-passe fica na base de dados (só o "hash", ver palavra.ts); enquanto não houver
 // nenhuma lá, vale a da variável de ambiente GESTAO_PALAVRA_PASSE (Vercel).
 // O cookie leva uma "versão": mudar a palavra-passe muda a versão e termina as outras sessões
@@ -16,8 +16,19 @@ function b64url(buf: ArrayBuffer) {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/**
+ * Chave das assinaturas: a variável própria SEGREDO_SITE (32+ caracteres), separada da
+ * palavra-passe e do acesso à base de dados. Sem ela, a chave antiga (tirada da palavra-passe
+ * da Vercel e do endereço da base de dados). Mudar de uma para a outra termina as sessões.
+ */
+function segredoSessao() {
+  const proprio = process.env.SEGREDO_SITE ?? "";
+  if (proprio.length >= 32) return `${proprio}|jr-sessao-v1`;
+  return `${process.env.GESTAO_PALAVRA_PASSE ?? ""}|${process.env.DATABASE_URL ?? ""}|jr-gestao-v1`;
+}
+
 async function assinar(texto: string) {
-  const segredo = `${process.env.GESTAO_PALAVRA_PASSE ?? ""}|${process.env.DATABASE_URL ?? ""}|jr-gestao-v1`;
+  const segredo = segredoSessao();
   const chave = await crypto.subtle.importKey(
     "raw",
     enc.encode(segredo),

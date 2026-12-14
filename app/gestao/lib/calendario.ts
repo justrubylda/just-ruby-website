@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { casas } from "@/app/site";
 import { garantirTabelas, gravarConfig, lerConfig, sql, temBaseDados } from "./db";
+import { iguaisSeguro } from "./cifra";
 
 // O site é o calendário principal dos bloqueios.
 //
@@ -116,7 +117,7 @@ export async function codigoCalendario() {
 export async function codigoCerto(t: string | null) {
   if (!t || !temBaseDados()) return false;
   const certo = await lerConfig("calendario_codigo");
-  return Boolean(certo) && t === certo;
+  return Boolean(certo) && iguaisSeguro(t, certo!);
 }
 
 const dataIcs = (iso: string) => iso.replace(/-/g, "");

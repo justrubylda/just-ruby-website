@@ -4,6 +4,7 @@ import { SemBaseDados, Titulo, botaoSec, cartao } from "../componentes/ui";
 import { exigirSessao } from "../lib/acesso";
 import { listarAparelhos } from "../lib/digital";
 import { temBaseDados } from "../lib/db";
+import { novoSegredo, segredoSite } from "../lib/cifra";
 import FormMudar from "./FormMudar";
 
 const dia = (iso: string) => new Date(iso).toLocaleDateString("pt-PT", { timeZone: "Europe/Lisbon" });
@@ -61,6 +62,31 @@ export default async function Acesso({ searchParams }: { searchParams: Promise<R
           aparelho; o site nunca a recebe.
         </p>
         <AtivarDigital />
+      </section>
+
+      <section className={`${cartao} max-w-xl`} aria-labelledby="t-segredo">
+        <h2 id="t-segredo" className="font-display text-xl">
+          Segredo do site
+        </h2>
+        {segredoSite() ? (
+          <p className="mt-1 text-sm">
+            <b className="text-[#1f5f2b]">✓ Definido.</b> As chaves do Mailtrap, do Outlook e dos calendários ficam cifradas na
+            base de dados e a sessão da gestão tem chave própria. Não apague nem mude a variável SEGREDO_SITE na Vercel: se
+            mudar, é preciso voltar a ligar o Mailtrap e o Outlook.
+          </p>
+        ) : (
+          <>
+            <p className="mt-1 text-sm">
+              <b className="text-[#8a2b1f]">Ainda não está definido.</b> Na Vercel (Settings → Environment Variables), crie a
+              variável <b>SEGREDO_SITE</b> em Production e Preview, com o valor abaixo, marque-a como «Sensitive» e volte a
+              publicar. Depois disto terá de entrar outra vez na gestão.
+            </p>
+            <p className="mt-3 break-all rounded-md bg-black/5 p-3 font-mono text-sm select-all">{novoSegredo()}</p>
+            <p className="mt-2 text-xs text-cinza">
+              Valor aleatório gerado agora só para si; não fica guardado em lado nenhum. Não o envie por mensagem.
+            </p>
+          </>
+        )}
       </section>
 
       <section className={`${cartao} max-w-xl`} aria-labelledby="t-mudar">

@@ -1,6 +1,7 @@
 import { casas } from "@/app/site";
 import { MAX_ADULTOS, MAX_CRIANCAS } from "@/app/lib/lotacao";
 import { garantirTabelas, sql, temBaseDados } from "@/app/gestao/lib/db";
+import { acessoBloqueado, registarFalhaAcesso } from "@/app/gestao/lib/limite-acesso";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { orcamento } from "@/app/lib/orcamento";
 
@@ -21,6 +22,9 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 });
   }
   if (d.site) return new Response(null, { status: 204 }); // campo escondido preenchido = robô
+  // No máximo 8 pedidos em 15 minutos por visitante (só um hash, nunca o IP), contra robôs.
+  if (await acessoBloqueado("pedidos")) return new Response(null, { status: 429 });
+  await registarFalhaAcesso("pedidos");
   const casa = casas.find((c) => c.slug === d.casa)?.slug;
   if (!casa || !dataOk(d.chegada) || !dataOk(d.partida) || String(d.partida) <= String(d.chegada))
     return new Response(null, { status: 400 });
