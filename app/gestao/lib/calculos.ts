@@ -15,6 +15,9 @@ export type Reserva = {
   hospede: string | null;
   nif: string | null;
   morada: string | null;
+  /** Contactos do hóspede (não vão para a fatura). */
+  telefone?: string | null;
+  email?: string | null;
   cod_reserva: string | null;
   hospedes: number | null;
   total: number | null; // valor da estadia c/ IVA (o que se fatura)

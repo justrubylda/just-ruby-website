@@ -218,7 +218,9 @@ export default function FormReserva({
         </label>
         <Campo nome="nif" texto="NIF" v={v} set={set} inputMode="numeric" />
         <Campo nome="cod_reserva" texto="Cód. reserva" v={v} set={set} />
-        <Campo nome="morada" texto="Morada / Contacto" v={v} set={set} className="col-span-2 sm:col-span-4" />
+        <Campo nome="morada" texto="Morada (vai para a fatura)" v={v} set={set} className="col-span-2 sm:col-span-4" />
+        <Campo nome="telefone" texto="Telefone" v={v} set={set} tipo="tel" autoComplete="off" className="col-span-2" />
+        <Campo nome="email" texto="Email" v={v} set={set} tipo="email" autoComplete="off" className="col-span-2" />
       </fieldset>
 
       <fieldset className="grid grid-cols-2 gap-4 sm:grid-cols-5">

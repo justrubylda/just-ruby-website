@@ -3,7 +3,7 @@ import { garantirTabelas, sql } from "./db";
 import type { Alojamento, Reserva } from "./calculos";
 
 export const CAMPOS = [
-  "checkin", "checkout", "noites", "al", "plataforma", "hospede", "nif", "morada", "cod_reserva",
+  "checkin", "checkout", "noites", "al", "plataforma", "hospede", "nif", "morada", "telefone", "email", "cod_reserva",
   "hospedes", "total", "comissao", "recebido", "limpeza", "taxa_iva", "fatura", "recibo", "notas",
   "origem", "fonte", "ical_uid", "pedido_id", "cancelada", "pronta_faturar", "faturar_antes", "fatura_ficheiro", "recibo_ficheiro",
 ] as const;

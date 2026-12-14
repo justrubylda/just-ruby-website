@@ -344,7 +344,9 @@ function lerPorRotulos(
   const comissao = comissaoBruta != null ? Math.abs(comissaoBruta) : null;
   const limpeza = valorEuros(valorDe(ls, ROTULOS.limpeza));
   const nif = valorDe(ls, ROTULOS.nif)?.match(/\d{9}/)?.[0] ?? null;
-  const contacto = [valorDe(ls, ROTULOS.telefone), valorDe(ls, ROTULOS.email)].filter(Boolean).join(" · ") || null;
+  const telefone = valorDe(ls, ROTULOS.telefone);
+  const email = valorDe(ls, ROTULOS.email);
+  const contacto = [telefone, email].filter(Boolean).join(" · ") || null;
   const al = alojamentoDe([valorDe(ls, ROTULOS.propriedade) ?? "", assunto, ...ls]);
 
   if (!codigo) avisos.push("Não encontrei o número da reserva.");
@@ -372,6 +374,8 @@ function lerPorRotulos(
       hospede,
       nif,
       morada: contacto,
+      telefone,
+      email,
       cod_reserva: codigo,
       hospedes,
       total,

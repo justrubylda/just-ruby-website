@@ -246,6 +246,9 @@ alter table reservas add column if not exists pronta_faturar boolean not null de
 alter table reservas add column if not exists faturar_antes boolean not null default false;
 -- ficheiro (PDF/imagem) da fatura/FR e do recibo, emitidos no CentralGest Cloud e guardados no
 -- Vercel Blob como "blob:<caminho>" (mesma convenção do campo "ficheiro" em despesas).
+-- contactos do hóspede (telefone e email), separados da morada que vai para a fatura
+alter table reservas add column if not exists telefone text;
+alter table reservas add column if not exists email text;
 alter table reservas add column if not exists fatura_ficheiro text;
 alter table reservas add column if not exists recibo_ficheiro text;
 -- IVA que se pode deduzir, quando não é o IVA todo da fatura (ex.: viatura a GPL, 50%)

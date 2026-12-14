@@ -101,6 +101,16 @@ export type ReservaCalendario = {
   plataforma: string | null;
   cod_reserva: string | null;
   notas: string | null;
+  telefone: string | null;
+  email: string | null;
+};
+
+const TELEFONE = /\+?\d[\d\s().-]{7,}\d/;
+const EMAIL = /[^\s@·,;]+@[^\s@·,;]+\.[a-z]{2,}/i;
+/** Telefone escrito no meio de outro texto (pelo menos 9 algarismos, para não apanhar códigos postais). */
+const telefoneDe = (t: string | null) => {
+  const m = t?.match(TELEFONE)?.[0].trim();
+  return m && m.replace(/\D/g, "").length >= 9 ? m : null;
 };
 
 /**
@@ -109,11 +119,22 @@ export type ReservaCalendario = {
  */
 export async function reservasDoCalendario(al: string, desde: string): Promise<ReservaCalendario[]> {
   await garantirTabelas();
-  return (await sql()`
-    select id, checkin as inicio, checkout as fim, hospede, hospedes, plataforma, cod_reserva, notas from reservas
-    where al = ${al} and cancelada = false and checkin is not null and checkout is not null
-      and checkout > checkin and checkout > ${desde}
-    order by checkin`) as unknown as ReservaCalendario[];
+  // Contactos: os da reserva; senão os do check-in online; senão o que estiver na morada
+  // (as reservas antigas e as importadas guardavam lá o telefone e o email).
+  const linhas = (await sql()`
+    select r.id, r.checkin as inicio, r.checkout as fim, r.hospede, r.hospedes, r.plataforma, r.cod_reserva, r.notas,
+      coalesce(nullif(r.telefone, ''), nullif(c.telefone, '')) as telefone,
+      coalesce(nullif(r.email, ''), nullif(c.email, '')) as email,
+      r.morada
+    from reservas r left join checkins c on c.reserva_id = r.id
+    where r.al = ${al} and r.cancelada = false and r.checkin is not null and r.checkout is not null
+      and r.checkout > r.checkin and r.checkout > ${desde}
+    order by r.checkin`) as unknown as (ReservaCalendario & { morada: string | null })[];
+  return linhas.map(({ morada, ...r }) => ({
+    ...r,
+    telefone: r.telefone ?? telefoneDe(morada),
+    email: r.email ?? morada?.match(EMAIL)?.[0] ?? null,
+  }));
 }
 
 /** Igual a `ocupadoNoSite`, mas pelo slug e sem nunca falhar (para as páginas públicas). */

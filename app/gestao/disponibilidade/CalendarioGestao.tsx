@@ -16,7 +16,34 @@ import type { Origem, Periodo, ReservaCalendario } from "../lib/calendario";
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const DIAS = ["S", "T", "Q", "Q", "S", "S", "D"];
-const MESES_A_FRENTE = 11;
+const DIAS_CURTOS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+const DIAS_LONGOS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
+
+type Vista = "ano" | "mes" | "semana" | "dia";
+const VISTAS: { id: Vista; texto: string }[] = [
+  { id: "ano", texto: "Ano" },
+  { id: "mes", texto: "Mês" },
+  { id: "semana", texto: "Semana" },
+  { id: "dia", texto: "Dia" },
+];
+const LEGENDA: Record<Origem, string> = {
+  site: "Bloqueado no site",
+  "airbnb-reserva": "Reserva no Airbnb",
+  "airbnb-bloqueio": "Indisponível no Airbnb",
+  booking: "Fechado ou reservado no Booking",
+};
+
+const somar = (iso: string, n: number) => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+const somarMeses = (iso: string, n: number) => {
+  const d = new Date(Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1 + n, 1));
+  return d.toISOString().slice(0, 10);
+};
+/** 0 = segunda … 6 = domingo. */
+const diaSemana = (iso: string) => (new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7;
 
 
 const COR: Record<Origem, string> = {
@@ -42,7 +69,11 @@ const dataPT = (iso: string) => iso.split("-").reverse().join("/");
 const origemDaReserva = (r: ReservaCalendario): Origem =>
   /airbnb/i.test(r.plataforma ?? "") ? "airbnb-reserva" : /booking/i.test(r.plataforma ?? "") ? "booking" : "site";
 
-const primeiroNome = (n: string | null) => (n ?? "").trim().split(/\s+/)[0] || "Hóspede";
+/** Primeiro e último nome (para caber no dia do mês). */
+const nomeCurto = (n: string | null) => {
+  const p = (n ?? "").trim().split(/\s+/).filter(Boolean);
+  return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0] || "Hóspede";
+};
 
 export type BloqueioSite = { id: number; inicio: string; fim: string; motivo: string | null };
 export type ReservaSite = { id: number; inicio: string; fim: string; resumo: string };
@@ -72,7 +103,9 @@ export default function CalendarioGestao({
   /** Preço de cada noite livre (AAAA-MM-DD → €), já calculado no servidor. */
   precos: Record<string, number>;
 }) {
-  const [desvio, setDesvio] = useState(0);
+  const [vista, setVista] = useState<Vista>("mes");
+  /** Dia de referência do período à vista (AAAA-MM-DD). */
+  const [ref, setRef] = useState(hoje);
   const [chegada, setChegada] = useState("");
   const [partida, setPartida] = useState("");
   const [sobre, setSobre] = useState("");
@@ -187,16 +220,48 @@ export default function CalendarioGestao({
   const fimIntervalo = partida || (aEscolherPartida && sobre > chegada ? sobre : "");
   const noIntervalo = (iso: string) => Boolean(chegada && fimIntervalo && iso > chegada && iso < fimIntervalo);
 
-  const meses = Array.from({ length: 6 }, (_, k) => {
-    const [ha, hm] = hoje.split("-").map(Number);
-    const d = new Date(Date.UTC(ha, hm - 1 + desvio + k, 1));
-    return { ano: d.getUTCFullYear(), mes: d.getUTCMonth() };
-  });
+  // ---------- vistas: ano, mês, semana, dia ----------
+  const [ha, hm] = hoje.split("-").map(Number);
+  const minimoISO = new Date(Date.UTC(ha, hm - 1 - mesesAtras, 1)).toISOString().slice(0, 10);
+  const maximoISO = somar(hoje, 400);
 
-  // Janela visível (6 meses): para a lista de hóspedes e notas por baixo do calendário.
-  const janelaInicio = `${meses[0].ano}-${String(meses[0].mes + 1).padStart(2, "0")}-01`;
-  const ultimo = meses[meses.length - 1];
-  const janelaFim = new Date(Date.UTC(ultimo.ano, ultimo.mes + 1, 1)).toISOString().slice(0, 10);
+  const primeiroDoMes = (iso: string) => `${iso.slice(0, 7)}-01`;
+  const segunda = (iso: string) => somar(iso, -diaSemana(iso));
+  const [janelaInicio, janelaFim] = ((): [string, string] => {
+    // "Ano" = 12 meses a partir do mês de referência (assim começa no mês atual, não em janeiro).
+    if (vista === "ano") return [primeiroDoMes(ref), somarMeses(primeiroDoMes(ref), 12)];
+    if (vista === "mes") return [primeiroDoMes(ref), somarMeses(primeiroDoMes(ref), 1)];
+    if (vista === "semana") return [segunda(ref), somar(segunda(ref), 7)];
+    return [ref, somar(ref, 1)];
+  })();
+  const meses: { ano: number; mes: number }[] = [];
+  for (let d = primeiroDoMes(janelaInicio); d < janelaFim; d = somarMeses(d, 1))
+    meses.push({ ano: Number(d.slice(0, 4)), mes: Number(d.slice(5, 7)) - 1 });
+
+  const passo = (dir: 1 | -1) =>
+    vista === "ano"
+      ? somarMeses(primeiroDoMes(ref), 12 * dir)
+      : vista === "mes"
+        ? somarMeses(primeiroDoMes(ref), dir)
+        : somar(ref, (vista === "semana" ? 7 : 1) * dir);
+  const podeRecuar = janelaInicio > minimoISO;
+  const podeAvancar = janelaFim <= maximoISO;
+  const mudarVista = (v: Vista) => {
+    setVista(v);
+    // Ao mudar de vista, fica-se no período que inclui hoje (se estiver à vista) ou o início do atual.
+    setRef(hoje >= janelaInicio && hoje < janelaFim ? hoje : janelaInicio);
+  };
+
+  const tituloPeriodo =
+    vista === "ano"
+      ? `${MESES[meses[0].mes]} ${meses[0].ano} a ${MESES[meses[11].mes]} ${meses[11].ano}`
+      : vista === "mes"
+        ? `${MESES[Number(ref.slice(5, 7)) - 1]} ${ref.slice(0, 4)}`
+        : vista === "semana"
+          ? `${dataPT(janelaInicio).slice(0, 5)} a ${dataPT(somar(janelaFim, -1))}`
+          : `${DIAS_LONGOS[diaSemana(ref)]}, ${dataPT(ref)}`;
+
+  // Lista de hóspedes e notas do período à vista.
   const naJanela = [
     ...reservas
       .filter((r) => r.fim > janelaInicio && r.inicio < janelaFim)
@@ -212,74 +277,222 @@ export default function CalendarioGestao({
     return vals.length ? String(Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)) : "";
   }, [precos]);
 
-  const desenharMes = (ano: number, mes: number) => {
+  /** Tudo o que se mostra num dia, igual em todas as vistas. */
+  const infoDoDia = (iso: string) => {
+    const passado = iso < hoje;
+    const h = hospedeNoDia(iso);
+    const b = bloqueioNoDia(iso);
+    const bp = passado && !h ? b : null;
+    const o = passado ? (h ? origemDaReserva(h) : bp ? "site" : null) : origemDoDia(iso);
+    const ponta = iso === chegada || iso === partida;
+    const clicavel = o === null || o === "site" || Boolean(h);
+    const p = !passado && !o ? precos[iso] : undefined;
+    const desativado = passado ? !h && !bp : !clicavel && !ponta && !podeSerSaida(iso);
+    const titulo = h
+      ? `${h.hospede ?? "Hóspede"}${h.hospedes ? ` · ${h.hospedes} pessoas` : ""}${h.plataforma ? ` · ${h.plataforma}` : ""}${h.notas ? ` — ${h.notas}` : ""}`
+      : b
+        ? `Bloqueado${b.motivo ? `: ${b.motivo}` : ""}${passado ? "" : " — clique para desbloquear"}`
+        : o
+          ? LEGENDA[o]
+          : undefined;
+    const cor = ponta
+      ? "bg-ouro font-semibold text-preto"
+      : noIntervalo(iso)
+        ? "bg-ouro/25"
+        : passado
+          ? o
+            ? `${COR[o]} cursor-pointer opacity-45`
+            : "text-black/25"
+          : o
+            ? `${COR[o]} ${clicavel ? "cursor-pointer" : "cursor-not-allowed opacity-80"}`
+            : "bg-[#f6f4f0] hover:ring-1 hover:ring-ouro-escuro";
+    const entra = reservas.find((r) => r.inicio === iso) ?? null;
+    const sai = reservas.find((r) => r.fim === iso) ?? null;
+    return { passado, h, b, o, p, desativado, titulo, cor, entra, sai };
+  };
+
+  const celulasDoMes = (ano: number, mes: number) => {
     const primeiro = new Date(Date.UTC(ano, mes, 1));
     const dias = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
     const celulas: (string | null)[] = Array((primeiro.getUTCDay() + 6) % 7).fill(null);
     for (let d = 1; d <= dias; d++) celulas.push(`${ano}-${String(mes + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+    return celulas;
+  };
+
+  // Mês pequeno (vista Ano) ou grande (vista Mês).
+  const desenharMes = (ano: number, mes: number, grande: boolean) => (
+    <div key={`${ano}-${mes}`}>
+      {!grande && (
+        <button
+          type="button"
+          onClick={() => {
+            setVista("mes");
+            setRef(`${ano}-${String(mes + 1).padStart(2, "0")}-01`);
+          }}
+          className="block w-full text-center text-sm font-semibold hover:underline"
+        >
+          {MESES[mes]} {mes === 0 || (ano === meses[0].ano && mes === meses[0].mes) ? ano : ""}
+        </button>
+      )}
+      <div className={`mt-1 grid grid-cols-7 text-center ${grande ? "gap-1 text-sm" : "gap-0.5 text-[0.7rem]"}`}>
+        {(grande ? DIAS_CURTOS : DIAS).map((d, i) => (
+          <span key={i} className="pb-1 font-semibold text-cinza">
+            {d}
+          </span>
+        ))}
+        {celulasDoMes(ano, mes).map((iso, i) => {
+          if (!iso) return <span key={i} />;
+          const d = infoDoDia(iso);
+          const mostrarNome = d.h && (iso === d.h.inicio || diaSemana(iso) === 0 || iso.endsWith("-01"));
+          return (
+            <button
+              key={iso}
+              type="button"
+              disabled={d.desativado}
+              onClick={() => clicar(iso)}
+              onMouseEnter={() => setSobre(iso)}
+              title={d.titulo}
+              className={`flex min-w-0 flex-col rounded-sm px-1 leading-tight transition-colors ${
+                grande ? "min-h-16 items-start justify-start py-1 sm:min-h-24 sm:p-1.5" : "min-h-8 items-center justify-center py-0.5"
+              } ${d.cor} ${iso === hoje ? "ring-2 ring-preto" : ""}`}
+            >
+              <span className={grande ? "text-xs font-semibold sm:text-sm" : ""}>{Number(iso.slice(8))}</span>
+              {d.p != null && (
+                <span className={`text-cinza ${grande ? "mt-auto text-[0.7rem] sm:text-xs" : "hidden"}`}>{Math.round(d.p)}€</span>
+              )}
+              {grande && d.h && (
+                <span className={`mt-auto w-full truncate text-left text-[0.62rem] sm:text-xs ${mostrarNome ? "font-semibold" : "opacity-0"}`}>
+                  {grande && mostrarNome ? nomeCurto(d.h.hospede) : "·"}
+                  {mostrarNome && d.h.notas ? " ✎" : ""}
+                </span>
+              )}
+              {grande && !d.h && d.b && iso === d.b.inicio && (
+                <span className="mt-auto w-full truncate text-left text-[0.62rem] sm:text-xs">{d.b.motivo || "Bloqueado"}</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  // Contactos com ligação para telefonar, WhatsApp e email.
+  const contactos = (r: ReservaCalendario, pequeno = false) =>
+    r.telefone || r.email ? (
+      <span className={`flex flex-wrap gap-x-3 gap-y-0.5 ${pequeno ? "text-xs" : "text-sm"}`}>
+        {r.telefone && (
+          <>
+            <a href={`tel:${r.telefone.replace(/[^\d+]/g, "")}`} className="font-semibold underline underline-offset-2">
+              {r.telefone}
+            </a>
+            <a
+              href={`https://wa.me/${r.telefone.replace(/\D/g, "")}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2"
+            >
+              WhatsApp
+            </a>
+          </>
+        )}
+        {r.email && (
+          <a href={`mailto:${r.email}`} className="break-all underline underline-offset-2">
+            {r.email}
+          </a>
+        )}
+      </span>
+    ) : (
+      <span className={`text-cinza ${pequeno ? "text-xs" : "text-sm"}`}>Sem contactos</span>
+    );
+
+  // Cartão de uma reserva (vistas Semana e Dia).
+  const cartaoReserva = (r: ReservaCalendario, etiqueta?: string) => (
+    <div key={`${etiqueta}-${r.id}`} className="rounded-md bg-white/80 p-2 text-left text-preto ring-1 ring-black/10">
+      {etiqueta && <p className="text-[0.65rem] font-semibold uppercase tracking-wide text-cinza">{etiqueta}</p>}
+      <p className="font-semibold">{r.hospede || "Hóspede sem nome"}</p>
+      <p className="text-xs text-cinza">
+        {dataPT(r.inicio)} → {dataPT(r.fim)}
+        {r.hospedes ? ` · ${r.hospedes} pessoas` : ""}
+        {r.plataforma ? ` · ${r.plataforma}` : ""}
+      </p>
+      <div className="mt-1">{contactos(r, true)}</div>
+      {r.notas && <p className="mt-1 whitespace-pre-line text-xs">✎ {r.notas}</p>}
+      <div className="mt-1 flex gap-3 text-xs">
+        <button type="button" onClick={() => abrirHospede(r)} className="font-semibold underline underline-offset-2">
+          Ver
+        </button>
+        <Link href={`/gestao/reservas/${r.id}`} className="underline underline-offset-2">
+          Abrir reserva
+        </Link>
+      </div>
+    </div>
+  );
+
+  const desenharSemana = () => (
+    <div className="grid gap-2 sm:grid-cols-7">
+      {Array.from({ length: 7 }, (_, k) => somar(janelaInicio, k)).map((iso) => {
+        const d = infoDoDia(iso);
+        const fica = d.h && d.h.inicio !== iso ? d.h : null;
+        return (
+          <div key={iso} className={`flex min-h-32 flex-col gap-1.5 rounded-md p-2 ${d.cor.replace("opacity-45", "opacity-75")} ${iso === hoje ? "ring-2 ring-preto" : ""}`}>
+            <button
+              type="button"
+              disabled={d.desativado}
+              onClick={() => clicar(iso)}
+              onMouseEnter={() => setSobre(iso)}
+              title={d.titulo}
+              className="flex items-baseline justify-between gap-2 text-left disabled:cursor-default"
+            >
+              <span className="text-sm font-semibold">
+                {DIAS_CURTOS[diaSemana(iso)]} {dataPT(iso).slice(0, 5)}
+              </span>
+              {d.p != null && <span className="text-xs text-cinza">{Math.round(d.p)}€</span>}
+            </button>
+            {d.sai && d.sai.id !== d.h?.id && cartaoReserva(d.sai, "Sai")}
+            {d.entra && cartaoReserva(d.entra, "Entra")}
+            {fica && cartaoReserva(fica, "Fica")}
+            {!d.h && d.b && <p className="text-xs">Bloqueado{d.b.motivo ? `: ${d.b.motivo}` : ""}</p>}
+            {!d.h && !d.b && d.o && <p className="text-xs">{LEGENDA[d.o]}</p>}
+            {!d.o && !d.sai && !d.passado && <p className="text-xs text-cinza">Livre</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const desenharDia = () => {
+    const d = infoDoDia(ref);
+    const fica = d.h && d.h.inicio !== ref ? d.h : null;
     return (
-      <div key={`${ano}-${mes}`}>
-        <p className="text-center text-sm font-semibold">
-          {MESES[mes]} {ano}
+      <div className={`rounded-md p-4 ${d.o ? COR[d.o] : "bg-[#f6f4f0]"} ${d.passado && d.o ? "opacity-80" : ""}`}>
+        <p className="font-display text-xl">
+          {d.h ? "Ocupado" : d.b ? "Bloqueado" : d.o ? LEGENDA[d.o] : d.passado ? "Sem reserva" : "Livre"}
+          {d.p != null ? ` · ${Math.round(d.p)}€ a noite` : ""}
         </p>
-        <div className="mt-2 grid grid-cols-7 gap-1 text-center text-xs">
-          {DIAS.map((d, i) => (
-            <span key={i} className="pb-1 font-semibold text-cinza">
-              {d}
-            </span>
-          ))}
-          {celulas.map((iso, i) => {
-            if (!iso) return <span key={i} />;
-            const passado = iso < hoje;
-            const h = hospedeNoDia(iso);
-            const bp = passado && !h ? bloqueioNoDia(iso) : null;
-            const o = passado ? (h ? origemDaReserva(h) : bp ? "site" : null) : origemDoDia(iso);
-            const ponta = iso === chegada || iso === partida;
-            const clicavel = o === null || o === "site" || Boolean(h);
-            const p = !passado && !o ? precos[iso] : undefined;
-            // O nome aparece no dia de chegada e no início de cada semana/mês, como uma faixa.
-            const diaSemana = (new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7;
-            const mostrarNome = h && (iso === h.inicio || diaSemana === 0 || iso.endsWith("-01"));
-            const titulo = h
-              ? `${h.hospede ?? "Hóspede"}${h.hospedes ? ` · ${h.hospedes} pessoas` : ""}${h.plataforma ? ` · ${h.plataforma}` : ""}${h.notas ? ` — ${h.notas}` : ""}`
-              : bp
-                ? `Bloqueado${bp.motivo ? `: ${bp.motivo}` : ""}`
-                : o === "site"
-                  ? "Bloqueado no site — clique para desbloquear"
-                  : undefined;
-            return (
-              <button
-                key={iso}
-                type="button"
-                disabled={passado ? !h && !bp : !clicavel && !ponta && !podeSerSaida(iso)}
-                onClick={() => clicar(iso)}
-                onMouseEnter={() => setSobre(iso)}
-                title={titulo}
-                className={`flex min-h-10 min-w-0 flex-col items-center justify-center rounded-sm px-0.5 py-1 leading-tight transition-colors ${
-                  ponta
-                    ? "bg-ouro font-semibold text-preto"
-                    : noIntervalo(iso)
-                      ? "bg-ouro/25"
-                      : passado
-                        ? o
-                          ? `${COR[o]} cursor-pointer opacity-45`
-                          : "text-black/25"
-                        : o
-                          ? `${COR[o]} ${clicavel ? "cursor-pointer" : "cursor-not-allowed opacity-80"}`
-                          : "bg-[#f6f4f0] hover:ring-1 hover:ring-ouro-escuro"
-                }`}
-              >
-                <span>{Number(iso.slice(8))}</span>
-                {p != null && <span className="text-[0.62rem] text-cinza">{Math.round(p)}€</span>}
-                {mostrarNome && (
-                  <span className="w-full truncate text-[0.6rem] font-semibold">
-                    {primeiroNome(h.hospede)}
-                    {h.notas ? " ✎" : ""}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {d.sai && d.sai.id !== d.h?.id && cartaoReserva(d.sai, "Sai hoje")}
+          {d.entra && cartaoReserva(d.entra, "Entra hoje")}
+          {fica && cartaoReserva(fica, "Fica")}
+        </div>
+        {!d.h && d.b && <p className="mt-2 text-sm">Nota do bloqueio: {d.b.motivo || "sem nota"}</p>}
+        <div className="mt-3 flex flex-wrap gap-3">
+          {!d.passado && !d.o && (
+            <button
+              type="button"
+              className={botaoSec}
+              onClick={() => {
+                setVista("mes");
+                clicar(ref);
+              }}
+            >
+              Marcar preço ou bloquear a partir deste dia
+            </button>
+          )}
+          {!d.passado && d.b && (
+            <button type="button" className={botaoSec} onClick={() => clicar(ref)}>
+              Desbloquear…
+            </button>
+          )}
         </div>
       </div>
     );
@@ -287,37 +500,68 @@ export default function CalendarioGestao({
 
   return (
     <div onMouseLeave={() => setSobre("")}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-semibold" aria-live="polite">
-          {chegada && partida
-            ? `${noites} noite${noites > 1 ? "s" : ""} · ${dataPT(chegada)} → ${dataPT(partida)}`
-            : aEscolherPartida
-              ? "Escolha o dia de saída"
-              : "Clique no primeiro dia livre que quer marcar"}
-        </p>
-        <div className="flex gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Vista do calendário" className="inline-flex rounded-full bg-[#f6f4f0] p-1 text-sm">
+          {VISTAS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              role="tab"
+              aria-selected={vista === v.id}
+              onClick={() => mudarVista(v.id)}
+              className={`rounded-full px-3 py-1.5 font-semibold ${vista === v.id ? "bg-preto text-white" : "text-cinza hover:text-preto"}`}
+            >
+              {v.texto}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setDesvio((d) => Math.max(-mesesAtras, d - 1))}
-            disabled={desvio <= -mesesAtras}
-            aria-label="Meses anteriores"
-            className="grid h-8 w-8 place-items-center rounded-full border border-black/15 disabled:opacity-30"
+            onClick={() => setRef(passo(-1))}
+            disabled={!podeRecuar}
+            aria-label="Anterior"
+            className="grid h-9 w-9 place-items-center rounded-full border border-black/15 text-lg disabled:opacity-30"
           >
             ‹
           </button>
           <button
             type="button"
-            onClick={() => setDesvio((d) => Math.min(MESES_A_FRENTE, d + 1))}
-            disabled={desvio >= MESES_A_FRENTE}
-            aria-label="Meses seguintes"
-            className="grid h-8 w-8 place-items-center rounded-full border border-black/15 disabled:opacity-30"
+            onClick={() => setRef(hoje)}
+            className="rounded-full border border-black/15 px-3 py-1.5 text-sm font-semibold"
+          >
+            Hoje
+          </button>
+          <button
+            type="button"
+            onClick={() => setRef(passo(1))}
+            disabled={!podeAvancar}
+            aria-label="Seguinte"
+            className="grid h-9 w-9 place-items-center rounded-full border border-black/15 text-lg disabled:opacity-30"
           >
             ›
           </button>
         </div>
       </div>
+      <p className="mt-3 font-display text-xl">{tituloPeriodo}</p>
+      <p className="text-sm text-cinza" aria-live="polite">
+        {chegada && partida
+          ? `${noites} noite${noites > 1 ? "s" : ""} · ${dataPT(chegada)} → ${dataPT(partida)}`
+          : aEscolherPartida
+            ? "Escolha o dia de saída"
+            : vista === "dia"
+              ? "Quem sai, quem entra e quem fica, com contactos e notas."
+              : "Clique num dia livre para marcar preço ou bloquear; num dia ocupado para ver o hóspede."}
+      </p>
 
-      <div className="mt-3 grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">{meses.map((m) => desenharMes(m.ano, m.mes))}</div>
+      <div className="mt-3">
+        {vista === "ano" && (
+          <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">{meses.map((m) => desenharMes(m.ano, m.mes, false))}</div>
+        )}
+        {vista === "mes" && desenharMes(meses[0].ano, meses[0].mes, true)}
+        {vista === "semana" && desenharSemana()}
+        {vista === "dia" && desenharDia()}
+      </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-cinza">
         <span className="flex items-center gap-1.5">
@@ -332,12 +576,7 @@ export default function CalendarioGestao({
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm bg-[#1f4e79]" /> Booking
         </span>
-        <span>Nome no dia = hóspede · ✎ = tem notas · clique para ver</span>
-        {desvio !== 0 && (
-          <button type="button" onClick={() => setDesvio(0)} className="font-semibold underline underline-offset-2">
-            Voltar a hoje
-          </button>
-        )}
+        <span>Nome no dia = hóspede · ✎ = tem notas · clique para ver contactos e notas</span>
         {(chegada || partida) && (
           <button
             type="button"
@@ -430,6 +669,7 @@ export default function CalendarioGestao({
               </button>
             </div>
           </div>
+          <div className="mt-2">{contactos(hospedeAberto)}</div>
           <p className="mt-2 whitespace-pre-line text-sm">
             {hospedeAberto.notas ? (
               <>
@@ -466,9 +706,9 @@ export default function CalendarioGestao({
       )}
 
       <div className="mt-6">
-        <h3 className="text-sm font-semibold">Hóspedes e notas destes meses</h3>
+        <h3 className="text-sm font-semibold">Hóspedes, contactos e notas deste período</h3>
         {naJanela.length === 0 ? (
-          <p className="mt-1 text-sm text-cinza">Não há reservas nem bloqueios nestes meses.</p>
+          <p className="mt-1 text-sm text-cinza">Não há reservas nem bloqueios neste período.</p>
         ) : (
           <ul className="mt-2 divide-y divide-black/5 text-sm">
             {naJanela.map((x) =>
@@ -483,7 +723,8 @@ export default function CalendarioGestao({
                     {x.r.hospedes ? ` · ${x.r.hospedes} pessoas` : ""}
                     {x.r.plataforma ? ` · ${x.r.plataforma}` : ""}
                   </button>
-                  {x.r.notas && <p className="ml-5 whitespace-pre-line text-xs text-cinza">{x.r.notas}</p>}
+                  <div className="ml-5">{contactos(x.r, true)}</div>
+                  {x.r.notas && <p className="ml-5 whitespace-pre-line text-xs text-cinza">✎ {x.r.notas}</p>}
                 </li>
               ) : (
                 <li key={`b-${x.b.id}`} className={`py-2 ${x.b.fim <= hoje ? "text-cinza" : ""}`}>

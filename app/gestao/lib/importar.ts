@@ -299,6 +299,7 @@ function deBooking(f: Folha, cab: Cabecalho, alForcado: string | null, nomesAL: 
       plataforma: "Booking",
       hospede: texto(pegar(cab, l, B.hospede)) || texto(pegar(cab, l, B.reservadoPor)) || null,
       morada: [texto(pegar(cab, l, B.morada)), telefone].filter(Boolean).join(" · ") || null,
+      telefone: telefone || null,
       cod_reserva: numeroReserva,
       hospedes: numero(pegar(cab, l, B.pessoas)?.v),
       total: numero(pegar(cab, l, B.preco)?.v),

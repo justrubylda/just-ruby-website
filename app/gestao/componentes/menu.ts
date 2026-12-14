@@ -11,6 +11,15 @@ export const MENU: GrupoMenu[] = [
     paginas: [{ href: "/gestao", label: "Painel", descricao: "Números do ano e o que falta faturar." }],
   },
   {
+    id: "calendario",
+    label: "Calendário",
+    paginas: [
+      { href: "/gestao/disponibilidade", label: "Calendário", descricao: "Hóspedes, contactos, notas, preços e bloqueios (ano, mês, semana, dia)." },
+      { href: "/gestao/calendario", label: "Bloqueios e calendários", descricao: "Lista de bloqueios e links para o Airbnb e o Booking." },
+      { href: "/gestao/precos", label: "Preços e épocas", descricao: "Preço base, épocas, limpeza e comissões." },
+    ],
+  },
+  {
     id: "reservas",
     label: "Reservas",
     paginas: [
@@ -18,15 +27,6 @@ export const MENU: GrupoMenu[] = [
       { href: "/gestao/pedidos", label: "Pedidos do site", descricao: "Pedidos de disponibilidade do justruby.pt." },
       { href: "/gestao/checkins", label: "Check-ins", descricao: "Página da estadia, check-in online e SIBA." },
       { href: "/gestao/importar", label: "Importar", descricao: "Excel, Airbnb, Booking e pagamentos do Booking." },
-    ],
-  },
-  {
-    id: "calendario",
-    label: "Calendário e preços",
-    paginas: [
-      { href: "/gestao/disponibilidade", label: "Disponibilidade e preços", descricao: "Preço e bloqueio dia a dia, por casa." },
-      { href: "/gestao/calendario", label: "Bloqueios e calendários", descricao: "Lista de bloqueios e links para o Airbnb e o Booking." },
-      { href: "/gestao/precos", label: "Preços e épocas", descricao: "Preço base, épocas, limpeza e comissões." },
     ],
   },
   {

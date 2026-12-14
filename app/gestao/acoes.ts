@@ -187,6 +187,8 @@ function dadosDoFormulario(f: FormData): NovaReserva {
     hospede: txt(f, "hospede"),
     nif: txt(f, "nif"),
     morada: txt(f, "morada"),
+    telefone: txt(f, "telefone"),
+    email: txt(f, "email"),
     cod_reserva: txt(f, "cod_reserva"),
     hospedes: hospedes == null ? null : Math.round(hospedes),
     total: num(f, "total"),

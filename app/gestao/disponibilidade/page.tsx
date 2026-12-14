@@ -72,8 +72,8 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-6">
-      <Titulo sub="Clique no primeiro dia livre e depois no dia de saída, tal como no calendário de anfitrião do Airbnb: aí marca o preço dessas noites ou bloqueia-as. Um dia bloqueado no site abre logo o botão para desbloquear.">
-        Disponibilidade e preços
+      <Titulo sub="Veja por ano, mês, semana ou dia quem está em cada casa, com contactos e notas. Num dia livre, clique na chegada e depois na saída para marcar o preço ou bloquear; um dia bloqueado no site abre o botão para desbloquear.">
+        Calendário
       </Titulo>
 
       {sp.preco && <p className="rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Preço gravado. O site já o mostra.</p>}
