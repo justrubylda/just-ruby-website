@@ -60,7 +60,7 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
       // Reservas): o uid de ocupadoNoSite diz qual é cada um ("bloqueio-<id>" ou "reserva-<id>").
       const bloqueiosSite = bloqueiosTodos
         .filter((b) => b.al === al && b.fim > desde)
-        .map((b) => ({ id: b.id, inicio: b.inicio, fim: b.fim, motivo: b.motivo }));
+        .map((b) => ({ id: b.id, inicio: b.inicio, fim: b.fim, motivo: b.motivo, origem: b.origem }));
       const reservasSite = site
         .filter((o) => o.uid.startsWith("reserva-"))
         .map((o) => ({ id: Number(o.uid.replace(/^reserva-(\d+)@.*$/, "$1")), inicio: o.inicio, fim: o.fim, resumo: o.resumo }));

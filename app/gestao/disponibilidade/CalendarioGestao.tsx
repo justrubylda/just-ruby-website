@@ -27,7 +27,7 @@ const VISTAS: { id: Vista; texto: string }[] = [
   { id: "dia", texto: "Dia" },
 ];
 const LEGENDA: Record<Origem, string> = {
-  site: "Bloqueado no site",
+  site: "Bloqueio ou reserva direta (site)",
   "airbnb-reserva": "Reserva no Airbnb",
   "airbnb-bloqueio": "Indisponível no Airbnb",
   booking: "Fechado ou reservado no Booking",
@@ -75,7 +75,13 @@ const nomeCurto = (n: string | null) => {
   return p.length > 1 ? `${p[0]} ${p[p.length - 1]}` : p[0] || "Hóspede";
 };
 
-export type BloqueioSite = { id: number; inicio: string; fim: string; motivo: string | null };
+export type BloqueioSite = { id: number; inicio: string; fim: string; motivo: string | null; origem?: string };
+
+const ORIGEM_BLOQUEIO: Record<string, string> = {
+  site: "feito no site",
+  airbnb: "veio do Airbnb",
+  booking: "veio do Booking",
+};
 export type ReservaSite = { id: number; inicio: string; fim: string; resumo: string };
 
 export default function CalendarioGestao({
@@ -127,6 +133,8 @@ export default function CalendarioGestao({
   const bloqueioNoDia = (iso: string) => bloqueiosSite.find((b) => iso >= b.inicio && iso < b.fim) ?? null;
   const reservaNoDia = (iso: string) => reservasSite.find((r) => iso >= r.inicio && iso < r.fim) ?? null;
   const hospedeNoDia = (iso: string) => reservas.find((r) => iso >= r.inicio && iso < r.fim) ?? null;
+  const reservasNoDia = (iso: string) => reservas.filter((r) => iso >= r.inicio && iso < r.fim);
+  const bloqueiosNoDia = (iso: string) => bloqueiosSite.filter((b) => iso >= b.inicio && iso < b.fim);
 
   const fecharPaineis = () => {
     setBloqueioAberto(null);
@@ -308,7 +316,9 @@ export default function CalendarioGestao({
             : "bg-[#f6f4f0] hover:ring-1 hover:ring-ouro-escuro";
     const entra = reservas.find((r) => r.inicio === iso) ?? null;
     const sai = reservas.find((r) => r.fim === iso) ?? null;
-    return { passado, h, b, o, p, desativado, titulo, cor, entra, sai };
+    // Duas reservas na mesma noite (ou reserva + bloqueio) = algo está duplicado ou errado.
+    const sobreposto = reservasNoDia(iso).length + bloqueiosNoDia(iso).length > 1;
+    return { passado, h, b, o, p, desativado, titulo: sobreposto ? `⚠ Sobreposição: ${titulo ?? ""}` : titulo, cor, entra, sai, sobreposto };
   };
 
   const celulasDoMes = (ano: number, mes: number) => {
@@ -354,9 +364,12 @@ export default function CalendarioGestao({
               title={d.titulo}
               className={`flex min-w-0 flex-col rounded-sm px-1 leading-tight transition-colors ${
                 grande ? "min-h-16 items-start justify-start py-1 sm:min-h-24 sm:p-1.5" : "min-h-8 items-center justify-center py-0.5"
-              } ${d.cor} ${iso === hoje ? "ring-2 ring-preto" : ""}`}
+              } ${d.cor} ${iso === hoje ? "ring-2 ring-preto" : d.sobreposto ? "ring-2 ring-[#8a2b1f]" : ""}`}
             >
-              <span className={grande ? "text-xs font-semibold sm:text-sm" : ""}>{Number(iso.slice(8))}</span>
+              <span className={grande ? "text-xs font-semibold sm:text-sm" : ""}>
+                {Number(iso.slice(8))}
+                {d.sobreposto ? " ⚠" : ""}
+              </span>
               {d.p != null && (
                 <span className={`text-cinza ${grande ? "mt-auto text-[0.7rem] sm:text-xs" : "hidden"}`}>{Math.round(d.p)}€</span>
               )}
@@ -474,7 +487,38 @@ export default function CalendarioGestao({
           {d.entra && cartaoReserva(d.entra, "Entra hoje")}
           {fica && cartaoReserva(fica, "Fica")}
         </div>
-        {!d.h && d.b && <p className="mt-2 text-sm">Nota do bloqueio: {d.b.motivo || "sem nota"}</p>}
+        <div className="mt-3 rounded-md bg-white/85 p-3 text-sm text-preto ring-1 ring-black/10">
+          <p className="font-semibold">Tudo o que ocupa esta noite</p>
+          {d.sobreposto && (
+            <p className="mt-1 font-semibold text-[#8a2b1f]">
+              ⚠ Há mais do que uma coisa na mesma noite: provavelmente uma está a mais (duplicada ou antiga).
+            </p>
+          )}
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {reservasNoDia(ref).map((r) => (
+              <li key={`r${r.id}`}>
+                Reserva {r.plataforma || "sem plataforma"}: {r.hospede || "sem nome"} ({dataPT(r.inicio)} → {dataPT(r.fim)}) ·{" "}
+                <Link href={`/gestao/reservas/${r.id}`} className="underline underline-offset-2">
+                  abrir
+                </Link>
+              </li>
+            ))}
+            {bloqueiosNoDia(ref).map((b) => (
+              <li key={`b${b.id}`}>
+                Bloqueio {ORIGEM_BLOQUEIO[b.origem ?? "site"] ?? b.origem} ({dataPT(b.inicio)} → {dataPT(b.fim)})
+                {b.motivo ? `: ${b.motivo}` : ""}
+              </li>
+            ))}
+            {periodos
+              .filter((p) => p.origem !== "site" && ref >= p.inicio && ref < p.fim)
+              .map((p) => (
+                <li key={`${p.origem}${p.inicio}`}>
+                  Calendário do {p.origem === "booking" ? "Booking" : "Airbnb"}: {p.nota} ({dataPT(p.inicio)} → {dataPT(p.fim)})
+                </li>
+              ))}
+            {!d.o && !reservasNoDia(ref).length && <li>Nada: está livre.</li>}
+          </ul>
+        </div>
         <div className="mt-3 flex flex-wrap gap-3">
           {!d.passado && !d.o && (
             <button
@@ -568,7 +612,7 @@ export default function CalendarioGestao({
           <span className="inline-block h-3 w-3 rounded-sm bg-[#f6f4f0] ring-1 ring-black/10" /> Livre
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm bg-ouro" /> Bloqueado no site
+          <span className="inline-block h-3 w-3 rounded-sm bg-ouro" /> Site (bloqueio ou reserva direta)
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm bg-[#e0565b]" /> Reserva Airbnb
@@ -732,7 +776,7 @@ export default function CalendarioGestao({
                   <span className="font-semibold">
                     {dataPT(x.b.inicio)} → {dataPT(x.b.fim)}
                   </span>{" "}
-                  · Bloqueado{x.b.motivo ? `: ${x.b.motivo}` : ""}
+                  · Bloqueio {ORIGEM_BLOQUEIO[x.b.origem ?? "site"] ?? x.b.origem}{x.b.motivo ? `: ${x.b.motivo}` : ""}
                 </li>
               ),
             )}
