@@ -149,6 +149,15 @@ neste calendário (as plataformas já as trocam entre si).
 
 As páginas públicas das casas juntam Airbnb + Booking + estes bloqueios.
 
+## Disponibilidade e preços (/gestao/disponibilidade)
+
+Calendário de anfitrião: clica-se na chegada e na saída para marcar preço ou bloquear (com nota
+opcional, que fica no motivo do bloqueio e não vai para o .ics). Cada reserva da tabela `reservas`
+(todas as plataformas, não canceladas) mostra o primeiro nome do hóspede no dia de chegada e no
+início de cada semana (✎ = tem notas); ao clicar abre hóspede, pessoas, plataforma, código e notas,
+com ligação para a reserva. Dá para recuar 24 meses (reservas e bloqueios passados, esbatidos) e há
+uma lista "Hóspedes e notas destes meses" por baixo.
+
 ## Preços (/gestao/precos)
 
 - Por casa: preço da noite, de sexta e sábado e mínimo de noites.

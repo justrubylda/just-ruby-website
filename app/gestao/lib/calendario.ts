@@ -91,6 +91,31 @@ export async function ocupadoNoSite(al: string): Promise<Ocupado[]> {
   ];
 }
 
+/** Reserva como aparece no calendário da gestão (todas as plataformas), com hóspede e notas. */
+export type ReservaCalendario = {
+  id: number;
+  inicio: string;
+  fim: string;
+  hospede: string | null;
+  hospedes: number | null;
+  plataforma: string | null;
+  cod_reserva: string | null;
+  notas: string | null;
+};
+
+/**
+ * Reservas (não canceladas) de uma casa, passadas e futuras, para o calendário da gestão.
+ * Só para páginas com sessão iniciada: tem nomes de hóspedes.
+ */
+export async function reservasDoCalendario(al: string, desde: string): Promise<ReservaCalendario[]> {
+  await garantirTabelas();
+  return (await sql()`
+    select id, checkin as inicio, checkout as fim, hospede, hospedes, plataforma, cod_reserva, notas from reservas
+    where al = ${al} and cancelada = false and checkin is not null and checkout is not null
+      and checkout > checkin and checkout > ${desde}
+    order by checkin`) as unknown as ReservaCalendario[];
+}
+
 /** Igual a `ocupadoNoSite`, mas pelo slug e sem nunca falhar (para as páginas públicas). */
 export async function ocupadoNoSitePorSlug(slug: string): Promise<{ inicio: string; fim: string }[]> {
   const al = AL_DO_SLUG[slug];

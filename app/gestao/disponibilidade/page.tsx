@@ -1,12 +1,23 @@
 import Link from "next/link";
 import { linksDe } from "@/app/lib/disponibilidade";
 import { exigirSessao } from "../lib/acesso";
-import { AL_DO_SLUG, importarBloqueiosDasPlataformas, listarBloqueios, ocupadoNoSite, periodosDasPlataformas, type Periodo } from "../lib/calendario";
+import {
+  AL_DO_SLUG,
+  importarBloqueiosDasPlataformas,
+  listarBloqueios,
+  ocupadoNoSite,
+  periodosDasPlataformas,
+  reservasDoCalendario,
+  type Periodo,
+} from "../lib/calendario";
 import { hojeISO } from "../lib/calculos";
 import { temBaseDados } from "../lib/db";
 import { lerPrecos, precoDaNoite } from "../lib/precos";
 import { SemBaseDados, Titulo, cartao } from "../componentes/ui";
 import CalendarioGestao from "./CalendarioGestao";
+
+/** Até quantos meses para trás o calendário mostra reservas passadas. */
+const MESES_ATRAS = 24;
 
 export default async function Disponibilidade({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await exigirSessao();
@@ -19,12 +30,19 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
     console.error("[disponibilidade] passagem automática falhou", e);
   }
   const hoje = hojeISO();
-  const [{ casas, periodos: periodosPrecos }, bloqueiosTodos] = await Promise.all([lerPrecos(), listarBloqueios()]);
+  // Reservas e bloqueios passados também (o calendário deixa recuar até MESES_ATRAS meses).
+  const [ha, hm] = hoje.split("-").map(Number);
+  const desde = new Date(Date.UTC(ha, hm - 1 - MESES_ATRAS, 1)).toISOString().slice(0, 10);
+  const [{ casas, periodos: periodosPrecos }, bloqueiosTodos] = await Promise.all([lerPrecos(), listarBloqueios(true)]);
   const casasAl = Object.entries(AL_DO_SLUG);
 
   const porCasa = await Promise.all(
     casasAl.map(async ([slug, al]) => {
-      const [plat, site] = await Promise.all([periodosDasPlataformas(linksDe(slug)), ocupadoNoSite(al)]);
+      const [plat, site, reservas] = await Promise.all([
+        periodosDasPlataformas(linksDe(slug)),
+        ocupadoNoSite(al),
+        reservasDoCalendario(al, desde),
+      ]);
       const periodos: Periodo[] = [
         ...site.map((o) => ({ inicio: o.inicio, fim: o.fim, origem: "site" as const, nota: o.resumo })),
         ...plat.periodos,
@@ -40,11 +58,13 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
       }
       // "site" cobre tanto bloqueios (apagáveis aqui) como reservas diretas (geridas em
       // Reservas): o uid de ocupadoNoSite diz qual é cada um ("bloqueio-<id>" ou "reserva-<id>").
-      const bloqueiosSite = bloqueiosTodos.filter((b) => b.al === al).map((b) => ({ id: b.id, inicio: b.inicio, fim: b.fim }));
+      const bloqueiosSite = bloqueiosTodos
+        .filter((b) => b.al === al && b.fim > desde)
+        .map((b) => ({ id: b.id, inicio: b.inicio, fim: b.fim, motivo: b.motivo }));
       const reservasSite = site
         .filter((o) => o.uid.startsWith("reserva-"))
         .map((o) => ({ id: Number(o.uid.replace(/^reserva-(\d+)@.*$/, "$1")), inicio: o.inicio, fim: o.fim, resumo: o.resumo }));
-      return { slug, al, periodos, precos, bloqueiosSite, reservasSite };
+      return { slug, al, periodos, precos, bloqueiosSite, reservasSite, reservas };
     }),
   );
 
@@ -70,6 +90,8 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
             periodos={c.periodos}
             bloqueiosSite={c.bloqueiosSite}
             reservasSite={c.reservasSite}
+            reservas={c.reservas}
+            mesesAtras={MESES_ATRAS}
             precos={c.precos}
           />
         </section>

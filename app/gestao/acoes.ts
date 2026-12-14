@@ -593,7 +593,7 @@ export async function marcarBloqueioAcao(_: string | null, f: FormData): Promise
   const fim = data(f, "fim");
   if (!al || !Object.values(AL_DO_SLUG).includes(al)) return "Escolha a casa.";
   if (!inicio || !fim || fim <= inicio) return "Escolha as datas no calendário.";
-  await criarBloqueio({ al, inicio, fim, motivo: null });
+  await criarBloqueio({ al, inicio, fim, motivo: txt(f, "motivo")?.slice(0, 300) || null });
   revalidarDisponibilidade();
   redirect("/gestao/disponibilidade?bloqueado=1");
 }
