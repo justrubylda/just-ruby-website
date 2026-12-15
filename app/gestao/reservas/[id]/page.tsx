@@ -80,6 +80,7 @@ export default async function Editar({
           </div>
           <p className="mt-1 text-sm text-cinza">
             Devia chegar {eur(rb.esperado)} (sem a comissão).
+            {guardada.recebido != null && ` Já recebido (campo Recebido): ${eur(Number(guardada.recebido))}.`}
             {noBanco.length > 0 && ` No banco: ${noBanco.map((m) => `${dataPT(m.data)} ${eur(Number(m.montante))}`).join(", ")}.`}
             {rb.recebidoPor && ` Recebido: ${rb.recebidoPor === "Empresa" ? "na conta da empresa (ainda sem extrato)" : rb.recebidoPor}.`}
             {rb.referencia && ` Referência por confirmar: ${rb.referencia}.`}
