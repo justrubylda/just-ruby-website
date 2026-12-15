@@ -42,6 +42,46 @@ export const MENSAGEM_AIRBNB = {
 export function mensagensEstadia(r: Reserva, link: string) {
   const nome = (r.hospede ?? "").trim().split(/\s+/)[0];
   const ola = nome && !/^h[óo]spede/i.test(nome) ? nome : "";
+  // Reserva direta (não Airbnb nem Booking): falta receber o resto do pagamento, por isso o
+  // código do cofre é o Bruno que o envia no dia da chegada (texto do Bruno, 15/12/2026).
+  const direta = !/airbnb|booking/i.test(r.plataforma ?? "");
+  if (direta)
+    return {
+      pt: [
+        `Olá${ola ? ` ${ola}` : ""}!`,
+        "",
+        "Espero que esteja bem.",
+        "",
+        `Está quase tudo pronto para a vossa estadia no ${r.al}.`,
+        "",
+        "Nesta página têm a chegada, as instruções para entrar e o check-in online:",
+        "",
+        link,
+        "",
+        "Peço que façam o preenchimento antes de chegar (cerca de 3 minutos). O código do cofre enviarei no dia da chegada, depois de feito o preenchimento e o restante do pagamento.",
+        "",
+        "Qualquer dúvida, disponham.",
+        "",
+        "Bruno Justino",
+      ].join("\n"),
+      en: [
+        `Hello${ola ? ` ${ola}` : ""}!`,
+        "",
+        "I hope you are well.",
+        "",
+        `Almost everything is ready for your stay at ${r.al}.`,
+        "",
+        "This page has your arrival details, how to get in and the online check-in:",
+        "",
+        link,
+        "",
+        "Please fill it in before you arrive (about 3 minutes). I will send you the key safe code on arrival day, once the form is filled in and the remaining payment is made.",
+        "",
+        "Any questions, just let me know.",
+        "",
+        "Bruno Justino",
+      ].join("\n"),
+    };
   return {
     pt: [
       `Olá${ola ? ` ${ola}` : ""}!`,
