@@ -53,7 +53,8 @@ export async function textoDoFicheiro(bytes: Uint8Array, contentType: string): P
 
 function nifValido(nif: string): boolean {
   if (!/^\d{9}$/.test(nif)) return false;
-  if (!/^[125689]/.test(nif)) return false; // primeiro dígito de um NIF português válido
+  // primeiro dígito de um NIF português válido (3 = pessoas singulares com NIF recente, ex.: a Mariza)
+  if (!/^[1235689]|^45/.test(nif)) return false;
   const soma = [9, 8, 7, 6, 5, 4, 3, 2].reduce((s, peso, i) => s + peso * Number(nif[i]), 0);
   const resto = soma % 11;
   const controlo = resto < 2 ? 0 : 11 - resto;
@@ -67,6 +68,8 @@ const MESES_EN = ["january", "february", "march", "april", "may", "june", "july"
 
 function mesPorNome(nome: string): number {
   const n = normalizar(nome);
+  // Pelo menos 3 letras: uma letra solta ("N 1, 2005-020" numa morada) não é um mês.
+  if (n.length < 3) return -1;
   let i = MESES_PT.findIndex((m) => normalizar(m) === n || normalizar(m).startsWith(n.slice(0, 3)));
   if (i < 0) i = MESES_EN.findIndex((m) => m === n || m.startsWith(n.slice(0, 3)));
   return i; // -1 se não reconhecer
@@ -91,7 +94,9 @@ function dataDaFatura(texto: string): string | null {
   const comChave =
     t.match(/date of issue[:\s]+([A-Za-zç]+)\s+(\d{1,2}),?\s+(\d{4})/i) ??
     t.match(/data\s*(?:de)?\s*emiss[ãa]o[:\s]+(\d{1,2})\s*(?:de)?\s*([A-Za-zç]+)\s*(?:de)?\s*(\d{4})/i) ??
-    t.match(/data\s*(?:de)?\s*emiss[ãa]o[:\s]+(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/i);
+    t.match(/data\s*(?:de)?\s*emiss[ãa]o[:\s]+(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/i) ??
+    // Faturas-recibo do Portal das Finanças: "emitida em 14/12/2026"
+    t.match(/\bemitid[ao]\s+em[:\s]+(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/i);
   if (comChave) {
     const nums = comChave.slice(1).filter((g) => /^\d+$/.test(g));
     const nomes = comChave.slice(1).filter((g) => !/^\d+$/.test(g));
@@ -113,7 +118,8 @@ function dataDaFatura(texto: string): string | null {
     if (mes > 0) return dataValida(Number(porExtensoPt[3]), mes, Number(porExtensoPt[1]));
   }
   // "November 17, 2026"
-  const porExtensoEn = t.match(/\b([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})\b/);
+  // (o ano não pode continuar com "-" ou dígitos: "2005-020" é um código postal)
+  const porExtensoEn = t.match(/\b([A-Za-z]{3,})\s+(\d{1,2}),?\s+(\d{4})(?![-\d])/);
   if (porExtensoEn) {
     const mes = mesPorNome(porExtensoEn[1]) + 1;
     if (mes > 0) return dataValida(Number(porExtensoEn[3]), mes, Number(porExtensoEn[2]));
@@ -203,6 +209,17 @@ const FORNECEDORES_CONHECIDOS: [RegExp, string][] = [
 
 function fornecedorDaFatura(texto: string): string | null {
   for (const [re, nome] of FORNECEDORES_CONHECIDOS) if (re.test(texto)) return nome;
+
+  // Faturas-recibo emitidas no Portal das Finanças (prestadores a recibo verde, como a Mariza):
+  // "DADOS DO TRANSMITENTE ..." seguido de "NOME <NOME DO PRESTADOR>".
+  const at = texto.match(/DADOS DO TRANSMITENTE[^\n]*\n\s*NOME\s+([^\n]{3,})/i);
+  if (at) {
+    return at[1]
+      .trim()
+      .toLowerCase()
+      .replace(/(^|\s)(\p{L})/gu, (_, e, l) => e + l.toUpperCase())
+      .replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase());
+  }
 
   // Faturas no estilo Stripe (Anthropic, OpenAI e muitas subscrições de software): o nome da
   // empresa aparece numa linha a seguir a "Date due"/"Date of issue", antes da morada e de
