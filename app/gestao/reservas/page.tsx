@@ -138,10 +138,18 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
                   <div className="mt-0.5">
                     <Etiqueta estado={c.estado} />
                   </div>
-                  {rb && rb.falta > 0 && (
-                    <div className="mt-1 text-xs font-semibold tabular-nums text-[#8a2b1f]">por receber {eur(rb.falta)}</div>
+                  {rb && (
+                    <div className="mt-1 text-xs tabular-nums">
+                      {rb.falta < rb.esperado && (
+                        <span className="text-[#1f5f2b]">
+                          recebido {eur(rb.falta === 0 ? Math.max(rb.entrou, rb.esperado) : rb.entrou)}
+                          {rb.recebidoPor && rb.entrou === 0 ? ` (${rb.recebidoPor})` : ""}
+                        </span>
+                      )}
+                      {rb.falta > 0 && rb.falta < rb.esperado && <span className="text-cinza"> · </span>}
+                      {rb.falta > 0 && <span className="font-semibold text-[#8a2b1f]">por receber {eur(rb.falta)}</span>}
+                    </div>
                   )}
-                  {rb && rb.falta === 0 && <div className="mt-1 text-xs text-[#1f5f2b]">recebido{rb.recebidoPor ? ` (${rb.recebidoPor})` : ""}</div>}
                 </div>
                 {r.fatura && !/^sem fatura$/i.test(r.fatura) && <div className="col-span-2 text-xs text-cinza">Fatura {r.fatura}</div>}
               </Link>
