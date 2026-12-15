@@ -8,6 +8,7 @@ import { sql } from "./lib/db";
 import { camposDaFatura, textoDoFicheiro } from "./lib/extrairFatura";
 import { camposDoQrAT, lerQrDeImagem, lerQrDePdf } from "./lib/qrFatura";
 import { lerFicheiro } from "./lib/ficheiros";
+import { ePdf, lerExtratoPdf } from "./lib/extratoPdf";
 import { numero } from "./lib/importar";
 import { listarAlojamentos } from "./lib/reservas";
 import {
@@ -50,7 +51,8 @@ export async function importarContasAcao(_: RelatorioContas | null, f: FormData)
     let r: RelatorioContas;
     if (ficheiro instanceof File && ficheiro.size > 0) {
       const buf = Buffer.from(await ficheiro.arrayBuffer());
-      r = await importarContas(lerFicheiro(buf), casas, ficheiro.name);
+      // o extrato do Millennium também pode vir em PDF
+      r = await importarContas(ePdf(buf) ? await lerExtratoPdf(buf) : lerFicheiro(buf), casas, ficheiro.name);
       // guarda o ficheiro original (ex.: o CSV exportado do e-Fatura), com o período no nome
       if (r.ok && r.faturas) {
         try {

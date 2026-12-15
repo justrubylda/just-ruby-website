@@ -38,17 +38,20 @@ O menu de cima tem grupos; dentro de cada grupo, uma segunda linha mostra as pá
 (lista em `app/gestao/componentes/menu.ts`, usada também nos atalhos do Painel):
 
 - **Painel**
-- **Reservas**: Reservas · Pedidos do site · Check-ins · Importar
+- **Reservas**: Reservas · Pedidos do site · Check-ins
 - **Calendário e preços**: Disponibilidade e preços · Bloqueios e calendários (`/gestao/calendario`) · Preços e épocas (`/gestao/precos`)
 - **Faturação**: Por faturar · Recebimentos
 - **Contas**: Despesas · Banco · Deslocações · Resumo do ano
+- **Importar / Exportar** (`/gestao/importar`, 15/12/2026): página única com todas as importações (extrato do
+  Millennium em PDF ou Excel, e-Fatura, Airbnb, Booking, mapas de deslocações) e os Excel do ano (reservas, despesas,
+  banco, deslocações). As páginas de cada área mantêm os seus botões.
 - **Site e definições**: Fotos · Visitas ao site · Dados das casas (`/gestao/alojamentos`) · Acesso
 
 Página nova da gestão: acrescentar uma linha em `menu.ts`, no grupo certo.
 
 ## Primeira utilização
 
-Entrar em /gestao → Importar → carregar `Faturacao_JustRuby.xlsx` (histórico de
+Entrar em /gestao → Importar / Exportar → carregar `Faturacao_JustRuby.xlsx` (histórico de
 2020–2026 e textos das faturas). Pode repetir-se: o que já existe não é duplicado.
 
 ## Como as reservas entram
@@ -251,7 +254,7 @@ do Blob.
     à mão pelo Claude via `marcarAtDespesaAcao`, nunca calculada), **Empresa** (calculado: verde quando
     `estado` é "Pago pela empresa" ou "Reposto") e **Digit.** (calculado: verde quando há `ficheiro` ligado à
     despesa). Dá para ver o estado de cada fatura sem abrir a ficha.
-- **/gestao/banco** — movimentos da conta do Millennium. Carrega-se o extrato em Excel (ou a folha de acerto
+- **/gestao/banco** — movimentos da conta do Millennium. Carrega-se o extrato em Excel ou PDF (`lib/extratoPdf.ts`; ou a folha de acerto
   `Acerto_Particular_Empresa_JustRuby.xlsx`, que traz o extrato classificado e as faturas); repetir períodos
   não duplica. Cada movimento tem tipo (Despesa, Receita Airbnb/Booking/direta, Reposição aos sócios, …),
   categoria e casa, pelas **regras** (texto da descrição → tipo/categoria/casa; os códigos de contrato da
