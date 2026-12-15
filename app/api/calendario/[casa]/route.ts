@@ -1,4 +1,4 @@
-import { AL_DO_SLUG, casaDoSlug, codigoCerto, gerarIcs, ocupadoNoSite } from "@/app/gestao/lib/calendario";
+import { AL_DO_SLUG, casaDoSlug, codigoCerto, gerarIcs, ocupadoNoSite, registarLeitura } from "@/app/gestao/lib/calendario";
 
 // Calendário privado de cada casa (bloqueios e reservas feitas fora do Airbnb e do Booking),
 // para o Airbnb e o Booking importarem. Só funciona com o código secreto (?t=...),
@@ -14,6 +14,8 @@ export async function GET(request: Request, ctx: { params: Promise<{ casa: strin
   const t = new URL(request.url).searchParams.get("t");
   if (!casa || !al || !(await codigoCerto(t))) return new Response("Não encontrado", { status: 404 });
 
+  // Guarda quem leu (Airbnb, Booking…) e quando, para a gestão mostrar se a ligação funciona.
+  await registarLeitura(slug, request.headers.get("user-agent") ?? "");
   const ics = gerarIcs(casa.nome, await ocupadoNoSite(al));
   return new Response(ics, {
     headers: {

@@ -31,6 +31,7 @@ const LEGENDA: Record<Origem, string> = {
   "airbnb-reserva": "Reserva no Airbnb",
   "airbnb-bloqueio": "Indisponível no Airbnb",
   booking: "Fechado ou reservado no Booking",
+  outra: "Ocupado noutra app",
 };
 
 const somar = (iso: string, n: number) => {
@@ -51,8 +52,9 @@ const COR: Record<Origem, string> = {
   "airbnb-reserva": "bg-[#e0565b] text-white",
   "airbnb-bloqueio": "bg-[#f3c3c5] text-[#7a1f23]",
   booking: "bg-[#1f4e79] text-white",
+  outra: "bg-[#6b4fa0] text-white",
 };
-const PRIORIDADE: Origem[] = ["site", "airbnb-reserva", "booking", "airbnb-bloqueio"];
+const PRIORIDADE: Origem[] = ["site", "airbnb-reserva", "booking", "outra", "airbnb-bloqueio"];
 
 function Mensagem({ estado }: { estado: string | null }) {
   if (!estado || estado === "ok") return null;
@@ -513,7 +515,7 @@ export default function CalendarioGestao({
               .filter((p) => p.origem !== "site" && ref >= p.inicio && ref < p.fim)
               .map((p) => (
                 <li key={`${p.origem}${p.inicio}`}>
-                  Calendário do {p.origem === "booking" ? "Booking" : "Airbnb"}: {p.nota} ({dataPT(p.inicio)} → {dataPT(p.fim)})
+                  {p.origem === "booking" ? "Calendário do Booking" : p.origem === "outra" ? "Outra app" : "Calendário do Airbnb"}: {p.nota} ({dataPT(p.inicio)} → {dataPT(p.fim)})
                 </li>
               ))}
             {!d.o && !reservasNoDia(ref).length && <li>Nada: está livre.</li>}

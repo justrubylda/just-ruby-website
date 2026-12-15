@@ -149,6 +149,17 @@ neste calendário (as plataformas já as trocam entre si).
 
 As páginas públicas das casas juntam Airbnb + Booking + estes bloqueios.
 
+### Sincronização nos dois sentidos (secção "Sincronização" em /gestao/calendario)
+
+- **Apps → site:** o site lê os links iCal das variáveis `ICAL_<CASA>` da Vercel (Airbnb e
+  Booking) e os que se juntam na própria página (tabela `calendarios_externos`, link cifrado):
+  Vrbo, Google, outro link… Antes de gravar, o link é experimentado (tem de ser iCal). Cada link
+  mostra se foi lido e quantas ocupações tem. As ocupações de outras apps entram como reservas
+  (sincronização) e por isso saem no .ics do site para o Airbnb e o Booking.
+- **Site → apps:** cada leitura do `.ics` do site fica registada em `calendario_leituras` (quem,
+  pelo User-Agent, e quando). A página mostra se o Airbnb e o Booking leram o calendário do site
+  nos últimos 2 dias; leituras não reconhecidas aparecem com o User-Agent.
+
 ## Calendário (/gestao/disponibilidade)
 
 Segundo grupo do menu ("Calendário"). Vistas Ano (12 meses a partir do mês escolhido), Mês

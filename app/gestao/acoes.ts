@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
-import { AL_DO_SLUG, apagarBloqueio, criarBloqueio } from "./lib/calendario";
+import { AL_DO_SLUG, apagarBloqueio, criarBloqueio, juntarCalendarioExterno, retirarCalendarioExterno } from "./lib/calendario";
 import { garantirTabelas, sql, temBaseDados } from "./lib/db";
 import { calcular } from "./lib/calculos";
 import { apagarPeriodo, criarPeriodo, guardarComissoes, guardarLimpeza, guardarPrecosCasa } from "./lib/precos";
@@ -466,6 +466,46 @@ export async function apagarBloqueioAcao(f: FormData) {
   if (id) await apagarBloqueio(id);
   revalidarDisponibilidade();
   redirect("/gestao/calendario?apagado=1");
+}
+
+// ---------- calendários de fora (Vrbo, Google, outro link do Booking…) ----------
+
+export async function juntarCalendarioAcao(_: string | null, f: FormData): Promise<string | null> {
+  await exigirSessao();
+  const slug = txt(f, "slug") ?? "";
+  const nome = (txt(f, "nome") ?? "").slice(0, 40);
+  const url = (txt(f, "url") ?? "").replace(/^webcal:\/\//i, "https://");
+  if (!AL_DO_SLUG[slug]) return "Escolha a casa.";
+  if (!nome) return "Dê um nome (ex.: Vrbo, Booking, Google).";
+  let host = "";
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") throw new Error();
+    host = u.host;
+  } catch {
+    return "Cole o link completo do calendário (começa por https:// ou webcal://).";
+  }
+  // O calendário do próprio site não se lê de volta: criava voltas e reservas repetidas.
+  if (/justruby\.pt$/i.test(host)) return "Esse é o calendário do próprio site: esse vai para as apps, não se junta aqui.";
+  // Experimenta antes de gravar: tem de ser mesmo um calendário iCal.
+  try {
+    const r = await fetch(url, { cache: "no-store", headers: { "User-Agent": "justruby.pt (gestao)" }, signal: AbortSignal.timeout(15_000) });
+    if (!r.ok) return `A app respondeu com erro (HTTP ${r.status}). Confirme o link.`;
+    if (!/BEGIN:VCALENDAR/i.test(await r.text())) return "Esse link não é um calendário iCal (.ics). Copie o link de exportação do calendário.";
+  } catch {
+    return "Não consegui abrir o link. Confirme que está completo.";
+  }
+  await juntarCalendarioExterno(slug, nome, url);
+  revalidarDisponibilidade();
+  redirect("/gestao/calendario?ligado=1#sincronizacao");
+}
+
+export async function retirarCalendarioAcao(f: FormData) {
+  await exigirSessao();
+  const id = num(f, "id");
+  if (id) await retirarCalendarioExterno(id);
+  revalidarDisponibilidade();
+  redirect("/gestao/calendario?desligado=1#sincronizacao");
 }
 
 // ---------- alojamentos (textos das faturas) ----------

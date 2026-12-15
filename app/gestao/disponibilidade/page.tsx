@@ -39,7 +39,7 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
   const porCasa = await Promise.all(
     casasAl.map(async ([slug, al]) => {
       const [plat, site, reservas] = await Promise.all([
-        periodosDasPlataformas(linksDe(slug)),
+        periodosDasPlataformas(await linksDe(slug)),
         ocupadoNoSite(al),
         reservasDoCalendario(al, desde),
       ]);

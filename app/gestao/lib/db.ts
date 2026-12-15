@@ -246,6 +246,23 @@ alter table reservas add column if not exists pronta_faturar boolean not null de
 alter table reservas add column if not exists faturar_antes boolean not null default false;
 -- ficheiro (PDF/imagem) da fatura/FR e do recibo, emitidos no CentralGest Cloud e guardados no
 -- Vercel Blob como "blob:<caminho>" (mesma convenção do campo "ficheiro" em despesas).
+-- calendários de fora (Vrbo, Google, outro Booking…) que o site lê, juntos na gestão; url cifrado
+create table if not exists calendarios_externos (
+  id serial primary key,
+  slug text not null,
+  nome text not null,
+  url text not null,
+  criado_em timestamptz not null default now()
+);
+-- quem foi buscar o calendário do site (Airbnb, Booking…) e quando: mostra se a ligação funciona
+create table if not exists calendario_leituras (
+  slug text not null,
+  quem text not null,
+  em timestamptz not null default now(),
+  ua text,
+  vezes integer not null default 1,
+  primary key (slug, quem)
+);
 -- contactos do hóspede (telefone e email), separados da morada que vai para a fatura
 alter table reservas add column if not exists telefone text;
 alter table reservas add column if not exists email text;

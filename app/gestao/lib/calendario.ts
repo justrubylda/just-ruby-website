@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { casas } from "@/app/site";
 import { garantirTabelas, gravarConfig, lerConfig, sql, temBaseDados } from "./db";
-import { iguaisSeguro } from "./cifra";
+import { cifrar, decifrar, iguaisSeguro } from "./cifra";
 
 // O site é o calendário principal dos bloqueios.
 //
@@ -213,9 +213,105 @@ export async function wifiDaCasa(slug: string): Promise<{ rede: string; senha: s
   }
 }
 
+// ---------- calendários de fora (Airbnb, Booking, Vrbo, Google…) que o site lê ----------
+//
+// Vêm de dois sítios: das variáveis ICAL_<CASA> da Vercel (os primeiros, do Airbnb e do
+// Booking) e da tabela calendarios_externos, onde o Bruno junta outros na gestão
+// (/gestao/calendario). Os links são privados: ficam cifrados e nunca aparecem inteiros.
+
+export type LinkExterno = { url: string; nome: string; id: number | null };
+export type EstadoLink = { id: number | null; nome: string; host: string; ok: boolean; eventos: number; erro?: string };
+
+export const variavelIcal = (slug: string) => `ICAL_${slug.toUpperCase().replace(/-/g, "_")}`;
+
+export const plataformaDoUrl = (url: string) =>
+  /airbnb/i.test(url) ? "Airbnb" : /booking/i.test(url) ? "Booking" : /vrbo|homeaway|abritel/i.test(url) ? "Vrbo" : /google/i.test(url) ? "Google" : "Outra app";
+
+const hostDe = (url: string) => {
+  try {
+    return new URL(url).host.replace(/^www\./, "");
+  } catch {
+    return "link inválido";
+  }
+};
+
+const normalizarLink = (l: string) => l.trim().replace(/^webcal:\/\//i, "https://");
+
+/** Links da variável da Vercel (síncrono: serve também para saber se há calendário). */
+export function linksDaVercel(slug: string): LinkExterno[] {
+  return (process.env[variavelIcal(slug)] ?? "")
+    .split(/[\s,]+/)
+    .map(normalizarLink)
+    .filter((l) => /^https?:\/\//i.test(l))
+    .map((url) => ({ url, nome: plataformaDoUrl(url), id: null }));
+}
+
+/** Todos os calendários de fora de uma casa. Nunca falha (sem base de dados, só os da Vercel). */
+export async function linksExternos(slug: string): Promise<LinkExterno[]> {
+  const daVercel = linksDaVercel(slug);
+  if (!temBaseDados()) return daVercel;
+  try {
+    await garantirTabelas();
+    const linhas = (await sql()`select id, nome, url from calendarios_externos where slug = ${slug} order by id`) as unknown as {
+      id: number;
+      nome: string;
+      url: string;
+    }[];
+    const daGestao: LinkExterno[] = [];
+    for (const l of linhas) {
+      try {
+        daGestao.push({ id: l.id, nome: l.nome, url: decifrar(l.url) });
+      } catch (e) {
+        console.error("[calendario] não consegui decifrar um link", e);
+      }
+    }
+    const vistos = new Set(daVercel.map((l) => l.url));
+    return [...daVercel, ...daGestao.filter((l) => !vistos.has(l.url))];
+  } catch (e) {
+    console.error("[calendario] não consegui ler os calendários de fora", e);
+    return daVercel;
+  }
+}
+
+export async function juntarCalendarioExterno(slug: string, nome: string, url: string) {
+  await garantirTabelas();
+  await sql()`insert into calendarios_externos (slug, nome, url) values (${slug}, ${nome}, ${cifrar(normalizarLink(url))})`;
+}
+
+export async function retirarCalendarioExterno(id: number) {
+  await garantirTabelas();
+  await sql()`delete from calendarios_externos where id = ${id}`;
+}
+
+/** Quem vai buscar o calendário do site (pelo User-Agent), para se ver se o Booking e o Airbnb o leem. */
+export function quemLe(ua: string) {
+  if (/airbnb/i.test(ua)) return "Airbnb";
+  if (/booking/i.test(ua)) return "Booking";
+  if (/vrbo|homeaway|expedia/i.test(ua)) return "Vrbo";
+  if (/google/i.test(ua)) return "Google";
+  return "Outro";
+}
+
+export async function registarLeitura(slug: string, ua: string) {
+  try {
+    await garantirTabelas();
+    const quem = quemLe(ua);
+    await sql()`insert into calendario_leituras (slug, quem, em, ua) values (${slug}, ${quem}, now(), ${ua.slice(0, 120)})
+      on conflict (slug, quem) do update set em = now(), ua = excluded.ua, vezes = calendario_leituras.vezes + 1`;
+  } catch (e) {
+    console.error("[calendario] não consegui registar a leitura", e);
+  }
+}
+
+export type Leitura = { slug: string; quem: string; em: string; ua: string; vezes: number };
+export async function leiturasDoCalendario(): Promise<Leitura[]> {
+  await garantirTabelas();
+  return (await sql()`select slug, quem, to_char(em at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as em, ua, vezes from calendario_leituras order by em desc`) as unknown as Leitura[];
+}
+
 // ---------- o que está ocupado em cada plataforma (para ver tudo junto na gestão) ----------
 
-export type Origem = "site" | "airbnb-reserva" | "airbnb-bloqueio" | "booking";
+export type Origem = "site" | "airbnb-reserva" | "airbnb-bloqueio" | "booking" | "outra";
 export type Periodo = { inicio: string; fim: string; origem: Origem; nota: string };
 
 const isoDeIcs = (s: string) => `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
@@ -243,13 +339,20 @@ function eventosIcs(texto: string) {
 }
 
 /** Lê os calendários do Airbnb e do Booking de uma casa (os links da variável ICAL_...). */
-export async function periodosDasPlataformas(links: string[]): Promise<{ periodos: Periodo[]; erros: string[] }> {
+export async function periodosDasPlataformas(
+  links: (string | LinkExterno)[],
+): Promise<{ periodos: Periodo[]; erros: string[]; estados: EstadoLink[] }> {
   const h = hoje();
   const periodos: Periodo[] = [];
   const erros: string[] = [];
+  const estados: EstadoLink[] = [];
   await Promise.all(
-    links.map(async (link) => {
+    links.map(async (l) => {
+      const { url: link, nome } = typeof l === "string" ? { url: l, nome: plataformaDoUrl(l) } : l;
       const airbnb = /airbnb/i.test(link);
+      const booking = !airbnb && /booking/i.test(link);
+      const id = typeof l === "string" ? null : l.id;
+      let eventos = 0;
       try {
         const r = await fetch(link, {
           cache: "no-store",
@@ -259,8 +362,11 @@ export async function periodosDasPlataformas(links: string[]): Promise<{ periodo
           signal: AbortSignal.timeout(15_000),
         });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        for (const ev of eventosIcs(await r.text())) {
+        const texto = await r.text();
+        if (!/BEGIN:VCALENDAR/i.test(texto)) throw new Error("não é um calendário iCal");
+        for (const ev of eventosIcs(texto)) {
           if (ev.fim <= h) continue;
+          eventos++;
           if (airbnb) {
             const reserva = /reserved|reservad/i.test(ev.resumo);
             periodos.push({
@@ -269,17 +375,23 @@ export async function periodosDasPlataformas(links: string[]): Promise<{ periodo
               origem: reserva ? "airbnb-reserva" : "airbnb-bloqueio",
               nota: reserva ? "Reserva no Airbnb" : "Indisponível no Airbnb",
             });
-          } else {
+          } else if (booking) {
             periodos.push({ inicio: ev.inicio, fim: ev.fim, origem: "booking", nota: "Fechado ou reservado no Booking" });
+          } else {
+            periodos.push({ inicio: ev.inicio, fim: ev.fim, origem: "outra", nota: `Ocupado em ${nome}` });
           }
         }
+        estados.push({ id, nome, host: hostDe(link), ok: true, eventos });
       } catch (e) {
-        erros.push(`${airbnb ? "Airbnb" : "Booking"}: não consegui ler o calendário (${(e as Error).message}).`);
+        const erro = (e as Error).message;
+        erros.push(`${nome}: não consegui ler o calendário (${erro}).`);
+        estados.push({ id, nome, host: hostDe(link), ok: false, eventos: 0, erro });
       }
     }),
   );
   periodos.sort((a, b) => a.inicio.localeCompare(b.inicio));
-  return { periodos, erros };
+  estados.sort((a, b) => a.nome.localeCompare(b.nome));
+  return { periodos, erros, estados };
 }
 
 
@@ -320,13 +432,13 @@ export function bloqueiosPorPassar(periodos: Periodo[], doSite: { inicio: string
  * cada vez que a data de fim mudasse era exatamente o que enchia a casa de dezenas de
  * bloqueios quase iguais, uns por cima dos outros.
  */
-export async function importarBloqueiosDasPlataformas(linksDe: (slug: string) => string[]) {
+export async function importarBloqueiosDasPlataformas(linksDe: (slug: string) => Promise<(string | LinkExterno)[]> = linksExternos) {
   await garantirTabelas();
   let novos = 0;
   let atualizados = 0;
   const erros: string[] = [];
   for (const [slug, al] of Object.entries(AL_DO_SLUG)) {
-    const links = linksDe(slug);
+    const links = await linksDe(slug);
     if (!links.length) continue;
     const plat = await periodosDasPlataformas(links);
     erros.push(...plat.erros.map((e) => `${al} · ${e}`));

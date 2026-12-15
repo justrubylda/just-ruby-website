@@ -1,6 +1,6 @@
 import "server-only";
 import { casas } from "@/app/site";
-import { linksDe } from "@/app/lib/disponibilidade";
+import { linksExternos } from "./calendario";
 import { diasEntre, hojeISO } from "./calculos";
 import { AL_DO_SLUG, MAX_NOITES_RESERVA_BOOKING, importarBloqueiosDasPlataformas } from "./calendario";
 import { garantirTabelas, gravarConfig, lerConfig, sql } from "./db";
@@ -64,8 +64,9 @@ export async function sincronizar(): Promise<ResultadoSinc> {
   const lidosPorAL = new Set<string>();
   for (const casa of casas) {
     const al = AL_DO_SLUG[casa.slug] ?? casa.nome;
-    for (const link of linksDe(casa.slug)) {
-      const plataforma = plataformaDoLink(link);
+    for (const { url: link, nome } of await linksExternos(casa.slug)) {
+      // Airbnb e Booking pelo link; as outras apps (Vrbo…) pelo nome dado na gestão.
+      const plataforma = plataformaDoLink(link) === "Outro" ? nome : plataformaDoLink(link);
       let txt = "";
       try {
         const r = await fetch(link, { cache: "no-store", headers: { "User-Agent": "justruby.pt (gestao)" } });
@@ -121,7 +122,7 @@ export async function sincronizar(): Promise<ResultadoSinc> {
   // Bloqueios feitos no Airbnb/Booking passam sozinhos para o site.
   let bloqueios = 0;
   try {
-    bloqueios = (await importarBloqueiosDasPlataformas(linksDe)).novos;
+    bloqueios = (await importarBloqueiosDasPlataformas()).novos;
   } catch (e) {
     erros.push(`Bloqueios: ${(e as Error).message}`);
   }

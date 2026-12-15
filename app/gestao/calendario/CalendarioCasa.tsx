@@ -12,15 +12,17 @@ const COR: Record<Origem, string> = {
   "airbnb-reserva": "bg-[#e0565b] text-white",
   "airbnb-bloqueio": "bg-[#f3c3c5] text-[#7a1f23]",
   booking: "bg-[#1f4e79] text-white",
+  outra: "bg-[#6b4fa0] text-white",
 };
 export const LEGENDA: { origem: Origem; texto: string }[] = [
   { origem: "site", texto: "Bloqueado no site" },
   { origem: "airbnb-reserva", texto: "Reserva Airbnb" },
   { origem: "airbnb-bloqueio", texto: "Indisponível no Airbnb" },
   { origem: "booking", texto: "Fechado/reservado no Booking" },
+  { origem: "outra", texto: "Ocupado noutra app (Vrbo, Google…)" },
 ];
 // Quando várias origens cobrem a mesma noite, mostra-se a mais importante.
-const PRIORIDADE: Origem[] = ["site", "airbnb-reserva", "booking", "airbnb-bloqueio"];
+const PRIORIDADE: Origem[] = ["site", "airbnb-reserva", "booking", "outra", "airbnb-bloqueio"];
 
 const somar = (iso: string, n: number) => {
   const d = new Date(`${iso}T12:00:00Z`);

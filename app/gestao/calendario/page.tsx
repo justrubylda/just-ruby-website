@@ -6,6 +6,8 @@ import { linksDe } from "@/app/lib/disponibilidade";
 import {
   AL_DO_SLUG,
   codigoCalendario,
+  leiturasDoCalendario,
+  linksExternos,
   importarBloqueiosDasPlataformas,
   listarBloqueios,
   ocupadoNoSite,
@@ -18,6 +20,13 @@ import Copiar from "../componentes/Copiar";
 import { SemBaseDados, Titulo, cartao } from "../componentes/ui";
 import CalendarioCasa, { LEGENDA } from "./CalendarioCasa";
 import FormBloqueio from "./FormBloqueio";
+import FormCalendarioExterno from "./FormCalendarioExterno";
+import { retirarCalendarioAcao } from "../acoes";
+
+const quando = (iso: string) =>
+  new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+// As apps leem o calendário de tempos a tempos (o Airbnb e o Booking, várias vezes por dia).
+const recente = (iso: string) => Date.now() - Date.parse(iso) < 2 * 86_400_000;
 
 export default async function Calendario({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await exigirSessao();
@@ -30,17 +39,21 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   } catch (e) {
     console.error("[calendario] passagem automática falhou", e);
   }
-  const [bloqueios, codigo] = await Promise.all([listarBloqueios(), codigoCalendario()]);
+  const [bloqueios, codigo, leituras] = await Promise.all([
+    listarBloqueios(),
+    codigoCalendario(),
+    leiturasDoCalendario().catch(() => []),
+  ]);
   const casas = Object.entries(AL_DO_SLUG);
   const hoje = hojeISO();
   const porCasa = await Promise.all(
     casas.map(async ([slug, al]) => {
-      const [plat, site] = await Promise.all([periodosDasPlataformas(linksDe(slug)), ocupadoNoSite(al)]);
+      const [plat, site] = await Promise.all([periodosDasPlataformas(await linksExternos(slug)), ocupadoNoSite(al)]);
       const periodos: Periodo[] = [
         ...site.map((o) => ({ inicio: o.inicio, fim: o.fim, origem: "site" as const, nota: o.resumo })),
         ...plat.periodos,
       ];
-      return { slug, al, periodos, erros: plat.erros };
+      return { slug, al, periodos, erros: plat.erros, estados: plat.estados };
     }),
   );
 
@@ -56,6 +69,8 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           {passaram} bloqueio(s) feito(s) no Airbnb ou no Booking passaram agora para o site.
         </p>
       )}
+      {sp.ligado && <p className="rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Calendário junto: o site já o lê.</p>}
+      {sp.desligado && <p className="rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Calendário retirado: o site deixou de o ler.</p>}
       {sp.apagado && <p className="rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Bloqueio apagado: as datas voltam a ficar livres.</p>}
 
       <section className={cartao}>
@@ -69,7 +84,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             <li key={l.origem} className="flex items-center gap-1.5">
               <span
                 className={`inline-block h-3 w-3 rounded-sm ${
-                  { site: "bg-ouro", "airbnb-reserva": "bg-[#e0565b]", "airbnb-bloqueio": "bg-[#f3c3c5]", booking: "bg-[#1f4e79]" }[l.origem]
+                  { site: "bg-ouro", "airbnb-reserva": "bg-[#e0565b]", "airbnb-bloqueio": "bg-[#f3c3c5]", booking: "bg-[#1f4e79]", outra: "bg-[#6b4fa0]" }[l.origem]
                 }`}
               />
               {l.texto}
@@ -133,33 +148,96 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         </p>
       </section>
 
-      <section className={cartao}>
-        <h2 className="font-display text-xl">Ligar ao Airbnb e ao Booking (uma vez por casa)</h2>
+      <section id="sincronizacao" className={cartao}>
+        <h2 className="font-display text-xl">Sincronização com o Airbnb, o Booking e outras apps</h2>
         <p className="mt-1 text-sm text-cinza">
-          Links privados: não os partilhe. Cole cada um na importação de calendário da plataforma.
+          Funciona nos dois sentidos, por calendários iCal: o site lê o calendário de cada app e cada app lê o calendário
+          do site. As apps vão buscá-lo de tempos a tempos (algumas horas), não é instantâneo. Links privados: não os
+          partilhe.
         </p>
-        <div className="mt-4 space-y-4">
-          {casas.map(([slug, al]) => {
-            const link = `${site.url}/api/calendario/${slug}.ics?t=${codigo}`;
+        <div className="mt-5 space-y-8">
+          {porCasa.map((c) => {
+            const link = `${site.url}/api/calendario/${c.slug}.ics?t=${codigo}`;
+            const lidas = leituras.filter((l) => l.slug === c.slug);
             return (
-              <div key={slug}>
-                <p className="font-semibold">{al}</p>
+              <div key={c.slug}>
+                <h3 className="font-display text-lg">{c.al}</h3>
+
+                <p className="mt-3 text-sm font-semibold">1. Das apps para o site (o site lê)</p>
+                {c.estados.length === 0 ? (
+                  <p className="mt-1 text-sm text-[#8a2b1f]">Nenhum calendário ligado: o site não sabe o que se reserva nas apps.</p>
+                ) : (
+                  <ul className="mt-1 divide-y divide-black/5 text-sm">
+                    {c.estados.map((e) => (
+                      <li key={`${e.id ?? "v"}-${e.nome}-${e.host}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <span>
+                          <span className={e.ok ? "text-[#1f5f2b]" : "text-[#8a2b1f]"}>{e.ok ? "✓" : "✗"}</span>{" "}
+                          <b>{e.nome}</b> <span className="text-cinza">({e.host})</span> ·{" "}
+                          {e.ok ? `lido agora, ${e.eventos} ocupação(ões) a partir de hoje` : `não consegui ler: ${e.erro}`}
+                          {e.id == null && <span className="text-xs text-cinza"> · definido na Vercel</span>}
+                        </span>
+                        {e.id != null && (
+                          <form action={retirarCalendarioAcao}>
+                            <input type="hidden" name="id" value={e.id} />
+                            <BotaoApagar texto="Retirar" />
+                          </form>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <FormCalendarioExterno slug={c.slug} />
+                <p className="mt-1 text-xs text-cinza">
+                  Cada reserva de outra app (Vrbo…) entra no site e fecha também essas datas no Airbnb e no Booking. No
+                  Booking: Tarifas e disponibilidade → Sincronizar calendários → Exportar. No Airbnb: Calendário →
+                  Disponibilidade → Associar calendários → Exportar calendário.
+                </p>
+
+                <p className="mt-5 text-sm font-semibold">2. Do site para as apps (as apps leem)</p>
                 <div className="mt-1 flex items-center gap-2">
                   <code className="min-w-0 flex-1 truncate rounded bg-[#f6f4f0] px-2 py-1.5 text-xs">{link}</code>
                   <Copiar texto={link} />
                 </div>
+                <ul className="mt-2 space-y-1 text-sm">
+                  {["Airbnb", "Booking"].map((app) => {
+                    const l = lidas.find((x) => x.quem === app);
+                    return (
+                      <li key={app}>
+                        {l ? (
+                          <span className={recente(l.em) ? "text-[#1f5f2b]" : "text-[#7a4b00]"}>
+                            {recente(l.em) ? "✓" : "!"} <b>{app}</b> leu o calendário do site pela última vez a {quando(l.em)}
+                          </span>
+                        ) : (
+                          <span className="text-[#8a2b1f]">
+                            ✗ <b>{app}</b> ainda não leu o calendário do site (desde 15/12/2026, quando se começou a registar)
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                  {lidas
+                    .filter((l) => l.quem !== "Airbnb" && l.quem !== "Booking")
+                    .map((l) => (
+                      <li key={l.quem} className="text-cinza">
+                        {l.quem} leu a {quando(l.em)} <span className="text-xs">({l.ua || "sem identificação"})</span>
+                      </li>
+                    ))}
+                </ul>
               </div>
             );
           })}
         </div>
-        <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
+        <ul className="mt-6 list-disc space-y-1 pl-5 text-sm">
           <li>
-            <b>Airbnb</b>: Calendário → Disponibilidade → Associar calendários → Associar a outro site → colar em “Ligação
-            do outro site”, nome “JUST RUBY”.
+            <b>Airbnb</b>: Calendário → Disponibilidade → Associar calendários → Associar a outro site → colar o link do
+            site em “Ligação do outro site”, nome “JUST RUBY”.
           </li>
           <li>
-            <b>Booking</b>: Tarifas e disponibilidade → Sincronizar calendários → Adicionar ligação → colar o link, nome
-            “JUST RUBY”.
+            <b>Booking</b>: Tarifas e disponibilidade → Sincronizar calendários → Adicionar ligação → colar o link do site,
+            nome “JUST RUBY”.
+          </li>
+          <li>
+            <b>Outra app</b> (Vrbo, Google…): importar calendário por link (iCal) e colar o link do site.
           </li>
         </ul>
       </section>

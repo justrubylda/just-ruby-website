@@ -10,7 +10,7 @@
 // são ignorados e nunca chegam ao site.
 
 import { casas } from "../site";
-import { ocupadoNoSitePorSlug } from "../gestao/lib/calendario";
+import { linksDaVercel, linksExternos, ocupadoNoSitePorSlug, variavelIcal as varIcal } from "../gestao/lib/calendario";
 import { temBaseDados } from "../gestao/lib/db";
 
 /** Noites ocupadas: de `inicio` (dia de chegada) até `fim` (dia de saída, livre para nova entrada). */
@@ -19,19 +19,16 @@ export type Ocupacao = Record<string, Intervalo[]>;
 
 const ATUALIZAR_SEGUNDOS = 3600;
 
-export const variavelIcal = (slug: string) => `ICAL_${slug.toUpperCase().replace(/-/g, "_")}`;
+export const variavelIcal = varIcal;
 
-export function linksDe(slug: string): string[] {
-  const valor = process.env[variavelIcal(slug)] ?? "";
-  return valor
-    .split(/[\s,]+/)
-    .map((l) => l.trim().replace(/^webcal:\/\//i, "https://"))
-    .filter((l) => /^https?:\/\//i.test(l));
+/** Links dos calendários de fora: os da Vercel e os juntos na gestão (/gestao/calendario). */
+export async function linksDe(slug: string): Promise<string[]> {
+  return (await linksExternos(slug)).map((l) => l.url);
 }
 
 /** Há calendário a mostrar: links do Airbnb/Booking ou a base de dados da gestão (bloqueios do site). */
 export function temCalendario(slug: string) {
-  return linksDe(slug).length > 0 || temBaseDados();
+  return linksDaVercel(slug).length > 0 || temBaseDados();
 }
 
 const isoDe = (yyyymmdd: string) =>
@@ -108,7 +105,7 @@ async function lerLink(link: string): Promise<Intervalo[]> {
 
 /** Noites ocupadas de uma casa: Airbnb, Booking e os bloqueios/reservas diretas do próprio site. */
 export async function ocupacaoDe(slug: string): Promise<Intervalo[]> {
-  const listas = await Promise.all([...linksDe(slug).map(lerLink), ocupadoNoSitePorSlug(slug)]);
+  const listas = await Promise.all([...(await linksDe(slug)).map(lerLink), ocupadoNoSitePorSlug(slug)]);
   return juntar(listas.flat());
 }
 
