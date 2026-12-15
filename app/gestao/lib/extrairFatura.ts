@@ -52,6 +52,51 @@ export async function textoDoFicheiro(bytes: Uint8Array, contentType: string): P
   return "";
 }
 
+/** OCR feito pelo próprio site às imagens de um PDF digitalizado (talão fotografado ou passado
+ * no scanner). O texto que o scanner/telemóvel mete no PDF é muitas vezes fraco; este é uma
+ * segunda leitura, usada só para completar o que faltar. Lê a maior imagem de cada página (até 2
+ * páginas) com o Tesseract, sem IA. Nunca atira erro: devolve "" se não conseguir. */
+export async function textoOcrDoPdf(bytes: Uint8Array, limiteMs = 25000): Promise<string> {
+  const fim = Date.now() + limiteMs;
+  try {
+    const { extractImages, getDocumentProxy } = await import("unpdf");
+    const { PNG } = await import("pngjs");
+    const pdf = await getDocumentProxy(new Uint8Array(bytes));
+    const imagens: Buffer[] = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, 2); p++) {
+      const lista = await extractImages(pdf, p);
+      const maior = lista.sort((a, b) => b.width * b.height - a.width * a.height)[0];
+      if (!maior || Math.min(maior.width, maior.height) < 200) continue;
+      const canais = Math.max(1, Math.round(maior.data.length / (maior.width * maior.height)));
+      const png = new PNG({ width: maior.width, height: maior.height });
+      for (let i = 0, o = 0; i < maior.width * maior.height; i++, o += 4) {
+        const k = i * canais;
+        png.data[o] = maior.data[k];
+        png.data[o + 1] = canais >= 3 ? maior.data[k + 1] : maior.data[k];
+        png.data[o + 2] = canais >= 3 ? maior.data[k + 2] : maior.data[k];
+        png.data[o + 3] = 255;
+      }
+      imagens.push(PNG.sync.write(png));
+    }
+    if (!imagens.length) return "";
+    const { createWorker } = await import("tesseract.js");
+    const worker = await createWorker(["por", "eng"], undefined, { cachePath: "/tmp" });
+    try {
+      const partes: string[] = [];
+      for (const img of imagens) {
+        if (Date.now() > fim) break;
+        const { data } = await worker.recognize(img);
+        partes.push(data.text || "");
+      }
+      return partes.join("\n");
+    } finally {
+      await worker.terminate();
+    }
+  } catch {
+    return "";
+  }
+}
+
 // ---------- NIF português (dígito de controlo, módulo 11) ----------
 
 function nifValido(nif: string): boolean {
@@ -129,13 +174,39 @@ function dataDaFatura(texto: string): string | null {
     const mes = mesPorNome(porExtensoEn[1]) + 1;
     if (mes > 0) return dataValida(Number(porExtensoEn[3]), mes, Number(porExtensoEn[2]));
   }
-  // AAAA-MM-DD
-  const iso = t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
-  if (iso) return dataValida(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-  // dd/mm/aaaa ou dd-mm-aaaa (formato português)
-  const dmy = t.match(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/);
-  if (dmy) return dataValida(anoCompleto(Number(dmy[3])), Number(dmy[2]), Number(dmy[1]));
-  return null;
+  // Sem palavra-chave: junta todas as datas soltas (AAAA-MM-DD, dd/mm/aaaa e "18 out 2026"),
+  // pela ordem em que aparecem, e fica com a primeira plausível para uma fatura: nem no futuro
+  // nem com mais de 3 anos, e sem ser de vencimento, débito, validade ou leitura de contador.
+  const candidatas: { pos: number; data: string }[] = [];
+  for (const m of t.matchAll(/\b(\d{4})-(\d{2})-(\d{2})\b/g)) {
+    const d = dataValida(Number(m[1]), Number(m[2]), Number(m[3]));
+    if (d) candidatas.push({ pos: m.index ?? 0, data: d });
+  }
+  for (const m of t.matchAll(/\b(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})\b/g)) {
+    const d = dataValida(anoCompleto(Number(m[3])), Number(m[2]), Number(m[1]));
+    if (d) candidatas.push({ pos: m.index ?? 0, data: d });
+  }
+  for (const m of t.matchAll(/\b(\d{1,2})[\s.\-]+([A-Za-zçÇ]{3,9})\.?[\s.\-]+(\d{4})(?![-\d])/g)) {
+    const mes = mesPorNome(m[2]) + 1;
+    const d = mes > 0 ? dataValida(Number(m[3]), mes, Number(m[1])) : null;
+    if (d) candidatas.push({ pos: m.index ?? 0, data: d });
+  }
+  const NAO_E_EMISSAO = /venc|pr[oó]ximo|d[eé]bito|validade|v[aá]lid|limite|at[eé]\b|leitura|per[ií]odo|in[ií]cio|fim\b|pagar at|due|until/i;
+  const boas = candidatas
+    .sort((a, b) => a.pos - b.pos)
+    .filter((c) => {
+      const antes = t.slice(Math.max(0, c.pos - 40), c.pos);
+      const linhaAntes = antes.slice(antes.lastIndexOf("\n") + 1);
+      return dataPlausivel(c.data) && !NAO_E_EMISSAO.test(linhaAntes);
+    });
+  return boas[0]?.data ?? null;
+}
+
+/** Uma data de fatura não está no futuro (com 1 dia de folga) nem tem mais de 3 anos. */
+export function dataPlausivel(d: string): boolean {
+  const t = Date.parse(d);
+  const agora = Date.now();
+  return Number.isFinite(t) && t <= agora + 86400000 && t >= agora - 3 * 365 * 86400000;
 }
 
 // ---------- total ----------
@@ -154,34 +225,96 @@ function numeroDe(s: string): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
+/** Corrige os erros típicos do OCR num valor ou rótulo: "T0TAL" → "TOTAL", "26, 40" → "26,40",
+ * "45.L2" → "45.12", "€e.172" → "€0.172". */
+function limparOcr(linha: string): string {
+  return linha
+    .replace(/\bT[0O]TA[L1I]?\b/gi, "TOTAL")
+    .replace(/(\d)\s*([.,])\s+(\d{2})(?!\d)/g, "$1$2$3")
+    .replace(/(\d[.,]?)[lLI|](?=\d|\b)/g, "$11")
+    .replace(/(\d[.,])[oO](\d)/g, "$10$2")
+    .replace(/(\d)[oO](?=[.,]\d)/g, "$10");
+}
+
+// Linhas que têm "total" mas não são o total a pagar.
+const NAO_E_TOTAL = /sub\s*-?total|poupan|desconto|iva|incid|base|s\/\s*iva|il[ií]quido|artigos|itens|quantidade|pontos|moedas|saldo|troco/i;
+
+/** O total da fatura. Junta candidatos de várias linhas e só aceita um valor com confiança:
+ * linhas de total fortes ("Total a pagar", "Amount due", "Total do documento", "Total (EUR)")
+ * e linhas do pagamento ("COMPRA 12,98€", "CARTAO 40.97 EUR", "Multibanco 26,40") valem 3
+ * pontos; um "Total" genérico vale 1. Ganha o valor com mais pontos, e precisa de pelo menos 2
+ * (um sinal forte, ou o mesmo valor em duas linhas de total). Sem confiança, fica em branco — um campo
+ * em branco preenche-se à mão, um valor errado passa despercebido. */
 function totalDaFatura(texto: string): number | null {
-  const valor = /[€$]\s?\d[\d.,]*|\d[\d.,]*\s?(?:€|EUR|USD)/.source;
-  const linhas = texto.split(/\n+/);
-  const chaves = [/amount due/i, /total a pagar/i, /valor a pagar/i, /^total\b/i, /\btotal\b/i];
-  for (const chave of chaves) {
-    for (const linha of linhas) {
-      if (chave.test(linha) && !/subtotal/i.test(linha)) {
-        const m = linha.match(new RegExp(valor));
-        if (m) return numeroDe(m[0]);
-      }
+  const linhas = texto.split(/\n+/).map(limparOcr);
+  // Valores com 2 casas decimais; os entre parênteses são descontos/poupanças, não contam.
+  const reValor = /(?<![\d.,(])(\d{1,3}(?:[ .]\d{3})*[.,]\d{2}|\d+[.,]\d{2})(?![\d%)])/g;
+  const valoresDe = (linha: string) =>
+    [...linha.matchAll(reValor)].map((m) => numeroDe(m[1].replace(/ /g, ""))).filter((v): v is number => v != null && v > 0);
+  const valorDaLinha = (i: number): number | null => {
+    const v = valoresDe(linhas[i]);
+    if (v.length) return v[v.length - 1]; // "TOTAL A PAGAR 26,40": o último valor da linha
+    // só o rótulo na linha ("Valor entregue:\n64,06"): o valor vem na linha seguinte, sozinho
+    const seguinte = (linhas[i + 1] ?? "").trim();
+    const s2 = seguinte.match(/^€?\s*(\d{1,3}(?:[ .]\d{3})*[.,]\d{2})\s*(?:€|EUR)?$/i);
+    return s2 ? numeroDe(s2[1].replace(/ /g, "")) : null;
+  };
+  const fortes = [
+    /amount due/i,
+    /total\s+a\s+pagar/i,
+    /valor\s+a\s+pagar/i,
+    /total\s+(?:do\s+)?documento/i,
+    /total\s+pago/i,
+    /total\s+da\s+fatura/i,
+    /total\s+recebido/i,
+    /total\s+de\s+fatura[çc][ãa]o/i,
+    /total\s*\(\s*(?:eur|€)\s*\)/i,
+    /^\s*total\s*(?:eur|€)?\s*:/i,
+  ];
+  const pagamento = /compra\b|forma de pagamento|\btender\b|multibanco|\bvisa\b|mastercard|maestro|cart[aãd]o|numer[aá]rio|dinheiro|valor entregue|mb way/i;
+  const pontos = new Map<number, number>();
+  const somar = (v: number | null, p: number) => {
+    if (v != null && v > 0) pontos.set(v, (pontos.get(v) ?? 0) + p);
+  };
+  for (let i = 0; i < linhas.length; i++) {
+    const linha = linhas[i];
+    const ehTotal = /\btotal\b|amount due|valor a pagar/i.test(linha);
+    if (ehTotal && NAO_E_TOTAL.test(linha)) continue;
+    if (fortes.some((re) => re.test(linha))) somar(valorDaLinha(i), 3);
+    else if (pagamento.test(linha) && !/iva|taxa|tva/i.test(linha)) somar(valorDaLinha(i), 3);
+    else if (ehTotal) somar(valorDaLinha(i), 1);
+  }
+  let melhor: number | null = null;
+  let melhorPontos = 0;
+  for (const [v, p] of pontos) {
+    if (p > melhorPontos || (p === melhorPontos && melhor != null && v > melhor)) {
+      melhor = v;
+      melhorPontos = p;
     }
   }
-  return null;
+  // 3 pontos = um sinal forte; 2 = o mesmo valor em duas linhas de "Total" diferentes.
+  return melhorPontos >= 2 ? melhor : null;
 }
 
 // ---------- documento ----------
 
 function documentoDaFatura(texto: string): string | null {
-  const padroes = [
-    /invoice\s*(?:number|no\.?|#)\s*[:\-]?\s*([^\n]{3,30}?)(?=\s{2,}|\n|$)/i,
-    /fatura\s*n[ºo.]*\s*[:\-]?\s*([^\n]{2,20}?)(?=\s{2,}|\n|$)/i,
-    /documento\s*n[ºo.]*\s*[:\-]?\s*([^\n]{2,20}?)(?=\s{2,}|\n|$)/i,
-    /\b(F[TRS]\s?[\w./-]{2,15})\b/,
-  ];
-  for (const re of padroes) {
-    const m = texto.match(re);
-    if (m) return m[1].trim().replace(/\s+/g, " ");
+  // Formato da AT: tipo + série + "/" + número ("FT 80/0000122604", "FS 70460112026001/055791",
+  // "FR E028101.1/166731", "FAC 0280312026/0077462626", "RG 2026/1713"). É o único formato que
+  // se aceita nas faturas portuguesas: antes, "Fatura nº …" apanhava palavras soltas ("FRUTA",
+  // "OS", "DOC%"). O número pode vir na linha seguinte à série (talões digitalizados).
+  const at = texto.match(
+    /\b(FT|FS|FR|NC|ND|RG|RC|FAC|VD)(\s?\.?\s?)([A-Z0-9][A-Z0-9.\-]{0,24})\s?\/\s*(\d{1,12})(?!\d)/,
+  );
+  if (at) {
+    // OCR: "O" no meio de séries de dígitos é um zero ("FREO28101.1" → "FRE028101.1")
+    const serie = at[3].replace(/(?<=[A-Z0-9])O(?=\d)/g, "0");
+    // "FT.26.007/151132" (Águas de Santarém) mantém o ponto, como no QR
+    return `${at[1]}${at[2].includes(".") ? "." : " "}${serie}/${at[4]}`;
   }
+  // Faturas estrangeiras (Anthropic, Stripe…): "Invoice number 9BF0758D 9247330".
+  const inv = texto.match(/invoice\s*(?:number|no\.?|#)\s*[:\-]?\s*([A-Z0-9][A-Z0-9 \-]{2,28}?)(?=\s{2,}|\n|$)/i);
+  if (inv && /\d/.test(inv[1])) return inv[1].trim().replace(/\s+/g, " ");
   return null;
 }
 
@@ -196,7 +329,9 @@ const FORNECEDORES_CONHECIDOS: [RegExp, string][] = [
   [/\bENDESA\b/i, "Endesa Energia"],
   [/\bEDP\b/i, "EDP"],
   [/\bGOLDENERGY\b/i, "Goldenergy"],
-  [/\bNOS\b/i, "NOS"],
+  // Só "NOS" em maiúsculas e como empresa: "nos" é uma palavra portuguesa ("visite-nos") e
+  // aparecia em talões de outras lojas.
+  [/\bNOS\s+(?:Comunica|COMUNICA|SGPS|Lusomundo)|\bnos\.pt\b/, "NOS"],
   [/\bMEO\b/i, "MEO"],
   [/VODAFONE/i, "Vodafone"],
   [/PINGO DOCE/i, "Pingo Doce"],
@@ -244,9 +379,17 @@ function fornecedorDaFatura(texto: string): string | null {
 }
 
 function nifFornecedorDaFatura(texto: string): string | null {
-  const candidatos = [...texto.matchAll(/\b\d{9}\b/g)].map((m) => m[0]);
-  for (const c of candidatos) if (c !== NIF_EMPRESA && nifValido(c)) return c;
-  return null;
+  // 1.º um NIF com rótulo à frente ("NIF:", "Contribuinte", "NIPC", "N.I.F. PT", "VAT") que não
+  // seja o da empresa. 2.º, sem rótulo, só se houver um único número de 9 dígitos válido — com
+  // vários (nº de cliente, de contrato, de contador…) não se arrisca.
+  // (aceita o NIF com espaços, "PT502 604 751", como a NOS o escreve)
+  const rotulado = /(?:N\.?\s?I\.?\s?F\.?|NIPC|contribuinte|contrib\.?|VAT)[^\d\n]{0,15}(?:PT\s?)?(\d{3}\s?\d{3}\s?\d{3})(?!\d)/gi;
+  for (const m of texto.matchAll(rotulado)) {
+    const nif = m[1].replace(/\s/g, "");
+    if (nif !== NIF_EMPRESA && nifValido(nif)) return nif;
+  }
+  const soltos = new Set([...texto.matchAll(/\b\d{9}\b/g)].map((m) => m[0]).filter((c) => c !== NIF_EMPRESA && nifValido(c)));
+  return soltos.size === 1 ? [...soltos][0] : null;
 }
 
 // ---------- tudo junto ----------
