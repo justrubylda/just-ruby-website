@@ -1,6 +1,7 @@
 import { temBaseDados } from "@/app/gestao/lib/db";
 import { sincronizar } from "@/app/gestao/lib/sincronizar";
 import { conferirSozinho } from "@/app/gestao/lib/contas";
+import { ligarFaturasIlegiveis } from "@/app/gestao/lib/ligarFaturas";
 import { lerEmailsOutlook } from "@/app/gestao/lib/emailsReservas";
 import { avisarIndexNow } from "@/app/lib/indexnow";
 
@@ -40,10 +41,12 @@ export async function GET(request: Request) {
   const r = await sincronizar();
   // Emails de reserva do Airbnb no Outlook (se estiver ligado); nunca impede o resto.
   const email = await lerEmailsOutlook().catch(() => null);
+  // Faturas carregadas e ilegíveis: liga-as à mesma fatura vinda do e-Fatura (nunca impede o resto).
+  const faturasLigadas = await ligarFaturasIlegiveis(1).catch(() => 0);
   // Conferência das contas (banco ↔ faturas ↔ reposições aos sócios ↔ reservas), sem interação.
   const contas = await conferirSozinho();
   return Response.json(
-    { ok: true, ...(r ?? { recente: true }), email, contas: contas?.linhas ?? null, indexnow },
+    { ok: true, ...(r ?? { recente: true }), email, contas: contas?.linhas ?? null, faturasLigadas, indexnow },
     { headers: { "Cache-Control": "no-store" } }
   );
 }

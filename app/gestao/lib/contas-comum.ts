@@ -82,6 +82,8 @@ export type Despesa = {
   origem: string | null;
   /** Confirmado no e-Fatura da AT que esta fatura lá está — marcado à mão pelo Claude, não calculado. */
   at_confirmada_em: string | null;
+  /** Texto lido da fatura carregada (PDF/OCR), usado para a ligar sozinha à do e-Fatura. */
+  texto_lido?: string | null;
 };
 
 export type Movimento = {
