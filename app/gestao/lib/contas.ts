@@ -156,7 +156,7 @@ export async function classificar() {
 
 export const CAMPOS_DESPESA = [
   "data", "fornecedor", "nif_fornecedor", "documento", "nif_cliente", "casa", "categoria", "combustivel", "base", "iva", "iva_dedutivel",
-  "total", "pago_por", "estado", "movimento_id", "reposicao_id", "ficheiro", "itens", "notas", "origem", "cidade",
+  "total", "pago_por", "estado", "movimento_id", "reposicao_id", "ficheiro", "itens", "notas", "origem", "cidade", "texto_lido",
 ] as const;
 export type NovaDespesa = Partial<Pick<Despesa, (typeof CAMPOS_DESPESA)[number]>>;
 
@@ -754,6 +754,10 @@ export async function importarContas(folhas: Folha[], casas: string[], origem: s
       faturas += desp.length;
       linhas.push(`${f.nome}: ${desp.length} fatura(s) de despesa${per} — ${r.novas} nova(s), ${r.existentes} já estavam.`);
       if (eFatura) linhas.push(`Ficheiro do e-Fatura: ${r.marcadasAt} fatura(s) marcadas agora como confirmadas na AT (as outras já estavam marcadas).`);
+      // faturas carregadas que o site não conseguiu ler: liga-as agora às que chegaram
+      const { ligarFaturasIlegiveis } = await import("./ligarFaturas");
+      const ligadas = await ligarFaturasIlegiveis(1).catch(() => 0);
+      if (ligadas) linhas.push(`${ligadas} fatura(s) carregada(s) que o site não conseguiu ler ficaram ligadas às desta importação.`);
       algum = true;
     }
   }

@@ -281,6 +281,8 @@ alter table despesas add column if not exists itens text;
 -- confirmado no e-Fatura (Portal das Finanças) que esta fatura em concreto lá está; marcado à
 -- mão pelo Claude depois de verificar (não é calculado pelo site).
 alter table despesas add column if not exists at_confirmada_em timestamptz;
+-- texto lido da fatura carregada (PDF/OCR), para a ligar sozinha à mesma fatura vinda do e-Fatura
+alter table despesas add column if not exists texto_lido text;
 create index if not exists movimentos_data on movimentos (data);
 
 -- emails de reserva (Airbnb "Reserva confirmada") lidos do Outlook just_ruby@outlook.pt ou

@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
 import { lerFatura } from "./lib/lerFatura";
+import { ligarFaturasIlegiveis } from "./lib/ligarFaturas";
 import { lerFicheiro } from "./lib/ficheiros";
 import { ePdf, lerExtratoPdf } from "./lib/extratoPdf";
 import { numero } from "./lib/importar";
@@ -245,10 +246,13 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
         categoria: campos.categoria ?? null,
         cidade: campos.cidade ?? null,
         notas: [notaFicheiro, campos.notasIva].filter(Boolean).join("\n") || null,
+        texto_lido: campos.textoLido.trim() || " ",
       });
     }
     criadas++;
   }
+  // uma fatura que não se leu pode já estar registada (e-Fatura): liga-a sozinha, se houver prova
+  if (criadas) await ligarFaturasIlegiveis(0).catch(() => 0);
   atualizar();
   return { ok: criadas > 0 || duplicadas > 0, criadas, duplicadas };
 }
