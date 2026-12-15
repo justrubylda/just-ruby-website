@@ -266,6 +266,15 @@ do Blob.
   despesas por categoria e casa, saídas sem fatura (documentos em falta para o contabilista), recebido sem
   fatura, valor a repor aos sócios. "Por faturar" avisa das entradas no banco sem reserva.
 - Excel para o contabilista: `/gestao/exportar/contas?tipo=despesas|banco&ano=…`.
+- **Carregar faturas ("📷 Tirar foto / ficheiro" / "🖨 Digitalizar")**: cada ficheiro vai para o Blob e
+  fica logo com uma despesa Pendente preenchida pelo próprio site, sem IA (`criarDespesasUploadAcao`):
+  - **QR da AT primeiro** (data, nº, NIF, total e IVA): nas fotos, o navegador lê-o na foto original antes
+    de a reduzir (`componentes/lerQrNoBrowser.ts`, BarcodeDetector ou jsQR); nos PDFs, o servidor procura-o
+    nas imagens quadradas, depois na página desenhada e por fim em janelas dentro de talões digitalizados
+    (`lib/qrFatura.ts` + `lib/qrProcura.ts`, até ~25 s por ficheiro).
+  - **Texto** (`lib/extrairFatura.ts`) para o resto: fornecedor, cidade, categoria, e tudo quando não há QR
+    (faturas Anthropic/Stripe, faturas-recibo e recibos de renda do Portal das Finanças).
+  - Testado a 15/12/2026 com as faturas reais de out.–dez. 2026 do OneDrive.
 - Linhas coladas (separadas por tabulações) com cabeçalho também entram — é assim que a tarefa no portátil
   passa as faturas lidas das pastas do OneDrive.
 - Código: `app/gestao/lib/contas.ts` (tabelas `despesas`, `movimentos`, `regras_banco`; leitura, regras,

@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
 import { camposDaFatura, textoDoFicheiro } from "./lib/extrairFatura";
-import { lerQrDeImagem, lerQrDePdf } from "./lib/qrFatura";
+import { camposDoQrAT, lerQrDeImagem, lerQrDePdf } from "./lib/qrFatura";
 import { lerFicheiro } from "./lib/ficheiros";
 import { numero } from "./lib/importar";
 import { listarAlojamentos } from "./lib/reservas";
@@ -87,7 +87,7 @@ export async function conferirContasAcao(): Promise<RelatorioContas> {
  * do PDF ou OCR local da foto), os campos que der para reconhecer com confiança. Nunca atira
  * erro: se algo falhar (ficheiro ilegível, sem texto, etc.) devolve tudo em branco e a despesa
  * fica só com o ficheiro anexado, como antes. */
-async function camposDoFicheiroCarregado(caminho: string) {
+async function camposDoFicheiroCarregado(caminho: string, qrDoNavegador?: string | null) {
   try {
     const ficheiro = await get(caminho, { access: "private" });
     if (!ficheiro || ficheiro.statusCode !== 200) return null;
@@ -96,7 +96,11 @@ async function camposDoFicheiroCarregado(caminho: string) {
     const campos = camposDaFatura(await textoDoFicheiro(bytes, tipo));
     // O QR da AT é a fonte mais fiável (data, nº, NIF e total já estruturados): quando existe,
     // prevalece sobre o que se tenha lido do texto. Só se usam os campos que o QR trouxe.
-    const qr = tipo === "application/pdf" ? await lerQrDePdf(bytes) : lerQrDeImagem(bytes, tipo);
+    // Fotos: o navegador já leu o QR na foto original (mais nítida do que a enviada); só se
+    // procura de novo aqui quando não veio nada.
+    const qrNavegador = qrDoNavegador ? camposDoQrAT(qrDoNavegador) : null;
+    const qr =
+      qrNavegador ?? (tipo === "application/pdf" ? await lerQrDePdf(bytes) : lerQrDeImagem(bytes, tipo));
     if (!qr) return { ...campos, iva: null, notasIva: null };
     return {
       ...campos,
@@ -128,7 +132,7 @@ async function camposDoFicheiroCarregado(caminho: string) {
  * reconhecidos) não há como comparar — cria-se sempre, como antes. */
 export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolean; criadas: number; duplicadas: number }> {
   await exigirSessao();
-  let lista: { caminho: string; nome: string }[] = [];
+  let lista: { caminho: string; nome: string; qr?: string | null }[] = [];
   try {
     lista = JSON.parse(String(f.get("ficheiros") ?? "[]"));
   } catch {
@@ -138,7 +142,7 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
   let duplicadas = 0;
   for (const item of lista) {
     if (!item?.caminho || !String(item.caminho).startsWith("faturas-despesas/")) continue;
-    const campos = await camposDoFicheiroCarregado(item.caminho);
+    const campos = await camposDoFicheiroCarregado(item.caminho, typeof item.qr === "string" ? item.qr : null);
     const chave = chaveDespesa({
       fornecedor: campos?.fornecedor ?? undefined,
       nif_fornecedor: campos?.nif_fornecedor ?? undefined,

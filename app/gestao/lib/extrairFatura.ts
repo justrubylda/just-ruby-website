@@ -28,7 +28,10 @@ export async function textoDoFicheiro(bytes: Uint8Array, contentType: string): P
   try {
     if (contentType === "application/pdf") {
       const { extractText, getDocumentProxy } = await import("unpdf");
-      const pdf = await getDocumentProxy(bytes);
+      // Passa uma cópia: o pdf.js fica com o buffer que recebe (deixa-o vazio), e os mesmos
+      // bytes ainda vão ser usados a seguir para procurar o QR. Sem a cópia, o QR dos PDFs
+      // nunca era encontrado no carregamento.
+      const pdf = await getDocumentProxy(new Uint8Array(bytes));
       const { text } = await extractText(pdf, { mergePages: true });
       return text || "";
     }
@@ -71,7 +74,9 @@ function mesPorNome(nome: string): number {
   // Pelo menos 3 letras: uma letra solta ("N 1, 2005-020" numa morada) não é um mês.
   if (n.length < 3) return -1;
   let i = MESES_PT.findIndex((m) => normalizar(m) === n || normalizar(m).startsWith(n.slice(0, 3)));
-  if (i < 0) i = MESES_EN.findIndex((m) => m === n || m.startsWith(n.slice(0, 3)));
+  // (normalizar() passa a maiúsculas, por isso compara-se também em maiúsculas — antes, os meses
+  // em inglês, como "October", nunca eram reconhecidos)
+  if (i < 0) i = MESES_EN.findIndex((m) => normalizar(m) === n || normalizar(m).startsWith(n.slice(0, 3)));
   return i; // -1 se não reconhecer
 }
 
@@ -214,11 +219,7 @@ function fornecedorDaFatura(texto: string): string | null {
   // "DADOS DO TRANSMITENTE ..." seguido de "NOME <NOME DO PRESTADOR>".
   const at = texto.match(/DADOS DO TRANSMITENTE[^\n]*\n\s*NOME\s+([^\n]{3,})/i);
   if (at) {
-    return at[1]
-      .trim()
-      .toLowerCase()
-      .replace(/(^|\s)(\p{L})/gu, (_, e, l) => e + l.toUpperCase())
-      .replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase());
+    return emMaiusculasPequenas(at[1].trim());
   }
 
   // Faturas no estilo Stripe (Anthropic, OpenAI e muitas subscrições de software): o nome da
@@ -255,6 +256,8 @@ export function camposDaFatura(textoOriginal: string): CamposFatura {
   // meio de palavras — troca-os por um espaço para não partir os padrões a meio.
   const texto = textoOriginal.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, " ");
   if (!texto.trim()) return VAZIO;
+  const renda = reciboDeRenda(texto);
+  if (renda) return renda;
   const fornecedor = fornecedorDaFatura(texto);
   // Para a cidade, só interessa a morada de quem emite a fatura — a morada "Bill to"/"Fatura
   // a"/"Adquirente" é sempre a da JUST RUBY (ou do sócio), nunca a da compra.
@@ -270,3 +273,35 @@ export function camposDaFatura(textoOriginal: string): CamposFatura {
     cidade: cidadeDeTexto(textoVendedor),
   };
 }
+
+// ---------- recibos de renda eletrónicos (Portal das Finanças) ----------
+
+/** Os recibos de renda do Portal das Finanças não têm QR nem "Total": o nº e a data vêm colados
+ * no início ("2026-11-206797004/1RECIBO DE RENDA N.º"), o senhorio a seguir a "(SENHORIO)"
+ * ("227695526BRUNO DA SILVA JUSTINO") e o valor em "IMPORTÂNCIA RECEBIDA A TÍTULO DE: 750,00". */
+function reciboDeRenda(texto: string): CamposFatura | null {
+  if (!/RECIBO DE RENDA/i.test(texto)) return null;
+  const cabeca = texto.match(/(\d{4})-(\d{2})-(\d{2})\s*(\d{4,}\/\d+)\s*RECIBO DE RENDA/i);
+  const senhorio = texto.match(/\(SENHORIO\)[^\n]*\n\s*(\d{9})\s*([^\n\d]{3,})/i);
+  const valor = texto.match(/IMPORT[ÂA]NCIA RECEBIDA A T[ÍI]TULO DE:?\s*([\d.]+,\d{2})/i);
+  const nif = senhorio && nifValido(senhorio[1]) ? senhorio[1] : null;
+  const nome = senhorio ? emMaiusculasPequenas(senhorio[2].trim()) : null;
+  return {
+    data: cabeca ? dataValida(Number(cabeca[1]), Number(cabeca[2]), Number(cabeca[3])) : null,
+    fornecedor: nome ? `${nome} (renda)` : null,
+    nif_fornecedor: nif,
+    documento: cabeca ? cabeca[4] : null,
+    total: valor ? numeroDe(valor[1]) : null,
+    categoria: "Rendas",
+    cidade: null,
+  };
+}
+
+/** "MARIZA DIAS DOS SANTOS" → "Mariza Dias dos Santos". */
+function emMaiusculasPequenas(nome: string): string {
+  return nome
+    .toLowerCase()
+    .replace(/(^|\s)(\p{L})/gu, (_, e, l) => e + l.toUpperCase())
+    .replace(/\b(Da|De|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase());
+}
+

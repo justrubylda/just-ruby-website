@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { criarDespesasUploadAcao } from "../acoes-contas";
 import { comprimirImagem } from "./comprimirImagem";
 import { digitalizarDocumento } from "./digitalizarDocumento";
+import { lerQrNoBrowser } from "./lerQrNoBrowser";
 import { botao } from "./ui";
 
 function nomeSeguro(nome: string) {
@@ -41,6 +42,8 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
           : "A enviar…",
       );
       try {
+        // O QR da AT lê-se na foto original, antes de a reduzir (depois fica pequeno demais).
+        const qr = await lerQrNoBrowser(original);
         // Endireita a folha automaticamente (se a encontrar) antes de comprimir.
         const ficheiro = await comprimirImagem(await digitalizarDocumento(original));
         const pasta = new Date().toISOString().slice(0, 7);
@@ -49,7 +52,7 @@ export default function UploadDespesa({ texto = "📷 Tirar foto / ficheiro" }: 
           handleUploadUrl: "/api/gestao/upload-despesa",
         });
         const fd = new FormData();
-        fd.set("ficheiros", JSON.stringify([{ caminho: blob.pathname, nome: original.name }]));
+        fd.set("ficheiros", JSON.stringify([{ caminho: blob.pathname, nome: original.name, qr }]));
         const r = await criarDespesasUploadAcao(fd);
         totalCriadas += r.criadas;
         totalDuplicadas += r.duplicadas;
