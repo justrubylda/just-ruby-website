@@ -5,8 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
-import { camposDaFatura, textoDoFicheiro } from "./lib/extrairFatura";
-import { camposDoQrAT, lerQrDeImagem, lerQrDePdf } from "./lib/qrFatura";
+import { lerFatura } from "./lib/lerFatura";
 import { lerFicheiro } from "./lib/ficheiros";
 import { numero } from "./lib/importar";
 import { listarAlojamentos } from "./lib/reservas";
@@ -20,6 +19,7 @@ import {
   conciliarContas,
   criarDespesa,
   criarRegra,
+  dadosDoFornecedorPeloNif,
   folhaDeTexto,
   importarContas,
   listarDespesas,
@@ -92,27 +92,7 @@ async function camposDoFicheiroCarregado(caminho: string, qrDoNavegador?: string
     const ficheiro = await get(caminho, { access: "private" });
     if (!ficheiro || ficheiro.statusCode !== 200) return null;
     const bytes = new Uint8Array(await new Response(ficheiro.stream).arrayBuffer());
-    const tipo = ficheiro.blob.contentType || "";
-    const campos = camposDaFatura(await textoDoFicheiro(bytes, tipo));
-    // O QR da AT é a fonte mais fiável (data, nº, NIF e total já estruturados): quando existe,
-    // prevalece sobre o que se tenha lido do texto. Só se usam os campos que o QR trouxe.
-    // Fotos: o navegador já leu o QR na foto original (mais nítida do que a enviada); só se
-    // procura de novo aqui quando não veio nada.
-    const qrNavegador = qrDoNavegador ? camposDoQrAT(qrDoNavegador) : null;
-    const qr =
-      qrNavegador ?? (tipo === "application/pdf" ? await lerQrDePdf(bytes) : lerQrDeImagem(bytes, tipo));
-    if (!qr) return { ...campos, iva: null, notasIva: null };
-    return {
-      ...campos,
-      ...(qr.data ? { data: qr.data } : {}),
-      ...(qr.documento ? { documento: qr.documento } : {}),
-      ...(qr.nif_fornecedor ? { nif_fornecedor: qr.nif_fornecedor } : {}),
-      ...(qr.total != null ? { total: qr.total } : {}),
-      iva: qr.iva,
-      notasIva: qr.ivaPorTaxa.length
-        ? "IVA do QR: " + qr.ivaPorTaxa.map((t) => `${t.taxa} base ${t.base.toFixed(2)} / IVA ${t.iva.toFixed(2)}`).join("; ")
-        : null,
-    };
+    return await lerFatura(bytes, ficheiro.blob.contentType || "", qrDoNavegador ?? null, dadosDoFornecedorPeloNif);
   } catch {
     return null;
   }

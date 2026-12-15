@@ -273,8 +273,15 @@ do Blob.
     nas imagens quadradas, depois na página desenhada e por fim em janelas dentro de talões digitalizados
     (`lib/qrFatura.ts` + `lib/qrProcura.ts`, até ~25 s por ficheiro).
   - **Texto** (`lib/extrairFatura.ts`) para o resto: fornecedor, cidade, categoria, e tudo quando não há QR
-    (faturas Anthropic/Stripe, faturas-recibo e recibos de renda do Portal das Finanças).
-  - Testado a 15/12/2026 com as faturas reais de out.–dez. 2026 do OneDrive.
+    (faturas Anthropic/Stripe, faturas-recibo e recibos de renda do Portal das Finanças). Regras para não
+    errar: total só com sinal forte ("Total a pagar", linha do pagamento) ou repetido; nº só no formato da
+    AT (tipo série/número); NIF com rótulo, ou o único válido; datas de vencimento/débito/futuras ignoradas.
+  - **OCR próprio** das imagens dos PDF digitalizados (`textoOcrDoPdf`) quando ainda falta algo: só a data;
+    o total só se confirmado pelo texto do PDF; o NIF nunca (troca dígitos).
+  - **Fornecedor pelo NIF** (`dadosDoFornecedorPeloNif`): nome, categoria e cidade das despesas anteriores.
+    Numa foto sem QR, o NIF lido por OCR só fica se for de um fornecedor conhecido.
+  - Tudo junto em `lib/lerFatura.ts`. Testado a 15/12/2026 com 98 faturas reais de out.–dez. 2026 do
+    OneDrive: 73 completas (data, total, NIF e nº) e zero valores errados nas 58 comparadas com o QR.
 - Linhas coladas (separadas por tabulações) com cabeçalho também entram — é assim que a tarefa no portátil
   passa as faturas lidas das pastas do OneDrive.
 - Código: `app/gestao/lib/contas.ts` (tabelas `despesas`, `movimentos`, `regras_banco`; leitura, regras,

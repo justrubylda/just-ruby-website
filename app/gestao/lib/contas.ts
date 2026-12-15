@@ -208,6 +208,23 @@ export async function obterDespesaPelaChave(chave: string): Promise<Despesa | nu
   return d ? normalizarDespesa(d) : null;
 }
 
+/** O que já se sabe de um fornecedor pelas despesas anteriores com o mesmo NIF: o nome mais
+ * usado (preferindo os que não vieram de leitura automática de ficheiros), a categoria e a
+ * cidade. Serve para completar uma fatura nova cujo nome o OCR leu mal. */
+export async function dadosDoFornecedorPeloNif(nif: string): Promise<{ fornecedor: string | null; categoria: string | null; cidade: string | null } | null> {
+  if (!/^\d{9}$/.test(nif)) return null;
+  await garantirTabelas();
+  const linhas = (await sql()`
+    select fornecedor, categoria, cidade
+    from despesas
+    where nif_fornecedor = ${nif} and coalesce(fornecedor, '') <> ''
+    group by fornecedor, categoria, cidade
+    order by max(case when coalesce(origem, '') = 'upload' then 0 else 1 end) desc,
+             (categoria is not null) desc, count(*) desc, max(id) desc
+    limit 1`) as unknown as { fornecedor: string | null; categoria: string | null; cidade: string | null }[];
+  return linhas[0] ?? null;
+}
+
 /** Marca (ou desmarca) que esta fatura em concreto foi confirmada no e-Fatura da AT — à mão, feito pelo Claude depois de verificar. */
 export async function marcarAtDespesa(id: number, feito: boolean) {
   await garantirTabelas();

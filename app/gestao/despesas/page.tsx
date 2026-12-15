@@ -43,7 +43,7 @@ function nomeMes(mes: string) {
   return `${MESES[Number(m) - 1]} ${a}`;
 }
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 export default async function Despesas({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await exigirSessao();
