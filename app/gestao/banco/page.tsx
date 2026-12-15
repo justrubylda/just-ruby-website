@@ -98,6 +98,9 @@ export default async function Banco({ searchParams }: { searchParams: Promise<Re
           Banco
         </Titulo>
         <div className="flex flex-wrap gap-2">
+          <a href="#carregar" className={botaoSec}>
+            Carregar extrato
+          </a>
           <a href={exportar} className={botaoSec}>
             Descarregar Excel
           </a>
@@ -162,15 +165,15 @@ export default async function Banco({ searchParams }: { searchParams: Promise<Re
       )}
 
       <section className={cartao}>
-        <h2 className="font-display text-xl">Carregar extrato</h2>
+        <h2 id="carregar" className="font-display text-xl">Carregar extrato</h2>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-cinza">
-          <li>No Millennium (site de Empresas): Contas → Movimentos → escolher as datas → exportar em Excel.</li>
+          <li>No Millennium (site de Empresas): Contas → Movimentos → escolher as datas → exportar em Excel ou em PDF.</li>
           <li>Carregue aqui o ficheiro. Pode repetir períodos: os movimentos que já estão não são duplicados.</li>
           <li>O site classifica pelas regras e liga cada saída à fatura e cada entrada à reserva, quando não há dúvida.</li>
         </ol>
         <div className="mt-3">
           <FormContas
-            rotuloFicheiro="Extrato (.xlsx ou .csv) ou a folha de acerto"
+            rotuloFicheiro="Extrato (.xlsx, .csv ou .pdf) ou a folha de acerto"
             dicaColar={"Data\tDescrição\tMontante\tSaldo\n02/10/2026\tCOMPRA 1234 PINGO DOCE TOMAR\t-42,10\t3.210,55"}
           />
         </div>
