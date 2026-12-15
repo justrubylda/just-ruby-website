@@ -102,7 +102,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
               : `${jaDevia.length} reserva(s) já começadas: ${eur(somaFalta(jaDevia))} · ${futuras.length} futura(s): ${eur(somaFalta(futuras))}`}
           </div>
           <div className="mt-1 text-xs text-cinza">
-            Valor que devia chegar ao banco (sem a comissão) e ainda não tem entrada no extrato nem está marcado como recebido. Extrato desde{" "}
+            Total sem a comissão, menos o que já se recebeu (campo Recebido da reserva ou entradas do extrato ligadas a ela). Extrato desde{" "}
             {dataPT(inicio)}.
           </div>
         </Link>
