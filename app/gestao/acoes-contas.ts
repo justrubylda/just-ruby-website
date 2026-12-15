@@ -1,6 +1,7 @@
 "use server";
 
-import { del, get, put } from "@vercel/blob";
+import { createHash } from "node:crypto";
+import { del, get, list, put } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
@@ -89,15 +90,68 @@ export async function conferirContasAcao(): Promise<RelatorioContas> {
  * do PDF ou OCR local da foto), os campos que der para reconhecer com confiança. Nunca atira
  * erro: se algo falhar (ficheiro ilegível, sem texto, etc.) devolve tudo em branco e a despesa
  * fica só com o ficheiro anexado, como antes. */
-async function camposDoFicheiroCarregado(caminho: string, qrDoNavegador?: string | null) {
+async function camposDoFicheiroCarregado(caminho: string, qrDoNavegador?: string | null, lidos?: { bytes: Uint8Array; tipo: string } | null) {
   try {
-    const ficheiro = await get(caminho, { access: "private" });
-    if (!ficheiro || ficheiro.statusCode !== 200) return null;
-    const bytes = new Uint8Array(await new Response(ficheiro.stream).arrayBuffer());
-    return await lerFatura(bytes, ficheiro.blob.contentType || "", qrDoNavegador ?? null, dadosDoFornecedorPeloNif);
+    const f = lidos ?? (await bytesDoBlob(caminho));
+    if (!f) return null;
+    return await lerFatura(f.bytes, f.tipo, qrDoNavegador ?? null, dadosDoFornecedorPeloNif);
   } catch {
     return null;
   }
+}
+
+async function bytesDoBlob(caminho: string): Promise<{ bytes: Uint8Array; tipo: string } | null> {
+  try {
+    const ficheiro = await get(caminho, { access: "private" });
+    if (!ficheiro || ficheiro.statusCode !== 200) return null;
+    return { bytes: new Uint8Array(await new Response(ficheiro.stream).arrayBuffer()), tipo: ficheiro.blob.contentType || "" };
+  } catch {
+    return null;
+  }
+}
+
+const resumo = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
+
+/** Procura no Blob outro ficheiro de fatura exatamente igual (mesmos bytes) a este: o mesmo
+ * talão enviado duas vezes. Só abre os que têm o mesmo tamanho, por isso é rápido. */
+async function copiaIgualGuardada(caminho: string, bytes: Uint8Array): Promise<string | null> {
+  try {
+    const meu = resumo(bytes);
+    let cursor: string | undefined;
+    do {
+      const r = await list({ prefix: "faturas-despesas/", cursor, limit: 1000 });
+      for (const b of r.blobs) {
+        if (b.pathname === caminho || b.size !== bytes.length) continue;
+        const outro = await bytesDoBlob(b.pathname);
+        if (outro && resumo(outro.bytes) === meu) return b.pathname;
+      }
+      cursor = r.hasMore ? r.cursor : undefined;
+    } while (cursor);
+  } catch {
+    // sem acesso à lista — segue sem esta verificação
+  }
+  return null;
+}
+
+/** Fatura já registada (ex.: importada do e-Fatura) mas ainda sem ficheiro: com a data lida, procura
+ * uma despesa desse dia, sem ficheiro, cujo nº de documento (a parte final, ex.: "29713" de
+ * "FS 1Z2601/29713") ou cujo total aparece no texto lido. Só aceita se houver uma única. */
+async function despesaRegistadaSemFicheiro(data: string | null, texto: string): Promise<number | null> {
+  if (!data || !texto.trim()) return null;
+  const candidatas = (await sql()`select id, documento, total from despesas
+    where data = ${data} and (ficheiro is null or ficheiro = '')`) as unknown as { id: number; documento: string | null; total: string | number | null }[];
+  const plano = texto.replace(/\s+/g, " ");
+  const certas = candidatas.filter((c) => {
+    const fim = (c.documento ?? "").match(/(\d{3,})\D*$/)?.[1];
+    if (fim && new RegExp(`(^|\\D)${fim}(\\D|$)`).test(plano)) return true;
+    const t = c.total != null ? Number(c.total) : null;
+    if (t != null && t > 0) {
+      const v = t.toFixed(2);
+      return new RegExp(`(^|[^\\d,.])(${v.replace(".", "[.,]")})(\\D|$)`).test(plano);
+    }
+    return false;
+  });
+  return certas.length === 1 ? certas[0].id : null;
 }
 
 /** Cria uma despesa "Pendente" por cada ficheiro já carregado para o Vercel Blob (foto tirada
@@ -137,8 +191,22 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
       notas: notaFicheiro,
       origem: "upload",
     });
-    // 2.º lê a fatura e completa a despesa com o que se reconheceu.
-    const campos = await camposDoFicheiroCarregado(item.caminho, typeof item.qr === "string" ? item.qr : null);
+    // 2.º o mesmo ficheiro já tinha sido enviado (mesmos bytes)? Se já tem despesa, esta cópia
+    // não fica; se a cópia antiga ficou solta (sem despesa), apaga-se a antiga e fica esta.
+    const lidos = await bytesDoBlob(item.caminho);
+    const igual = lidos ? await copiaIgualGuardada(item.caminho, lidos.bytes) : null;
+    if (igual) {
+      const [dona] = (await sql()`select id from despesas where ficheiro = ${`blob:${igual}`} limit 1`) as unknown as { id: number }[];
+      if (dona) {
+        await apagarDespesa(id);
+        await apagarFicheiroBlob(item.caminho);
+        duplicadas++;
+        continue;
+      }
+      await apagarFicheiroBlob(igual);
+    }
+    // 3.º lê a fatura e completa a despesa com o que se reconheceu.
+    const campos = await camposDoFicheiroCarregado(item.caminho, typeof item.qr === "string" ? item.qr : null, lidos);
     const chave = chaveDespesa({
       fornecedor: campos?.fornecedor ?? undefined,
       nif_fornecedor: campos?.nif_fornecedor ?? undefined,
@@ -156,6 +224,14 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
       } else {
         await apagarFicheiroBlob(item.caminho);
       }
+      continue;
+    }
+    // 4.º sem chave, mas a fatura já está registada sem ficheiro (ex.: veio do e-Fatura)? Liga-a.
+    const registada = !existente && campos ? await despesaRegistadaSemFicheiro(campos.data, campos.textoLido) : null;
+    if (registada && registada !== id) {
+      await apagarDespesa(id);
+      await atualizarDespesa(registada, { ficheiro: `blob:${item.caminho}` });
+      duplicadas++;
       continue;
     }
     if (campos) {

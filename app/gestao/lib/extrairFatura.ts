@@ -393,10 +393,30 @@ function fornecedorDaFatura(texto: string): string | null {
 
   // Última tentativa: a primeira linha do documento, se parecer um nome e não um rótulo.
   const primeira = linhas[0];
-  if (primeira && /[A-Za-zÀ-ÿ]{3,}/.test(primeira) && !/^(invoice|fatura|recibo|receipt|nota|documento)\b/i.test(primeira)) {
+  if (primeira && pareceNome(primeira) && !/^(invoice|fatura|recibo|receipt|nota|documento)\b/i.test(primeira)) {
     return primeira;
   }
   return null;
+}
+
+/** Uma linha lida por OCR só serve de nome de fornecedor se parecer mesmo um nome: num talão
+ * fotografado, a 1.ª linha é muitas vezes lixo (texto do verso visto ao contrário, carimbos).
+ * Regra do Bruno: um campo em branco é melhor do que um valor errado. Recusa sinais estranhos,
+ * palavras que misturam letras e algarismos, maiúsculas a meio da palavra ("zoinamoM") e linhas
+ * quase sem letras. */
+export function pareceNome(linha: string): boolean {
+  const l = linha.trim();
+  if (l.length < 3 || /[?|\\/<>{}\[\]~^_=+*#@$%!;]/.test(l)) return false;
+  const semEspacos = l.replace(/\s/g, "");
+  const letras = (semEspacos.match(/[A-Za-zÀ-ÿ]/g) ?? []).length;
+  if (letras < 3 || letras / semEspacos.length < 0.75) return false;
+  const palavras = l.split(/\s+/).map((p) => p.replace(/^[("'«]+|[)"'».,:-]+$/g, "")).filter(Boolean);
+  for (const p of palavras) {
+    if (/\d/.test(p) && /[A-Za-zÀ-ÿ]/.test(p)) return false;
+    const soLetras = p.replace(/[^A-Za-zÀ-ÿ]/g, "");
+    if (soLetras.length >= 3 && soLetras !== soLetras.toUpperCase() && /[a-zà-ÿ][A-ZÀ-Þ]/.test(soLetras)) return false;
+  }
+  return palavras.some((p) => p.replace(/[^A-Za-zÀ-ÿ]/g, "").length >= 4);
 }
 
 function nifFornecedorDaFatura(texto: string): string | null {
