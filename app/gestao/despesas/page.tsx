@@ -31,6 +31,13 @@ const PASSOS_FECHO: { passo: PassoFechoMes; titulo: string; descricao: string }[
   },
 ];
 
+const ORDENS = [
+  { valor: "data-desc", texto: "Data da fatura (mais recentes)" },
+  { valor: "data-asc", texto: "Data da fatura (mais antigas)" },
+  { valor: "valor-desc", texto: "Valor (maior primeiro)" },
+  { valor: "fornecedor", texto: "Fornecedor (A-Z)" },
+];
+
 function nomeMes(mes: string) {
   const [a, m] = mes.split("-");
   return `${MESES[Number(m) - 1]} ${a}`;
@@ -75,6 +82,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
   const estado = sp.estado ?? "Todos";
   const cidade = sp.cidade ?? "Todas";
   const q = (sp.q ?? "").trim().toLowerCase();
+  const ordem = ORDENS.some((o) => o.valor === sp.ordem) ? (sp.ordem as string) : "data-desc";
   const casas = [...als.map((a) => a.nome), GERAL];
 
   const lista = todas
@@ -88,7 +96,18 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
       if (q && ![d.fornecedor, d.documento, d.nif_fornecedor, d.notas, d.ficheiro, d.cidade].join(" ").toLowerCase().includes(q)) return false;
       return true;
     })
-    .reverse();
+    .sort((a, b) => {
+      // sem data ficam sempre no fim; em caso de empate, a última registada primeiro
+      const semData = Number(!a.data) - Number(!b.data);
+      if (semData) return semData;
+      const porData = (a.data ?? "").localeCompare(b.data ?? "");
+      const r =
+        ordem === "data-asc" ? porData
+        : ordem === "valor-desc" ? b.total - a.total
+        : ordem === "fornecedor" ? (a.fornecedor ?? "").localeCompare(b.fornecedor ?? "", "pt")
+        : -porData;
+      return r || (ordem === "data-asc" ? a.id - b.id : b.id - a.id);
+    });
   const soma = (f: (d: (typeof lista)[number]) => number) => lista.reduce((s, d) => s + f(d), 0);
   const porRepor = todas.filter((d) => d.estado === "Por repor");
   const pendentes = todas.filter((d) => d.estado === "Pendente");
@@ -281,7 +300,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
         </ul>
       </section>
 
-      <form className="grid grid-cols-2 gap-3 sm:grid-cols-7">
+      <form className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         <SelectAuto name="ano" rotulo="Ano" value={ano} opcoes={["Todos", ...anos].map((a) => ({ valor: a, texto: a }))} />
         <SelectAuto
           name="mes"
@@ -311,6 +330,7 @@ export default async function Despesas({ searchParams }: { searchParams: Promise
             { valor: "Sem cidade", texto: "Sem cidade" },
           ]}
         />
+        <SelectAuto name="ordem" rotulo="Ordenar por" value={ordem} opcoes={ORDENS} />
         <label className="col-span-2 block sm:col-span-1">
           <span className="block text-xs font-semibold uppercase tracking-wide text-cinza">Procurar</span>
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Fornecedor, nº…" className={campo} />
