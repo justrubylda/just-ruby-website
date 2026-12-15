@@ -2,7 +2,27 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // desenhar páginas de PDF como imagem para ler o QR das faturas (módulo nativo)
-  serverExternalPackages: ["@napi-rs/canvas"],
+  serverExternalPackages: ["@napi-rs/canvas", "tesseract.js"],
+  // O OCR (tesseract.js) corre numa "worker thread" que carrega os seus próprios ficheiros (o
+  // script do worker e o motor em WebAssembly). O Next não os segue sozinho: sem isto, na Vercel
+  // só ia o primeiro ficheiro do worker, o OCR rebentava ao arrancar e levava consigo a criação
+  // da despesa (as faturas digitalizadas ficavam "sem despesa associada").
+  outputFileTracingIncludes: {
+    "/gestao/**": [
+      "./node_modules/tesseract.js/src/**/*",
+      "./node_modules/tesseract.js/package.json",
+      "./node_modules/tesseract.js-core/**/*",
+      "./node_modules/wasm-feature-detect/**/*",
+      "./node_modules/bmp-js/**/*",
+      "./node_modules/is-url/**/*",
+      "./node_modules/zlibjs/**/*",
+      "./node_modules/regenerator-runtime/**/*",
+      "./node_modules/node-fetch/**/*",
+      "./node_modules/whatwg-url/**/*",
+      "./node_modules/tr46/**/*",
+      "./node_modules/webidl-conversions/**/*",
+    ],
+  },
   // Cabeçalhos de segurança em todas as páginas: o site não pode ser aberto dentro de outra
   // página (protege a gestão de cliques enganosos), o navegador não adivinha tipos de ficheiro,
   // só se usa https e não se passa o endereço completo a outros sites.

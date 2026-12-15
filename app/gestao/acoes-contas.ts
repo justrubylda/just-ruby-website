@@ -124,6 +124,20 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
   let duplicadas = 0;
   for (const item of lista) {
     if (!item?.caminho || !String(item.caminho).startsWith("faturas-despesas/")) continue;
+    const notaFicheiro = item.nome ? `Ficheiro enviado do site: ${item.nome}` : null;
+    // 1.º cria já a despesa só com o ficheiro, ANTES de ler a fatura. Ler uma digitalização (QR e
+    // OCR) pode demorar ou falhar; se o servidor caísse a meio, o ficheiro ficava guardado mas
+    // "sem despesa associada". Assim, no pior caso, fica uma despesa Pendente por completar.
+    const id = await criarDespesa({
+      total: 0,
+      pago_por: "Empresa",
+      estado: "Pendente",
+      nif_cliente: NIF_EMPRESA,
+      ficheiro: `blob:${item.caminho}`,
+      notas: notaFicheiro,
+      origem: "upload",
+    });
+    // 2.º lê a fatura e completa a despesa com o que se reconheceu.
     const campos = await camposDoFicheiroCarregado(item.caminho, typeof item.qr === "string" ? item.qr : null);
     const chave = chaveDespesa({
       fornecedor: campos?.fornecedor ?? undefined,
@@ -133,7 +147,9 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
       data: campos?.data ?? undefined,
     });
     const existente = chave ? await obterDespesaPelaChave(chave) : null;
-    if (existente) {
+    if (existente && existente.id !== id) {
+      // fatura já carregada antes: não fica duplicada
+      await apagarDespesa(id);
       duplicadas++;
       if (!existente.ficheiro) {
         await atualizarDespesa(existente.id, { ficheiro: `blob:${item.caminho}` });
@@ -142,22 +158,19 @@ export async function criarDespesasUploadAcao(f: FormData): Promise<{ ok: boolea
       }
       continue;
     }
-    await criarDespesa({
-      total: campos?.total ?? 0,
-      data: campos?.data ?? undefined,
-      fornecedor: campos?.fornecedor ?? undefined,
-      nif_fornecedor: campos?.nif_fornecedor ?? undefined,
-      documento: campos?.documento ?? undefined,
-      iva: campos?.iva ?? undefined,
-      categoria: campos?.categoria ?? undefined,
-      cidade: campos?.cidade ?? undefined,
-      pago_por: "Empresa",
-      estado: "Pendente",
-      nif_cliente: NIF_EMPRESA,
-      ficheiro: `blob:${item.caminho}`,
-      notas: [item.nome ? `Ficheiro enviado do site: ${item.nome}` : null, campos?.notasIva].filter(Boolean).join("\n") || null,
-      origem: "upload",
-    });
+    if (campos) {
+      await atualizarDespesa(id, {
+        total: campos.total ?? 0,
+        data: campos.data ?? null,
+        fornecedor: campos.fornecedor ?? null,
+        nif_fornecedor: campos.nif_fornecedor ?? null,
+        documento: campos.documento ?? null,
+        iva: campos.iva ?? null,
+        categoria: campos.categoria ?? null,
+        cidade: campos.cidade ?? null,
+        notas: [notaFicheiro, campos.notasIva].filter(Boolean).join("\n") || null,
+      });
+    }
     criadas++;
   }
   atualizar();

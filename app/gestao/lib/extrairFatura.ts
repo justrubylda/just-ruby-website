@@ -22,6 +22,46 @@ const VAZIO: CamposFatura = { data: null, fornecedor: null, nif_fornecedor: null
 
 // ---------- texto do ficheiro ----------
 
+/** OCR (Tesseract, sem IA) de uma ou mais imagens, com um tempo máximo. Nunca atira erro e nunca
+ * fica pendurado: devolve o texto das imagens que conseguiu ler (as outras ficam "").
+ *
+ * Cuidados com o tesseract.js: sem `errorHandler`, um erro dentro do OCR (motor que não carrega,
+ * modelo de língua que não se descarrega) é atirado fora de qualquer try/catch e deita abaixo o
+ * servidor inteiro — e com ele a criação da despesa. Com `errorHandler`, o mesmo erro deixa o
+ * `createWorker` pendurado para sempre; por isso o erro e o tempo máximo cortam a espera aqui. */
+async function ocr(imagens: Buffer[], limiteMs: number): Promise<string[]> {
+  const textos: string[] = imagens.map(() => "");
+  let falhar: (e: unknown) => void = () => {};
+  const erro = new Promise<never>((_, rej) => {
+    falhar = rej;
+  });
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const tempo = new Promise<never>((_, rej) => {
+    relogio = setTimeout(() => rej(new Error("OCR demorou demasiado")), limiteMs);
+  });
+  erro.catch(() => {});
+  tempo.catch(() => {});
+  const { createWorker } = await import("tesseract.js");
+  const aCriar = createWorker(["por", "eng"], undefined, { cachePath: "/tmp", errorHandler: (e: unknown) => falhar(e) });
+  try {
+    const worker = await Promise.race([aCriar, erro, tempo]);
+    try {
+      for (let i = 0; i < imagens.length; i++) {
+        const { data } = await Promise.race([worker.recognize(imagens[i]), erro, tempo]);
+        textos[i] = data.text || "";
+      }
+    } finally {
+      void worker.terminate().catch(() => {});
+    }
+  } catch {
+    // OCR indisponível ou lento — fica com o que já leu
+    aCriar.then((w) => w.terminate()).catch(() => {});
+  } finally {
+    clearTimeout(relogio);
+  }
+  return textos;
+}
+
 /** Extrai o texto de um PDF (camada de texto) ou faz OCR a uma foto. Nunca atira erro: na
  * dúvida devolve "" e os campos ficam todos em branco, como antes desta funcionalidade. */
 export async function textoDoFicheiro(bytes: Uint8Array, contentType: string): Promise<string> {
@@ -36,14 +76,7 @@ export async function textoDoFicheiro(bytes: Uint8Array, contentType: string): P
       return text || "";
     }
     if (contentType.startsWith("image/") && contentType !== "image/svg+xml") {
-      const { createWorker } = await import("tesseract.js");
-      const worker = await createWorker(["por", "eng"], undefined, { cachePath: "/tmp" });
-      try {
-        const { data } = await worker.recognize(Buffer.from(bytes));
-        return data.text || "";
-      } finally {
-        await worker.terminate();
-      }
+      return (await ocr([Buffer.from(bytes)], 40000))[0];
     }
   } catch {
     // PDF sem camada de texto (só imagem), foto ilegível, ou falha a obter o modelo de OCR —
@@ -56,7 +89,7 @@ export async function textoDoFicheiro(bytes: Uint8Array, contentType: string): P
  * no scanner). O texto que o scanner/telemóvel mete no PDF é muitas vezes fraco; este é uma
  * segunda leitura, usada só para completar o que faltar. Lê a maior imagem de cada página (até 2
  * páginas) com o Tesseract, sem IA. Nunca atira erro: devolve "" se não conseguir. */
-export async function textoOcrDoPdf(bytes: Uint8Array, limiteMs = 25000): Promise<string> {
+export async function textoOcrDoPdf(bytes: Uint8Array, limiteMs = 40000): Promise<string> {
   const fim = Date.now() + limiteMs;
   try {
     const { extractImages, getDocumentProxy } = await import("unpdf");
@@ -79,19 +112,7 @@ export async function textoOcrDoPdf(bytes: Uint8Array, limiteMs = 25000): Promis
       imagens.push(PNG.sync.write(png));
     }
     if (!imagens.length) return "";
-    const { createWorker } = await import("tesseract.js");
-    const worker = await createWorker(["por", "eng"], undefined, { cachePath: "/tmp" });
-    try {
-      const partes: string[] = [];
-      for (const img of imagens) {
-        if (Date.now() > fim) break;
-        const { data } = await worker.recognize(img);
-        partes.push(data.text || "");
-      }
-      return partes.join("\n");
-    } finally {
-      await worker.terminate();
-    }
+    return (await ocr(imagens, Math.max(1000, fim - Date.now()))).join("\n");
   } catch {
     return "";
   }
