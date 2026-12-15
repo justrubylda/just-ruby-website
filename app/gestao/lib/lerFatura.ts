@@ -11,7 +11,12 @@
 import { camposDaFatura, dataPlausivel, textoDoFicheiro, textoOcrDoPdf, type CamposFatura } from "./extrairFatura";
 import { camposDoQrAT, lerQrDeImagem, lerQrDePdf } from "./qrFatura";
 
-export type FaturaLida = CamposFatura & { iva: number | null; notasIva: string | null };
+export type FaturaLida = CamposFatura & {
+  iva: number | null;
+  notasIva: string | null;
+  /** Todo o texto lido (do PDF e do OCR), para procurar a fatura entre as despesas já registadas. */
+  textoLido: string;
+};
 export type DadosFornecedor = { fornecedor: string | null; categoria: string | null; cidade: string | null };
 
 const falta = (c: CamposFatura) => !c.data || c.total == null || !c.nif_fornecedor || !c.documento;
@@ -34,7 +39,9 @@ export async function lerFatura(
   dadosDoFornecedor?: (nif: string) => Promise<DadosFornecedor | null>,
 ): Promise<FaturaLida> {
   const pdf = tipo === "application/pdf";
-  const texto = camposDaFatura(await textoDoFicheiro(bytes, tipo));
+  const textoBruto = await textoDoFicheiro(bytes, tipo);
+  let textoLido = textoBruto;
+  const texto = camposDaFatura(textoBruto);
   const qr = (qrDoNavegador ? camposDoQrAT(qrDoNavegador) : null) ?? (pdf ? await lerQrDePdf(bytes) : lerQrDeImagem(bytes, tipo));
 
   const r: CamposFatura = {
@@ -55,8 +62,10 @@ export async function lerFatura(
   // NIF e o total trocaram dígitos (ex.: 65,20 em vez de 55,20). Por isso, daqui só entra a
   // data; o total só se o mesmo valor também estiver no texto do PDF; o NIF nunca.
   if (pdf && falta(r)) {
-    const ocr = camposDaFatura(await textoOcrDoPdf(bytes));
-    const textoPdf = await textoDoFicheiro(bytes, tipo);
+    const textoOcr = await textoOcrDoPdf(bytes);
+    textoLido += "\n" + textoOcr;
+    const ocr = camposDaFatura(textoOcr);
+    const textoPdf = textoBruto;
     const totalNoPdf =
       ocr.total != null && (textoPdf.includes(ocr.total.toFixed(2)) || textoPdf.includes(ocr.total.toFixed(2).replace(".", ",")));
     completar(r, {
@@ -83,6 +92,7 @@ export async function lerFatura(
   }
   return {
     ...r,
+    textoLido,
     iva: qr?.iva ?? null,
     notasIva: qr?.ivaPorTaxa.length
       ? "IVA do QR: " + qr.ivaPorTaxa.map((t) => `${t.taxa} base ${t.base.toFixed(2)} / IVA ${t.iva.toFixed(2)}`).join("; ")
