@@ -5,6 +5,7 @@ import { reporDocumentos, validarCheckin } from "@/app/components/estadia/comum"
 import {
   COOKIE_COFRE,
   atualizarCheckin,
+  cofrePeloAnfitriao,
   documentoCerto,
   gravarCheckin,
   hojeLisboa,
@@ -72,6 +73,7 @@ export async function verCofre(token: string, documento: string): Promise<Respos
     if (!r?.checkin || !r.checkout) return { ok: false, erro: "link" };
     const hoje = hojeLisboa();
     if (hoje < r.checkin || hoje > r.checkout) return { ok: false, erro: "link" };
+    if (cofrePeloAnfitriao(r)) return { ok: false, erro: "link" };
     const c = await obterCheckin(r.id);
     if (!c || !documentoCerto(String(documento ?? "").slice(0, 60), c.hospedes ?? [])) {
       await registarFalhaAcesso("cofre");

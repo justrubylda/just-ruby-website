@@ -11,7 +11,7 @@ import { LinguaProvider, SeletorLingua } from "@/app/components/guia/Lingua";
 import T, { l } from "@/app/components/guia/T";
 import { anfitrioes, getGuia, type L } from "@/app/guias";
 import { slugDoAl, wifiDaCasa } from "@/app/gestao/lib/calendario";
-import { CODIGO_AIRBNB, COOKIE_COFRE, cofreDaCasa, cofreLiberado, hojeLisboa, obterCheckin, reservaDoToken } from "@/app/gestao/lib/estadia";
+import { CODIGO_AIRBNB, COOKIE_COFRE, cofreDaCasa, cofrePeloAnfitriao, cofreLiberado, hojeLisboa, obterCheckin, reservaDoToken } from "@/app/gestao/lib/estadia";
 import { acessoBloqueado, registarFalhaAcesso } from "@/app/gestao/lib/limite-acesso";
 import { getCasa, site } from "@/app/site";
 
@@ -52,6 +52,12 @@ const S = {
     "Por ley debemos registrar a todos los huéspedes. Rellene los datos de cada persona antes de llegar: lleva unos 3 minutos. El código de la caja aparece en esta página el día de llegada, una vez hecho el check-in.",
     "La loi nous oblige à enregistrer chaque voyageur. Remplissez les informations de chaque personne avant d’arriver : cela prend environ 3 minutes. Le code de la boîte à clés apparaît sur cette page le jour de l’arrivée, une fois l’enregistrement fait.",
   ),
+  checkinTextoDireta: l(
+    "Por lei, temos de registar todos os hóspedes. Preencha os dados de cada pessoa antes de chegar: demora cerca de 3 minutos. O código do cofre é-lhe enviado no dia da chegada, depois do check-in e do restante do pagamento.",
+    "By law we must register every guest. Please fill in each person’s details before you arrive: it takes about 3 minutes. The key safe code will be sent to you on arrival day, after check-in and the remaining payment.",
+    "Por ley debemos registrar a todos los huéspedes. Rellene los datos de cada persona antes de llegar: lleva unos 3 minutos. El código de la caja se le enviará el día de llegada, después del check-in y del resto del pago.",
+    "La loi nous oblige à enregistrer chaque voyageur. Remplissez les informations de chaque personne avant d’arriver : cela prend environ 3 minutes. Le code de la boîte à clés vous sera envoyé le jour de l’arrivée, après l’enregistrement et le reste du paiement.",
+  ),
   feito: l("Check-in concluído. Obrigado!", "Check-in complete. Thank you!", "Check-in completado. ¡Gracias!", "Enregistrement terminé. Merci !"),
   feitoTexto: l(
     "Recebemos os dados de todos os hóspedes. Pode revê-los abaixo e, se precisar de corrigir alguma coisa, altere e carregue em Guardar.",
@@ -74,6 +80,12 @@ const S = {
     "Complete the online check-in (above) to see the key safe code.",
     "Complete el check-in online (arriba) para ver el código de la caja.",
     "Terminez l’enregistrement en ligne (ci-dessus) pour voir le code de la boîte à clés.",
+  ),
+  cofreAnfitriao: l(
+    "Enviamos-lhe o código do cofre no dia da chegada, depois de feito o check-in online e o restante do pagamento.",
+    "We will send you the key safe code on arrival day, once the online check-in and the remaining payment are done.",
+    "Le enviaremos el código de la caja el día de llegada, una vez hecho el check-in online y el resto del pago.",
+    "Nous vous enverrons le code de la boîte à clés le jour de l’arrivée, une fois l’enregistrement en ligne et le reste du paiement effectués.",
   ),
   cofreFalta: l(
     "Enviamos-lhe o código do cofre antes da chegada.",
@@ -158,7 +170,10 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
   if ((!r || !r.checkin || !r.checkout || !guia || !casa) && CODIGO_AIRBNB.test(token)) return <AindaNao />;
   if (!r || !r.checkin || !r.checkout || !guia || !casa) notFound();
 
-  const [checkin, wifi, cofre] = await Promise.all([obterCheckin(r.id), wifiDaCasa(guia.slug), cofreDaCasa(r.al!)]);
+  const peloAnfitriao = cofrePeloAnfitriao(r);
+  const [checkin, wifi, cofreGuardado] = await Promise.all([obterCheckin(r.id), wifiDaCasa(guia.slug), cofreDaCasa(r.al!)]);
+  // Reserva direta: o código nunca sai do servidor; o Bruno envia-o depois do resto do pagamento.
+  const cofre = peloAnfitriao ? "" : cofreGuardado;
   const hoje = hojeLisboa();
   const terminou = hoje > r.checkout;
   const diaDoCofre = hoje >= r.checkin && hoje <= r.checkout;
@@ -279,7 +294,7 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
               ) : (
                 <>
                   <p className="mt-4 text-cinza">
-                    <T t={S.checkinTexto} />
+                    <T t={peloAnfitriao ? S.checkinTextoDireta : S.checkinTexto} />
                   </p>
                   <div className="mt-6">
                     <CheckinEstadia token={token} hospedesIniciais={r.hospedes ?? 2} maxHospedes={guia.hospedesMax} horaSugerida={horaSugerida} />
@@ -341,7 +356,11 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
               </ol>
 
               <div className="mt-10">
-                {!cofre ? (
+                {peloAnfitriao ? (
+                  <p className="border border-dashed border-ouro/70 bg-pedra p-5">
+                    <T t={S.cofreAnfitriao} />
+                  </p>
+                ) : !cofre ? (
                   <p className="border border-dashed border-ouro/70 bg-pedra p-5">
                     <T t={S.cofreFalta} />
                   </p>

@@ -37,6 +37,12 @@ export const CODIGO_AIRBNB = /^HM[A-Z0-9]{8}$/i;
  * sozinho nas mensagens automáticas do Airbnb. As reservas do Airbnb entram no site com o código
  * pela sincronização do calendário (todas as manhãs) e pelos emails de reserva.
  */
+/**
+ * Reservas diretas (não Airbnb nem Booking): o código do cofre não aparece na página da estadia,
+ * é o Bruno que o envia depois do resto do pagamento (pedido do Bruno, 15/12/2026).
+ */
+export const cofrePeloAnfitriao = (r: { plataforma: string | null }) => !/airbnb|booking/i.test(r.plataforma ?? "");
+
 export async function reservaDoToken(token: string): Promise<Reserva | null> {
   if (!temBaseDados()) return null;
   if (CODIGO_AIRBNB.test(token)) {
