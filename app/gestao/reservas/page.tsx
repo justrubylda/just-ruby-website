@@ -4,6 +4,8 @@ import Link from "next/link";
 import { exigirSessao } from "../lib/acesso";
 import { PLATAFORMAS, calcular, dataPT, eur, hojeISO, type Estado } from "../lib/calculos";
 import { temBaseDados } from "../lib/db";
+import { listarMovimentos } from "../lib/contas";
+import { entradasPorReserva, inicioExtrato, recebimentoDe } from "../lib/porReceber";
 import { listarAlojamentos, listarReservas } from "../lib/reservas";
 import { listarEmailsPendentes, listarPedidosNovos, verificarEmailSeAntigo } from "../lib/emailsReservas";
 import { SelectAuto } from "../componentes/Filtros";
@@ -21,16 +23,27 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   const estado = sp.estado ?? "Todos";
   const plataforma = sp.plataforma ?? "Todas";
   const q = (sp.q ?? "").trim().toLowerCase();
+  const receb = sp.receb ?? "Todos";
   await verificarEmailSeAntigo(); // email just_ruby@outlook.pt: reservas novas do Airbnb
   await verificarMailtrap(); // reservas reencaminhadas do Outlook para o Mailtrap
-  const [todas, als, emails, pedidosNovos] = await Promise.all([listarReservas(), listarAlojamentos(), listarEmailsPendentes(), listarPedidosNovos()]);
+  const [todas, als, emails, pedidosNovos, movs] = await Promise.all([
+    listarReservas(),
+    listarAlojamentos(),
+    listarEmailsPendentes(),
+    listarPedidosNovos(),
+    listarMovimentos(),
+  ]);
+  const entradas = entradasPorReserva(movs);
+  const inicio = inicioExtrato(movs);
   const novasPorTratar = emails.length + pedidosNovos.length;
   const anos = [...new Set(todas.map((r) => r.checkin?.slice(0, 4)).filter(Boolean) as string[])].sort().reverse();
   if (!anos.includes(hoje.slice(0, 4))) anos.unshift(hoje.slice(0, 4));
 
   const lista = todas
-    .map((r) => ({ r, c: calcular(r, hoje) }))
-    .filter(({ r, c }) => {
+    .map((r) => ({ r, c: calcular(r, hoje), rb: recebimentoDe(r, entradas, inicio) }))
+    .filter(({ r, c, rb }) => {
+      if (receb === "Por receber" && !(rb && rb.falta > 0)) return false;
+      if (receb === "Recebido" && !(rb && rb.falta === 0)) return false;
       if (ano !== "Todos" && r.checkin?.slice(0, 4) !== ano) return false;
       if (al !== "Todos" && r.al !== al) return false;
       if (estado !== "Todos" && c.estado !== estado) return false;
@@ -43,7 +56,13 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
     })
     .reverse(); // mais recentes primeiro
   const soma = lista.reduce((s, x) => s + (x.r.total ?? 0), 0);
+  // por receber (base: extrato do banco), com os filtros escolhidos
+  const faltam = lista.filter((x) => x.rb && x.rb.falta > 0);
+  const jaDevia = faltam.filter((x) => (x.r.checkin ?? "") <= hoje);
+  const futuras = faltam.filter((x) => (x.r.checkin ?? "") > hoje);
+  const somaFalta = (l: typeof lista) => l.reduce((s, x) => s + (x.rb?.falta ?? 0), 0);
   const filtros = new URLSearchParams({ ano, al, estado, plataforma, q: sp.q ?? "" }).toString();
+  const linkReceb = `/gestao/reservas?${new URLSearchParams({ ano, al, estado, plataforma, q: sp.q ?? "", receb: "Por receber" })}`;
   const exportar = `/gestao/exportar?${filtros}`;
 
   return (
@@ -71,11 +90,30 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
         </Link>
       )}
 
-      <form className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {inicio && (
+        <Link href={linkReceb} className="mb-4 block rounded-lg border border-black/5 bg-white p-4 shadow-sm hover:bg-pedra/40">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-cinza">Por receber</span>
+            <span className="font-display text-2xl tabular-nums">{eur(somaFalta(faltam))}</span>
+          </div>
+          <div className="mt-1 text-sm text-cinza">
+            {faltam.length === 0
+              ? "Nada por receber nesta lista."
+              : `${jaDevia.length} reserva(s) já começadas: ${eur(somaFalta(jaDevia))} · ${futuras.length} futura(s): ${eur(somaFalta(futuras))}`}
+          </div>
+          <div className="mt-1 text-xs text-cinza">
+            Total sem a comissão, menos o que já se recebeu (campo Recebido da reserva ou entradas do extrato ligadas a ela). Extrato desde{" "}
+            {dataPT(inicio)}.
+          </div>
+        </Link>
+      )}
+
+      <form className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-6">
         <SelectAuto name="ano" rotulo="Ano" value={ano} opcoes={["Todos", ...anos].map((a) => ({ valor: a, texto: a }))} />
         <SelectAuto name="al" rotulo="Alojamento" value={al} opcoes={["Todos", ...als.map((a) => a.nome)].map((a) => ({ valor: a, texto: a }))} />
         <SelectAuto name="estado" rotulo="Estado" value={estado} opcoes={["Todos", ...ESTADOS].map((a) => ({ valor: a, texto: a }))} />
         <SelectAuto name="plataforma" rotulo="Plataforma" value={plataforma} opcoes={["Todas", ...PLATAFORMAS].map((a) => ({ valor: a, texto: a }))} />
+        <SelectAuto name="receb" rotulo="Recebimento" value={receb} opcoes={["Todos", "Por receber", "Recebido"].map((a) => ({ valor: a, texto: a }))} />
         <label className="col-span-2 block sm:col-span-1">
           <span className="block text-xs font-semibold uppercase tracking-wide text-cinza">Procurar</span>
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Nome, NIF, fatura…" className={campo} />
@@ -86,7 +124,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
         <p className="text-cinza">Nenhuma reserva com estes filtros.</p>
       ) : (
         <ul className="divide-y divide-black/5 overflow-hidden rounded-lg border border-black/5 bg-white shadow-sm">
-          {lista.map(({ r, c }) => (
+          {lista.map(({ r, c, rb }) => (
             <li key={r.id}>
               <Link href={`/gestao/reservas/${r.id}`} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-4 py-3 hover:bg-pedra/40">
                 <div className="min-w-0">
@@ -100,6 +138,18 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
                   <div className="mt-0.5">
                     <Etiqueta estado={c.estado} />
                   </div>
+                  {rb && (
+                    <div className="mt-1 text-xs tabular-nums">
+                      {rb.falta < rb.esperado && (
+                        <span className="text-[#1f5f2b]">
+                          recebido {eur(rb.falta === 0 ? Math.max(rb.entrou, rb.esperado) : rb.entrou)}
+                          {rb.recebidoPor && rb.entrou === 0 ? ` (${rb.recebidoPor})` : ""}
+                        </span>
+                      )}
+                      {rb.falta > 0 && rb.falta < rb.esperado && <span className="text-cinza"> · </span>}
+                      {rb.falta > 0 && <span className="font-semibold text-[#8a2b1f]">por receber {eur(rb.falta)}</span>}
+                    </div>
+                  )}
                 </div>
                 {r.fatura && !/^sem fatura$/i.test(r.fatura) && <div className="col-span-2 text-xs text-cinza">Fatura {r.fatura}</div>}
               </Link>

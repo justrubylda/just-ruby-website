@@ -31,7 +31,7 @@ export default function FormContas({ rotuloFicheiro, dicaColar }: { rotuloFichei
         <input
           name="ficheiro"
           type="file"
-          accept=".xlsx,.csv,.xls,.htm,.html,.txt"
+          accept=".xlsx,.csv,.xls,.htm,.html,.txt,.pdf"
           className={`${campo} file:mr-3 file:rounded file:border-0 file:bg-pedra file:px-3 file:py-1`}
         />
       </label>

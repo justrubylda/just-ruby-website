@@ -26,7 +26,6 @@ export const MENU: GrupoMenu[] = [
       { href: "/gestao/reservas", label: "Reservas", descricao: "Lista, nova reserva e reservas por registar." },
       { href: "/gestao/pedidos", label: "Pedidos do site", descricao: "Pedidos de disponibilidade do justruby.pt." },
       { href: "/gestao/checkins", label: "Check-ins", descricao: "Página da estadia, check-in online e SIBA." },
-      { href: "/gestao/importar", label: "Importar", descricao: "Excel, Airbnb, Booking e pagamentos do Booking." },
     ],
   },
   {
@@ -45,6 +44,13 @@ export const MENU: GrupoMenu[] = [
       { href: "/gestao/banco", label: "Banco", descricao: "Movimentos do banco e ligação às faturas." },
       { href: "/gestao/deslocacoes", label: "Deslocações", descricao: "Km e ajudas de custo dos sócios-gerentes." },
       { href: "/gestao/resumo", label: "Resumo do ano", descricao: "Entradas, saídas e despesas do ano." },
+    ],
+  },
+  {
+    id: "ficheiros",
+    label: "Importar / Exportar",
+    paginas: [
+      { href: "/gestao/importar", label: "Importar e exportar", descricao: "Extrato do banco, e-Fatura, Airbnb, Booking, deslocações e Excel para o contabilista." },
     ],
   },
   {
