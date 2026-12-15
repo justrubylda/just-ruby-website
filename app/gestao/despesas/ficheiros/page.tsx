@@ -8,7 +8,7 @@ import { temBaseDados } from "../../lib/db";
 import BotaoApagar from "../../componentes/BotaoApagar";
 import { SemBaseDados, Titulo, botao, botaoSec, cartao } from "../../componentes/ui";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 function nomeLegivel(pathname: string) {
   // "faturas-despesas/2026-11/1764..._pingo_doce.pdf" → "pingo_doce.pdf" (tira o timestamp)
