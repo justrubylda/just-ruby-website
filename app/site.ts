@@ -74,7 +74,7 @@ export type Casa = {
   mapa?: string; // link do Google Maps para a localização (sem morada escrita)
   perto: { nome: string; nota: string }[];
   pesquisa?: Pesquisa; // título e descrição para o Google (opcional)
-  omitida?: boolean; // página só por link: fora dos menus, listas, sitemap e Google
+  omitida?: boolean; // oculta por omissão (só por link); muda-se em /gestao/alojamentos → "Visível no site"
 
   // Fotos: coloque os ficheiros em /public/fotos/ e escreva aqui o caminho.
   // "alt" descreve a foto em português; "en", "es" e "fr" em inglês, espanhol e francês.
@@ -473,10 +473,10 @@ export const casas: Casa[] = [
   },
 ];
 
-// Casas com página própria só por link direto (o Bruno envia o link). Não aparecem nos menus,
-// na lista de alojamentos, na página inicial, no formulário geral nem no sitemap, e a página
-// pede ao Google para não a indexar. Textos simples: acrescentar quartos, lotação e preços
-// só quando o Bruno os der.
+// Casas que começam ocultas: página própria só por link direto (o Bruno envia o link). Uma casa
+// oculta não aparece nos menus, na lista de alojamentos, na página inicial, no formulário geral
+// nem no sitemap, e a página pede ao Google para não a indexar. Qualquer casa pode ser mostrada
+// ou ocultada em /gestao/alojamentos ("Visível no site"); ver app/lib/visiveis.ts.
 export const casasOmitidas: Casa[] = [
   {
     slug: "torras",

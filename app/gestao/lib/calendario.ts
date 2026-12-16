@@ -16,6 +16,7 @@ import { cifrar, decifrar, iguaisSeguro } from "./cifra";
 export const AL_DO_SLUG: Record<string, string> = {
   "o-nosso-cantinho": "Nosso Cantinho",
   "kingdom-of-stone": "Kingdom of Stone",
+  torras: "Torras",
 };
 
 export const slugDoAl = (al: string) => Object.keys(AL_DO_SLUG).find((s) => AL_DO_SLUG[s] === al) ?? null;

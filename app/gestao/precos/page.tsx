@@ -60,7 +60,7 @@ export default async function Precos({ searchParams }: { searchParams: Promise<R
       <section className={cartao}>
         <h2 className="font-display text-2xl">Taxa de limpeza</h2>
         <p className="mt-1 mb-4 text-sm text-cinza">
-          Igual nas duas casas, cobrada uma vez por estadia. O site mostra-a no cartão de cada casa e soma-a ao total.
+          Igual em todas as casas, cobrada uma vez por estadia. O site mostra-a no cartão de cada casa e soma-a ao total.
         </p>
         <FormLimpeza inicial={texto(limpeza)} comissoes={comissoes} />
       </section>

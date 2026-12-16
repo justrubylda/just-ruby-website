@@ -3,13 +3,17 @@ import { exigirSessao } from "../lib/acesso";
 import { descricaoFatura } from "../lib/calculos";
 import { temBaseDados } from "../lib/db";
 import { listarAlojamentos } from "../lib/reservas";
+import { slugDoAl } from "../lib/calendario";
+import { slugsOcultos } from "@/app/lib/visiveis";
+import { rotaCasa } from "@/app/i18n";
+import Link from "next/link";
 import { SemBaseDados, Titulo, botao, campo, cartao, rotulo } from "../componentes/ui";
 
 export default async function Alojamentos({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await exigirSessao();
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
-  const als = await listarAlojamentos();
+  const [als, ocultas] = await Promise.all([listarAlojamentos(), slugsOcultos()]);
   const linhas = [...als, { nome: "", ordem: als.length + 1, antes_entrada: "Prestação de serviços de alojamento mobilado, Check in a", antes_saida: " e check out efectuado a", final: "", wifi_rede: "", wifi_senha: "", cofre: "" }];
   return (
     <div>
@@ -52,6 +56,21 @@ export default async function Alojamentos({ searchParams }: { searchParams: Prom
                 <span className={rotulo}>Código do cofre (página da estadia, só no dia da chegada)</span>
                 <input name="cofre" defaultValue={a.cofre ?? ""} autoComplete="off" inputMode="numeric" className={campo} />
               </label>
+              {a.nome && slugDoAl(a.nome) && (
+                <div className="rounded-md border border-xisto/15 p-3">
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input type="checkbox" name="visivel" value={slugDoAl(a.nome)!} defaultChecked={!ocultas.has(slugDoAl(a.nome)!)} />
+                    Visível no site
+                  </label>
+                  <p className="mt-1 text-xs text-cinza">
+                    Ligado: aparece nos menus, na lista de alojamentos, na página inicial e no Google. Desligado: a página
+                    continua a existir só para quem tiver o link, e o Google não a mostra.{" "}
+                    <Link href={rotaCasa("pt", slugDoAl(a.nome)!)} target="_blank" className="font-semibold text-ouro-escuro underline">
+                      Abrir a página
+                    </Link>
+                  </p>
+                </div>
+              )}
               {a.nome && (
                 <p className="text-xs text-cinza">
                   Exemplo: {descricaoFatura({ al: a.nome, checkin: "2026-08-01", checkout: "2026-08-05" }, [a])}

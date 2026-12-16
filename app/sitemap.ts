@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { codigo, linguas, paginas, rota, rotaCasa, type Lingua, type Pagina } from "./i18n";
-import { casas, site } from "./site";
+import { site } from "./site";
+import { casasVisiveis } from "./lib/visiveis";
 import { agendaRevistaEm } from "./zona";
 
 // Mapa do site para o Google: cada página em português, inglês, espanhol e francês,
@@ -25,7 +26,10 @@ const PRIORIDADE: Record<Pagina, number> = {
   privacidade: 0.2,
 };
 
-export default function sitemap(): MetadataRoute.Sitemap {
+// Lê da gestão que casas estão visíveis (as ocultas não entram no mapa).
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const versoes = (caminho: (l: Lingua) => string) => ({
     languages: Object.fromEntries(linguas.map((x) => [codigo[x], abs(caminho(x))])),
   });
@@ -44,7 +48,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
 
-  for (const c of casas) {
+  for (const c of await casasVisiveis()) {
     for (const l of linguas) {
       lista.push({
         url: abs(rotaCasa(l, c.slug)),

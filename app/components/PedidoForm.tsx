@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import type { Ocupacao } from "../lib/disponibilidade";
 import { escolherDatas, formulario, rota, type Lingua } from "../i18n";
 import { euros, orcamento, type TabelaPrecos } from "../lib/orcamento";
-import { casaEm, casasEm, casasOmitidas, emailLink, site, whatsappLink } from "../site";
+import { casaEm, emailLink, site, todasAsCasas, whatsappLink } from "../site";
 import { useDatasPartilhadas } from "./DatasPartilhadas";
 import EscolherDatas from "./EscolherDatas";
 import ResumoDatas from "./ResumoDatas";
@@ -16,12 +16,14 @@ import ResumoDatas from "./ResumoDatas";
 // fica registada na área de gestão (/gestao/pedidos) para não se perder nenhum.
 export default function PedidoForm({
   casaInicial = "",
+  visiveis,
   tema = "escuro",
   ocupado = {},
   precos = {},
   l = "pt",
 }: {
   casaInicial?: string;
+  visiveis?: string[]; // slugs das casas visíveis no site (sem isto: as que não têm omitida)
   tema?: "escuro" | "claro";
   ocupado?: Ocupacao; // noites ocupadas (Airbnb, Booking e bloqueios do site), por casa
   precos?: Record<string, TabelaPrecos>; // preços por noite definidos na gestão, por casa
@@ -30,8 +32,11 @@ export default function PedidoForm({
   const id = useId();
   const t = formulario[l];
   const te = escolherDatas[l];
-  // A casa só por link (ex.: Torras) entra apenas no formulário da sua própria página.
-  const casas = [...casasEm(l), ...casasOmitidas.filter((c) => c.slug === casaInicial).map((c) => casaEm(c, l))];
+  // Só as casas visíveis no site (escolha em /gestao/alojamentos); uma casa oculta entra
+  // apenas no formulário da sua própria página (casaInicial).
+  const casas = todasAsCasas
+    .filter((c) => (visiveis ? visiveis.includes(c.slug) : !c.omitida) || c.slug === casaInicial)
+    .map((c) => casaEm(c, l));
   const [erro, setErro] = useState("");
   const [casaEscolhida, setCasaEscolhida] = useState(casaInicial);
   const [chegadaLocal, setChegadaLocal] = useState("");

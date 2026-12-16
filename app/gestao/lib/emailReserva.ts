@@ -283,7 +283,9 @@ function lerAirbnb(conteudo: string, opcoes: { assunto?: string; recebidoEm?: st
 /** Casa pelo nome que aparece no email (os nºs dos anúncios não ficam no código: repositório público). */
 function alojamentoDe(ls: string[]) {
   const t = ls.join(" ").toLowerCase();
-  return t.includes("nosso cantinho") ? "Nosso Cantinho" : t.includes("kingdom of stone") ? "Kingdom of Stone" : null;
+  if (t.includes("nosso cantinho")) return "Nosso Cantinho";
+  if (t.includes("kingdom of stone")) return "Kingdom of Stone";
+  return t.includes("torras") ? "Torras" : null;
 }
 
 // ---------------- Booking, VRBO e outras: leitura por rótulos ----------------

@@ -48,6 +48,8 @@ export async function lerPrecos(): Promise<{ casas: PrecosCasa[]; periodos: Peri
     where fim > ${hoje()} order by inicio`) as unknown as Periodo[];
   // A taxa de limpeza é a mesma nas duas casas (decisão do Bruno, 24/11/2026).
   const limpeza = casas.map((c) => c.limpeza).find((v) => v != null) ?? null;
+  // Uma casa acrescentada depois (ex.: Torras) usa a mesma taxa de limpeza das outras.
+  for (const c of casas) if (c.limpeza == null) c.limpeza = limpeza;
   return { casas, periodos, limpeza: limpeza == null ? null : Number(limpeza) };
 }
 

@@ -218,7 +218,7 @@ export function FormLimpeza({ inicial, comissoes }: { inicial: string; comissoes
         <button className={botao} disabled={aEnviar}>
           {aEnviar ? "A guardar…" : "Guardar taxa de limpeza"}
         </button>
-        <Mensagem estado={aEnviar ? null : estado} ok="Guardado nas duas casas. O site já soma a taxa ao total." />
+        <Mensagem estado={aEnviar ? null : estado} ok="Guardado em todas as casas. O site já soma a taxa ao total." />
       </div>
     </form>
   );

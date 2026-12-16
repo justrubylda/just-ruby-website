@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { AL_DO_SLUG, apagarBloqueio, criarBloqueio, juntarCalendarioExterno, retirarCalendarioExterno } from "./lib/calendario";
-import { garantirTabelas, sql, temBaseDados } from "./lib/db";
+import { garantirTabelas, gravarConfig, sql, temBaseDados } from "./lib/db";
+import { CHAVE_OCULTAS, slugsOcultos } from "@/app/lib/visiveis";
 import { calcular } from "./lib/calculos";
 import { apagarPeriodo, criarPeriodo, guardarComissoes, guardarLimpeza, guardarPrecosCasa } from "./lib/precos";
 import { lerFicheiro } from "./lib/ficheiros";
@@ -536,6 +537,12 @@ export async function guardarAlojamentos(f: FormData) {
         antes_saida = excluded.antes_saida, final = excluded.final,
         wifi_rede = excluded.wifi_rede, wifi_senha = excluded.wifi_senha, cofre = excluded.cofre`;
   }
+  // "Visível no site": as casas do site que ficaram desligadas passam a ser só por link.
+  const visiveis = new Set(f.getAll("visivel").map(String));
+  const ocultas = Object.keys(AL_DO_SLUG).filter((s) => !visiveis.has(s));
+  const antesOcultas = [...(await slugsOcultos())].sort().join(",");
+  await gravarConfig(CHAVE_OCULTAS, JSON.stringify(ocultas));
+  if (antesOcultas !== [...ocultas].sort().join(",")) revalidatePath("/", "layout");
   revalidatePath("/gestao", "layout");
   for (const slug of Object.keys(AL_DO_SLUG)) revalidatePath(`/guia/${slug}`);
   redirect("/gestao/alojamentos?ok=1");
