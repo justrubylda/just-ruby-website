@@ -66,7 +66,6 @@ const S = {
     "Gracias por hacer el check-in online. Todo está listo para su llegada.",
     "Merci d’avoir fait l’enregistrement en ligne. Tout est prêt pour votre arrivée.",
   ),
-  duvidas: l("Alguma dúvida? Fale connosco:", "Any questions? Get in touch:", "¿Alguna duda? Hable con nosotros:", "Une question ? Contactez-nous :"),
   rever: l("Rever ou corrigir os dados", "Review or correct the details", "Revisar o corregir los datos", "Revoir ou corriger les informations"),
   feitoTexto: l(
     "Se precisar de corrigir alguma coisa, altere e carregue em Guardar (no passo Assinar).",
