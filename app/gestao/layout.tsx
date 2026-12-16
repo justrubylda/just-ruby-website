@@ -3,6 +3,7 @@ import Link from "next/link";
 import { sair } from "./acoes";
 import { temSessao } from "./lib/acesso";
 import Nav, { SubNav } from "./componentes/Nav";
+import BarraBaixo from "./componentes/BarraBaixo";
 
 export const metadata: Metadata = {
   title: { absolute: "Gestão · JUST RUBY" },
@@ -37,7 +38,8 @@ export default async function GestaoLayout({ children }: { children: React.React
         {logado ? <Nav /> : <div className="h-4" />}
       </header>
       {logado && <SubNav />}
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 print:max-w-none print:p-0">{children}</main>
+      <main className={`mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 print:max-w-none print:p-0 ${logado ? "pb-24 sm:pb-6" : ""}`}>{children}</main>
+      {logado && <BarraBaixo />}
     </div>
   );
 }

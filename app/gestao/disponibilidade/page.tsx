@@ -34,7 +34,8 @@ export default async function Disponibilidade({ searchParams }: { searchParams: 
   const [ha, hm] = hoje.split("-").map(Number);
   const desde = new Date(Date.UTC(ha, hm - 1 - MESES_ATRAS, 1)).toISOString().slice(0, 10);
   const [{ casas, periodos: periodosPrecos }, bloqueiosTodos] = await Promise.all([lerPrecos(), listarBloqueios(true)]);
-  const casasAl = Object.entries(AL_DO_SLUG);
+  // ?casa=<slug> mostra só essa casa (vem da lista "Calendários").
+  const casasAl = Object.entries(AL_DO_SLUG).filter(([slug]) => !sp.casa || !AL_DO_SLUG[sp.casa] || slug === sp.casa);
 
   const porCasa = await Promise.all(
     casasAl.map(async ([slug, al]) => {
