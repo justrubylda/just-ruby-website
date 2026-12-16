@@ -37,7 +37,6 @@ export default function Nav() {
 export function MenuLateral({ sair }: { sair: () => Promise<void> }) {
   const p = usePathname();
   const [aberto, setAberto] = useState(false);
-  useEffect(() => setAberto(false), [p]);
   useEffect(() => {
     if (!aberto) return;
     const fechar = (e: KeyboardEvent) => e.key === "Escape" && setAberto(false);
@@ -71,7 +70,7 @@ export function MenuLateral({ sair }: { sair: () => Promise<void> }) {
                 ✕
               </button>
             </div>
-            <Link href="/gestao/reservas/nova" className="mt-5 block rounded-xl bg-[#f6f4f0] p-4 hover:bg-[#efe9df]">
+            <Link href="/gestao/reservas/nova" onClick={() => setAberto(false)} className="mt-5 block rounded-xl bg-[#f6f4f0] p-4 hover:bg-[#efe9df]">
               <span className="block font-semibold">+ Nova reserva</span>
               <span className="block text-sm text-cinza">Reserva direta, por telefone ou WhatsApp.</span>
             </Link>
@@ -84,6 +83,7 @@ export function MenuLateral({ sair }: { sair: () => Promise<void> }) {
                       <li key={i.href}>
                         <Link
                           href={i.href}
+                          onClick={() => setAberto(false)}
                           className={`flex items-center justify-between rounded-md px-2 py-2 hover:bg-black/5 ${
                             paginaAtiva(i.href, p) ? "font-semibold" : ""
                           }`}
@@ -98,7 +98,7 @@ export function MenuLateral({ sair }: { sair: () => Promise<void> }) {
               ))}
             </div>
             <div className="mt-6 flex items-center gap-4 border-t border-black/10 pt-4 text-sm">
-              <Link href="/" className="font-semibold underline underline-offset-4">
+              <Link href="/" onClick={() => setAberto(false)} className="font-semibold underline underline-offset-4">
                 Ver o site
               </Link>
               <form action={sair}>
