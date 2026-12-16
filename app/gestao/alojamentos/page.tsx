@@ -1,4 +1,4 @@
-import { guardarAlojamentos } from "../acoes";
+import { guardarAlojamentos, mudarOnline } from "../acoes";
 import { exigirSessao } from "../lib/acesso";
 import { descricaoFatura } from "../lib/calculos";
 import { temBaseDados } from "../lib/db";
@@ -21,6 +21,44 @@ export default async function Alojamentos({ searchParams }: { searchParams: Prom
         Dados das casas
       </Titulo>
       {sp.ok && <p className="mb-4 rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Guardado.</p>}
+      {sp.online && <p className="mb-4 rounded-md bg-[#e3f1e5] p-3 text-sm text-[#1f5f2b]">Feito. O site muda em poucos segundos.</p>}
+
+      <section className={`${cartao} mb-6`}>
+        <h2 className="font-display text-xl">No site</h2>
+        <p className="mt-1 text-sm text-cinza">
+          Online: aparece no site, nos menus e no Google. Offline: não aparece em lado nenhum; só quem tiver o link vê a página.
+        </p>
+        <ul className="mt-4 divide-y divide-xisto/15">
+          {als
+            .filter((a) => slugDoAl(a.nome))
+            .map((a) => {
+              const slug = slugDoAl(a.nome)!;
+              const online = !ocultas.has(slug);
+              return (
+                <li key={slug} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="font-semibold">{a.nome}</p>
+                    <Link href={rotaCasa("pt", slug)} target="_blank" className="text-xs font-semibold text-ouro-escuro underline">
+                      Abrir a página (link para enviar)
+                    </Link>
+                  </div>
+                  <form action={mudarOnline} className="flex items-center gap-3">
+                    <input type="hidden" name="slug" value={slug} />
+                    <input type="hidden" name="online" value={online ? "0" : "1"} />
+                    <span
+                      className={`rounded-full px-3 py-1 text-sm font-semibold ${
+                        online ? "bg-[#e3f1e5] text-[#1f5f2b]" : "bg-[#ecebe8] text-xisto"
+                      }`}
+                    >
+                      {online ? "● Online" : "○ Offline"}
+                    </span>
+                    <button className={botao}>{online ? "Pôr offline" : "Pôr online"}</button>
+                  </form>
+                </li>
+              );
+            })}
+        </ul>
+      </section>
       <form action={guardarAlojamentos} className="space-y-4">
         {linhas.map((a, i) => (
           <fieldset key={i} className={cartao}>
@@ -56,21 +94,6 @@ export default async function Alojamentos({ searchParams }: { searchParams: Prom
                 <span className={rotulo}>Código do cofre (página da estadia, só no dia da chegada)</span>
                 <input name="cofre" defaultValue={a.cofre ?? ""} autoComplete="off" inputMode="numeric" className={campo} />
               </label>
-              {a.nome && slugDoAl(a.nome) && (
-                <div className="rounded-md border border-xisto/15 p-3">
-                  <label className="flex items-center gap-2 text-sm font-semibold">
-                    <input type="checkbox" name="visivel" value={slugDoAl(a.nome)!} defaultChecked={!ocultas.has(slugDoAl(a.nome)!)} />
-                    Visível no site
-                  </label>
-                  <p className="mt-1 text-xs text-cinza">
-                    Ligado: aparece nos menus, na lista de alojamentos, na página inicial e no Google. Desligado: a página
-                    continua a existir só para quem tiver o link, e o Google não a mostra.{" "}
-                    <Link href={rotaCasa("pt", slugDoAl(a.nome)!)} target="_blank" className="font-semibold text-ouro-escuro underline">
-                      Abrir a página
-                    </Link>
-                  </p>
-                </div>
-              )}
               {a.nome && (
                 <p className="text-xs text-cinza">
                   Exemplo: {descricaoFatura({ al: a.nome, checkin: "2026-08-01", checkout: "2026-08-05" }, [a])}

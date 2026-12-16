@@ -59,7 +59,7 @@ export const MENU: GrupoMenu[] = [
     paginas: [
       { href: "/gestao/fotos", label: "Fotos", descricao: "Fotos das casas no site." },
       { href: "/gestao/visitas", label: "Visitas ao site", descricao: "Quem visita o site e o que vê." },
-      { href: "/gestao/alojamentos", label: "Dados das casas", descricao: "Textos da fatura, Wi-Fi do guia e cofre." },
+      { href: "/gestao/alojamentos", label: "Dados das casas", descricao: "Online/offline no site, textos da fatura, Wi-Fi do guia e cofre." },
       { href: "/gestao/conta", label: "Acesso", descricao: "Impressão digital e palavra-passe." },
     ],
   },

@@ -22,7 +22,7 @@ O site tem as mesmas páginas em inglês (`/en`), espanhol (`/es`) e francês (`
 O seletor de língua no cabeçalho leva à mesma página na língua escolhida, e o Google recebe a indicação de que as versões são a mesma página (hreflang).
 
 - Textos das casas: blocos `en`, `es` e `fr` de cada casa em `app/site.ts`; fotos: campos `en`, `es` e `fr` de cada foto.
-- Casas visíveis ou só por link: em /gestao/alojamentos, "Visível no site" por casa (config `casas_ocultas`, ver `app/lib/visiveis.ts`). Uma casa oculta (ex.: Torras, `/alojamentos/torras`) não aparece nos menus, listas, página inicial nem sitemap, e a página tem `noindex`. As casas que começam ocultas estão em `casasOmitidas` (`app/site.ts`).
+- Casas online ou offline (só por link): em /gestao/alojamentos, botão "Pôr online/Pôr offline" por casa (config `casas_ocultas`, ver `app/lib/visiveis.ts`). Uma casa oculta (ex.: Torras, `/alojamentos/torras`) não aparece nos menus, listas, página inicial nem sitemap, e a página tem `noindex`. As casas que começam ocultas estão em `casasOmitidas` (`app/site.ts`).
 - Textos das páginas: no topo de cada ficheiro em `app/components/paginas/` (partes `pt`, `en`, `es` e `fr`).
 - Menu, endereços das páginas, rodapé, formulário e calendário: `app/i18n.ts`.
 - Página "O que fazer na zona" (`/zona`): `app/zona.ts`.

@@ -537,15 +537,23 @@ export async function guardarAlojamentos(f: FormData) {
         antes_saida = excluded.antes_saida, final = excluded.final,
         wifi_rede = excluded.wifi_rede, wifi_senha = excluded.wifi_senha, cofre = excluded.cofre`;
   }
-  // "Visível no site": as casas do site que ficaram desligadas passam a ser só por link.
-  const visiveis = new Set(f.getAll("visivel").map(String));
-  const ocultas = Object.keys(AL_DO_SLUG).filter((s) => !visiveis.has(s));
-  const antesOcultas = [...(await slugsOcultos())].sort().join(",");
-  await gravarConfig(CHAVE_OCULTAS, JSON.stringify(ocultas));
-  if (antesOcultas !== [...ocultas].sort().join(",")) revalidatePath("/", "layout");
   revalidatePath("/gestao", "layout");
   for (const slug of Object.keys(AL_DO_SLUG)) revalidatePath(`/guia/${slug}`);
   redirect("/gestao/alojamentos?ok=1");
+}
+
+/** Botão Online/Offline de cada casa: online aparece no site e no Google; offline só por link. */
+export async function mudarOnline(f: FormData) {
+  await exigirSessao();
+  await garantirTabelas();
+  const slug = String(f.get("slug") ?? "");
+  if (!AL_DO_SLUG[slug]) return;
+  const ocultas = await slugsOcultos();
+  if (f.get("online") === "1") ocultas.delete(slug);
+  else ocultas.add(slug);
+  await gravarConfig(CHAVE_OCULTAS, JSON.stringify([...ocultas]));
+  revalidatePath("/", "layout");
+  redirect("/gestao/alojamentos?online=1");
 }
 
 // ---------- preços ----------
