@@ -57,6 +57,7 @@ export const MENU: GrupoMenu[] = [
     id: "site",
     label: "Site e definições",
     paginas: [
+      { href: "/gestao/anuncios", label: "Anúncios", descricao: "Cada casa como um anúncio: publicado ou não, fotos, preços, textos." },
       { href: "/gestao/fotos", label: "Fotos", descricao: "Fotos das casas no site." },
       { href: "/gestao/visitas", label: "Visitas ao site", descricao: "Quem visita o site e o que vê." },
       { href: "/gestao/alojamentos", label: "Dados das casas", descricao: "Online/offline no site, textos da fatura, Wi-Fi do guia e cofre." },

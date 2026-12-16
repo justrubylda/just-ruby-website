@@ -105,7 +105,7 @@ export default function FotosCasaGestao({ casa, nome, fotos: fotosServidor }: { 
   }
 
   return (
-    <section className={cartao}>
+    <section id={casa} className={`${cartao} scroll-mt-24`}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl">{nome}</h2>
