@@ -207,6 +207,22 @@ Em /gestao/alojamentos (campos "Rede Wi-Fi" e "Palavra-passe Wi-Fi"). O guia lê
   do check-in (`PedirCofre.tsx`, ação `verCofre`; fica lembrado no aparelho até à saída, cookie
   `jr_cofre` assinado). Depois da saída, a página só agradece. Códigos errados no link ou no
   documento contam para o limite de 8 tentativas em 15 minutos.
+- **Formulário do check-in (como o RoomRaccoon)**: um hóspede de cada vez (separadores 1, 2, 3…
+  com ✓ quando completo, "X de N hóspedes com os dados completos") e um passo final **Assinar**
+  (hora de chegada, telemóvel, email, notas, regras e **assinatura** com o dedo; coluna
+  `checkins.assinatura`, PNG, aparece na reserva da gestão). Obrigatória no primeiro envio; na
+  correção, sem assinar de novo fica a que estava.
+- **Digitalizar documento**: o hóspede tira foto ao passaporte/cartão e o site lê as linhas
+  `<<<` (MRZ) com OCR local (Tesseract, sem IA; `app/gestao/lib/ler-documento.ts` e
+  `app/components/estadia/mrz.ts`). Só preenche o n.º e a data de nascimento se baterem com os
+  dígitos de controlo; o hóspede confirma sempre. A foto não fica guardada. Limite: 8 leituras
+  em 15 minutos por visitante.
+- **Partilhar com os outros hóspedes / Guardar e continuar mais tarde**: grava o que já está
+  preenchido em `checkins_rascunho` (um por reserva) e envia o mesmo link; quem o abrir vê o
+  rascunho (n.º do documento só com o fim) e completa o resto. O rascunho apaga-se quando o
+  check-in é concluído ou apagado na gestão. Na reserva da gestão aparece "Em curso: X de N".
+- Depois de concluído, a página mostra "Check-in completo" com WhatsApp, telefone e mapa; os
+  dados para rever ficam em "Rever ou corrigir os dados".
 - O check-in grava os hóspedes na tabela `checkins` (um por reserva). Depois de feito, o
   mesmo link mostra os dados preenchidos para o hóspede rever e corrigir (botão "Guardar
   alterações", até ao dia da saída; coluna `atualizado_em`). O n.º do documento nunca volta ao

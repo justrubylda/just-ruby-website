@@ -1,5 +1,21 @@
 import type { NextConfig } from "next";
 
+// Ficheiros do OCR (tesseract.js) que o Next não segue sozinho — ver outputFileTracingIncludes.
+const FICHEIROS_OCR = [
+  "./node_modules/tesseract.js/src/**/*",
+  "./node_modules/tesseract.js/package.json",
+  "./node_modules/tesseract.js-core/**/*",
+  "./node_modules/wasm-feature-detect/**/*",
+  "./node_modules/bmp-js/**/*",
+  "./node_modules/is-url/**/*",
+  "./node_modules/zlibjs/**/*",
+  "./node_modules/regenerator-runtime/**/*",
+  "./node_modules/node-fetch/**/*",
+  "./node_modules/whatwg-url/**/*",
+  "./node_modules/tr46/**/*",
+  "./node_modules/webidl-conversions/**/*",
+];
+
 const nextConfig: NextConfig = {
   // desenhar páginas de PDF como imagem para ler o QR das faturas (módulo nativo)
   serverExternalPackages: ["@napi-rs/canvas", "tesseract.js"],
@@ -8,20 +24,9 @@ const nextConfig: NextConfig = {
   // só ia o primeiro ficheiro do worker, o OCR rebentava ao arrancar e levava consigo a criação
   // da despesa (as faturas digitalizadas ficavam "sem despesa associada").
   outputFileTracingIncludes: {
-    "/gestao/**": [
-      "./node_modules/tesseract.js/src/**/*",
-      "./node_modules/tesseract.js/package.json",
-      "./node_modules/tesseract.js-core/**/*",
-      "./node_modules/wasm-feature-detect/**/*",
-      "./node_modules/bmp-js/**/*",
-      "./node_modules/is-url/**/*",
-      "./node_modules/zlibjs/**/*",
-      "./node_modules/regenerator-runtime/**/*",
-      "./node_modules/node-fetch/**/*",
-      "./node_modules/whatwg-url/**/*",
-      "./node_modules/tr46/**/*",
-      "./node_modules/webidl-conversions/**/*",
-    ],
+    // a página da estadia também usa o OCR ("Digitalizar documento" do check-in online)
+    "/estadia/**": FICHEIROS_OCR,
+    "/gestao/**": FICHEIROS_OCR,
   },
   // Cabeçalhos de segurança em todas as páginas: o site não pode ser aberto dentro de outra
   // página (protege a gestão de cliques enganosos), o navegador não adivinha tipos de ficheiro,

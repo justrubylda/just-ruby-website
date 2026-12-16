@@ -25,7 +25,12 @@ export type DadosCheckin = {
   lingua: string;
   regras: boolean;
   hospedes: HospedeCheckin[];
+  /** Assinatura do responsável (imagem PNG em data URL); vazia = manter a que estava. */
+  assinatura: string;
 };
+
+/** Rascunho do check-in, gravado a meio para outros hóspedes da reserva completarem. */
+export type RascunhoCheckin = Omit<DadosCheckin, "regras" | "assinatura">;
 
 /**
  * O n.º do documento nunca volta ao navegador depois de gravado (RGPD: o link pode ser
@@ -70,10 +75,62 @@ function dataValida(v: string) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v && v >= "1900-01-01" && d.getTime() <= Date.now();
 }
 
-/** Limpa e valida o que chega do formulário. Devolve os dados ou a lista de campos em falta. */
-export function validarCheckin(entrada: unknown, maxHospedes: number): { dados: DadosCheckin } | { faltam: string[] } {
+/** Limpa os dados de um hóspede vindos do formulário (sem verificar o que falta). */
+export function limparHospede(h0: unknown): HospedeCheckin {
+  const h = (h0 ?? {}) as Record<string, unknown>;
+  const tipo = texto(h.tipoDoc, 60);
+  return {
+    nome: texto(h.nome, 80),
+    apelido: texto(h.apelido, 80),
+    nascimento: texto(h.nascimento, 10),
+    nacionalidade: pais(h.nacionalidade),
+    residencia: pais(h.residencia),
+    localResidencia: texto(h.localResidencia, 80),
+    tipoDoc: (TIPOS_DOC as readonly string[]).includes(tipo) ? (tipo as TipoDoc) : "Outro",
+    numDoc: texto(h.numDoc, 40).toUpperCase(),
+    paisDoc: pais(h.paisDoc),
+  };
+}
+
+/** Campos obrigatórios em falta num hóspede (os mesmos no navegador e no servidor). */
+export function faltasHospede(p: HospedeCheckin, temDocGuardado = false): (keyof HospedeCheckin)[] {
+  const f: (keyof HospedeCheckin)[] = [];
+  for (const k of ["nome", "apelido", "nacionalidade", "residencia", "numDoc", "paisDoc"] as const) {
+    if (k === "numDoc" && temDocGuardado) continue;
+    if (!p[k]) f.push(k);
+  }
+  if (!dataValida(p.nascimento)) f.push("nascimento");
+  return f;
+}
+
+/** Hóspede ainda sem nada escrito (para não apagar no rascunho o que outro hóspede já gravou). */
+export const hospedeVazio = (p: HospedeCheckin) =>
+  !p.nome && !p.apelido && !p.nascimento && !p.nacionalidade && !p.residencia && !p.localResidencia && !p.numDoc && !p.paisDoc;
+
+const MAX_ASSINATURA = 150_000;
+const assinaturaValida = (v: string) => v.length <= MAX_ASSINATURA && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
+
+/** Limpa o rascunho (gravado a meio, sem campos obrigatórios). */
+export function limparRascunho(entrada: unknown, maxHospedes: number): RascunhoCheckin {
+  const e = (entrada ?? {}) as Record<string, unknown>;
+  return {
+    horaChegada: texto(e.horaChegada, 5),
+    telefone: texto(e.telefone, 30),
+    email: texto(e.email, 120),
+    notas: texto(e.notas, 1000),
+    lingua: texto(e.lingua, 2),
+    hospedes: (Array.isArray(e.hospedes) ? e.hospedes.slice(0, Math.max(1, maxHospedes)) : []).map(limparHospede),
+  };
+}
+
+/**
+ * Limpa e valida o que chega do formulário. Devolve os dados ou a lista de campos em falta.
+ * exigirAssinatura: no primeiro envio a assinatura é obrigatória; na correção, vazia = manter.
+ */
+export function validarCheckin(entrada: unknown, maxHospedes: number, exigirAssinatura = false): { dados: DadosCheckin } | { faltam: string[] } {
   const e = (entrada ?? {}) as Record<string, unknown>;
   const faltam: string[] = [];
+  const assinatura = typeof e.assinatura === "string" ? e.assinatura : "";
   const dados: DadosCheckin = {
     horaChegada: texto(e.horaChegada, 5),
     telefone: texto(e.telefone, 30),
@@ -82,31 +139,18 @@ export function validarCheckin(entrada: unknown, maxHospedes: number): { dados: 
     lingua: texto(e.lingua, 2),
     regras: e.regras === true,
     hospedes: [],
+    assinatura: assinaturaValida(assinatura) ? assinatura : "",
   };
   if (!/^\d{2}:\d{2}$/.test(dados.horaChegada)) faltam.push("horaChegada");
   if (dados.telefone.replace(/\D/g, "").length < 6) faltam.push("telefone");
   if (dados.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email)) faltam.push("email");
   if (!dados.regras) faltam.push("regras");
+  if (exigirAssinatura && !dados.assinatura) faltam.push("assinatura");
   const lista = Array.isArray(e.hospedes) ? e.hospedes.slice(0, Math.max(1, maxHospedes)) : [];
   if (!lista.length) faltam.push("hospedes");
   lista.forEach((h0, i) => {
-    const h = (h0 ?? {}) as Record<string, unknown>;
-    const tipo = texto(h.tipoDoc, 60);
-    const p: HospedeCheckin = {
-      nome: texto(h.nome, 80),
-      apelido: texto(h.apelido, 80),
-      nascimento: texto(h.nascimento, 10),
-      nacionalidade: pais(h.nacionalidade),
-      residencia: pais(h.residencia),
-      localResidencia: texto(h.localResidencia, 80),
-      tipoDoc: (TIPOS_DOC as readonly string[]).includes(tipo) ? (tipo as TipoDoc) : "Outro",
-      numDoc: texto(h.numDoc, 40).toUpperCase(),
-      paisDoc: pais(h.paisDoc),
-    };
-    for (const k of ["nome", "apelido", "nacionalidade", "residencia", "numDoc", "paisDoc"] as const) {
-      if (!p[k]) faltam.push(`${k}${i}`);
-    }
-    if (!dataValida(p.nascimento)) faltam.push(`nascimento${i}`);
+    const p = limparHospede(h0);
+    for (const k of faltasHospede(p)) faltam.push(`${k}${i}`);
     dados.hospedes.push(p);
   });
   return faltam.length ? { faltam } : { dados };
