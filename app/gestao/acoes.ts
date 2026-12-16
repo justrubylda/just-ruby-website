@@ -553,7 +553,8 @@ export async function mudarOnline(f: FormData) {
   else ocultas.add(slug);
   await gravarConfig(CHAVE_OCULTAS, JSON.stringify([...ocultas]));
   revalidatePath("/", "layout");
-  redirect("/gestao/alojamentos?online=1");
+  const volta = String(f.get("volta") ?? "");
+  redirect(volta.startsWith("/gestao/") ? volta : "/gestao/alojamentos?online=1");
 }
 
 // ---------- preços ----------
