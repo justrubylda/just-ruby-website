@@ -134,7 +134,7 @@ export default async function EditorAnuncio({
             <p>Estadia mínima: {p?.noites_min ?? 2} noites</p>
             <p className="text-sm">Calendário, bloqueios e ligação ao Airbnb e Booking</p>
           </Seccao>
-          <Seccao titulo="Número máximo de hóspedes">{guia?.hospedesMax ? `${guia.hospedesMax} pessoas` : casa.capacidade || "Por preencher"}</Seccao>
+          <Seccao titulo="Número máximo de hóspedes">{guia?.hospedesMax ? `${guia.hospedesMax} pessoas` : /\d+/.exec(casa.capacidade)?.[0] ? `${/\d+/.exec(casa.capacidade)![0]} pessoas` : "Por preencher"}</Seccao>
           <Seccao titulo="Descrição">
             <p className="line-clamp-3">{casa.descricao.join(" ")}</p>
           </Seccao>
