@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import type { Ocupacao } from "../lib/disponibilidade";
 import { escolherDatas, formulario, rota, type Lingua } from "../i18n";
 import { euros, orcamento, type TabelaPrecos } from "../lib/orcamento";
-import { casasEm, emailLink, site, whatsappLink } from "../site";
+import { casaEm, casasEm, casasOmitidas, emailLink, site, whatsappLink } from "../site";
 import { useDatasPartilhadas } from "./DatasPartilhadas";
 import EscolherDatas from "./EscolherDatas";
 import ResumoDatas from "./ResumoDatas";
@@ -30,7 +30,8 @@ export default function PedidoForm({
   const id = useId();
   const t = formulario[l];
   const te = escolherDatas[l];
-  const casas = casasEm(l);
+  // A casa só por link (ex.: Torras) entra apenas no formulário da sua própria página.
+  const casas = [...casasEm(l), ...casasOmitidas.filter((c) => c.slug === casaInicial).map((c) => casaEm(c, l))];
   const [erro, setErro] = useState("");
   const [casaEscolhida, setCasaEscolhida] = useState(casaInicial);
   const [chegadaLocal, setChegadaLocal] = useState("");

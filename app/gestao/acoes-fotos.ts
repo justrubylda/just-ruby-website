@@ -4,7 +4,7 @@ import { del } from "@vercel/blob";
 import { revalidatePath } from "next/cache";
 import { exigirSessao } from "./lib/acesso";
 import { garantirTabelas, sql } from "./lib/db";
-import { casas } from "@/app/site";
+import { todasAsCasas as casas } from "@/app/site";
 
 // Ações da página Fotos (/gestao/fotos). Cada alteração regenera o site inteiro (4 línguas).
 
