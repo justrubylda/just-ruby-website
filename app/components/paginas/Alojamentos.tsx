@@ -6,7 +6,7 @@ import PageIntro from "@/app/components/PageIntro";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { escolherDatas, rotaCasa, ui, type Lingua } from "@/app/i18n";
 import { euros, precoDesde } from "@/app/lib/orcamento";
-import { casasEm } from "@/app/site";
+import { casasVisiveis } from "@/app/lib/visiveis";
 
 const PRECO = {
   pt: { desde: "desde", noite: "noite" },
@@ -40,7 +40,7 @@ const TEXTOS = {
 
 export default async function Alojamentos({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
-  const [casas, precos] = await Promise.all([comFotosEscolhidas(casasEm(l), l), tabelasPrecos()]);
+  const [casas, precos] = await Promise.all([comFotosEscolhidas(await casasVisiveis(l), l), tabelasPrecos()]);
 
   return (
     <>

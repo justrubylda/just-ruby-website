@@ -2,7 +2,7 @@ import Link from "next/link";
 import CasaVisual from "@/app/components/CasaVisual";
 import PageIntro from "@/app/components/PageIntro";
 import { rota, rotaCasa, ui, type Lingua } from "@/app/i18n";
-import { casaEm, casas } from "@/app/site";
+import { casasVisiveis } from "@/app/lib/visiveis";
 import { comFotosEscolhidas } from "@/app/lib/fotos";
 import { agendaRevistaEm, zonas } from "@/app/zona";
 
@@ -67,7 +67,7 @@ const TEXTOS = {
 
 export default async function Zona({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
-  const casasL = await comFotosEscolhidas(casas.map((c) => casaEm(c, l)), l);
+  const casasL = await comFotosEscolhidas(await casasVisiveis(l), l);
 
   return (
     <>

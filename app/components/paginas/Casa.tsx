@@ -11,7 +11,8 @@ import { alternativas, rota, rotaCasa, ui, type Lingua, type Pagina } from "@/ap
 import { comFotosEscolhidas } from "@/app/lib/fotos";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { ocupacaoDe, temCalendario } from "@/app/lib/disponibilidade";
-import { casaEm, casas, getCasa, site, todasAsCasas } from "@/app/site";
+import { casaEm, getCasa, site, todasAsCasas } from "@/app/site";
+import { casaOculta, casasVisiveis } from "@/app/lib/visiveis";
 import { zonas } from "@/app/zona";
 
 const TEXTOS = {
@@ -185,7 +186,7 @@ export async function metadadosCasa(l: Lingua, slug: string, parent: ResolvingMe
     description: descricao,
     alternates: alternativas(l, "alojamentos", casa.slug),
     // Casa só por link: o Google não a mostra nem segue as ligações.
-    ...(original.omitida ? { robots: { index: false, follow: false } } : {}),
+    ...((await casaOculta(slug)) ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       type: "website",
       locale: t.locale,
@@ -206,8 +207,9 @@ export default async function Casa({ l, slug }: { l: Lingua; slug: string }) {
   const casa = casaEm(original, l);
   const t = TEXTOS[l];
 
-  const outraOriginal = casas.find((c) => c.slug !== casa.slug);
-  const outra = outraOriginal ? (await comFotosEscolhidas([casaEm(outraOriginal, l)], l))[0] : undefined;
+  const oculta = await casaOculta(casa.slug);
+  const outraCasa = (await casasVisiveis(l)).find((c) => c.slug !== casa.slug);
+  const outra = outraCasa ? (await comFotosEscolhidas([outraCasa], l))[0] : undefined;
   const comCalendario = temCalendario(casa.slug);
   const [ocupado, precos] = await Promise.all([
     comCalendario ? ocupacaoDe(casa.slug) : Promise.resolve([]),
@@ -272,7 +274,7 @@ export default async function Casa({ l, slug }: { l: Lingua; slug: string }) {
 
   return (
     <>
-      {!original.omitida && <JsonLd data={dadosGoogle} />}
+      {!oculta && <JsonLd data={dadosGoogle} />}
 
       {/* Abertura com a foto de capa */}
       <section className="relative bg-preto text-white">

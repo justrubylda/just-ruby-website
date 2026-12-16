@@ -284,7 +284,7 @@ export type PedidoNovo = {
   preco: number | null;
 };
 
-const AL_DO_SLUG: Record<string, string> = { "o-nosso-cantinho": "Nosso Cantinho", "kingdom-of-stone": "Kingdom of Stone" };
+const AL_DO_SLUG: Record<string, string> = { "o-nosso-cantinho": "Nosso Cantinho", "kingdom-of-stone": "Kingdom of Stone", torras: "Torras" };
 
 /** Dados de um pedido do site para uma reserva (plataforma JUSTRUBY, regra de 08/12/2026). */
 export async function dadosDoPedido(id: number): Promise<(NovaReserva & { pedido_id: number }) | null> {

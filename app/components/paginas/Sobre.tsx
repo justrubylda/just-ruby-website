@@ -1,7 +1,8 @@
 import Link from "next/link";
 import PageIntro from "@/app/components/PageIntro";
 import { rotaCasa, ui, type Lingua } from "@/app/i18n";
-import { casasEm, site } from "@/app/site";
+import { site } from "@/app/site";
+import { casasVisiveis } from "@/app/lib/visiveis";
 
 const TEXTOS = {
   pt: {
@@ -42,9 +43,9 @@ const TEXTOS = {
   },
 };
 
-export default function Sobre({ l }: { l: Lingua }) {
+export default async function Sobre({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
-  const casas = casasEm(l);
+  const casas = await casasVisiveis(l);
 
   return (
     <>

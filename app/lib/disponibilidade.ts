@@ -9,7 +9,7 @@
 // Só se usam as datas: nomes, códigos de reserva e telefones que venham no iCal
 // são ignorados e nunca chegam ao site.
 
-import { casas } from "../site";
+import { todasAsCasas as casas } from "../site";
 import { linksDaVercel, linksExternos, ocupadoNoSitePorSlug, variavelIcal as varIcal } from "../gestao/lib/calendario";
 import { temBaseDados } from "../gestao/lib/db";
 

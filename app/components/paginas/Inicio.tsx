@@ -10,7 +10,8 @@ import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { escolherDatas, rota, rotaCasa, ui, type Lingua } from "@/app/i18n";
 import { ocupacaoTodas } from "@/app/lib/disponibilidade";
 import { euros, precoDesde } from "@/app/lib/orcamento";
-import { casasEm, site } from "@/app/site";
+import { site } from "@/app/site";
+import { casasVisiveis } from "@/app/lib/visiveis";
 
 const TEXTOS = {
   pt: {
@@ -124,7 +125,7 @@ export default async function Inicio({ l }: { l: Lingua }) {
   const [ocupado, precos, casas, cartaoEscolhido] = await Promise.all([
     ocupacaoTodas(),
     tabelasPrecos(),
-    comFotosEscolhidas(casasEm(l), l),
+    casasVisiveis(l).then((c) => comFotosEscolhidas(c, l)),
     fotosCartaoEscolhidas(),
   ]);
   const temPrecos = Object.keys(precos).length > 0;

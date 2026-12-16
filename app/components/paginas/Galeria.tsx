@@ -3,7 +3,8 @@ import Link from "next/link";
 import PageIntro from "@/app/components/PageIntro";
 import { comFotosEscolhidas } from "@/app/lib/fotos";
 import { rotaCasa, ui, type Lingua } from "@/app/i18n";
-import { casasEm, emailLink, whatsappLink } from "@/app/site";
+import { emailLink, whatsappLink } from "@/app/site";
+import { casasVisiveis } from "@/app/lib/visiveis";
 
 const TEXTOS = {
   pt: {
@@ -51,7 +52,7 @@ const TEXTOS = {
 // As fotos vêm de app/site.ts (campo "fotos" de cada casa).
 export default async function Galeria({ l }: { l: Lingua }) {
   const t = TEXTOS[l];
-  const comFotos = (await comFotosEscolhidas(casasEm(l), l)).filter((c) => c.fotos.length > 0);
+  const comFotos = (await comFotosEscolhidas(await casasVisiveis(l), l)).filter((c) => c.fotos.length > 0);
   const wa = whatsappLink(t.pedidoWhatsapp);
 
   return (

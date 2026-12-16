@@ -21,7 +21,7 @@ export async function avisarIndexNow(): Promise<{ enviado: boolean; motivo?: str
     return { enviado: false, motivo: "versão já enviada" };
   }
 
-  const urls = sitemap().map((p) => p.url);
+  const urls = (await sitemap()).map((p) => p.url);
   const host = new URL(site.url).host;
   const r = await fetch("https://api.indexnow.org/indexnow", {
     method: "POST",
