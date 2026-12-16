@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { assinarSite, iguaisSeguro } from "./cifra";
 import type { Reserva } from "./calculos";
 import { garantirTabelas, sql, temBaseDados } from "./db";
-import type { DadosCheckin, HospedeCheckin } from "@/app/components/estadia/comum";
+import { hospedeVazio, type DadosCheckin, type HospedeCheckin, type RascunhoCheckin } from "@/app/components/estadia/comum";
 
 // Página da estadia: cada reserva tem um link secreto (/estadia/<código>) para o hóspede,
 // com a chegada, o código do cofre (só no dia da chegada) e o check-in online.
@@ -77,6 +77,7 @@ export type Checkin = {
   hospedes: HospedeCheckin[];
   siba_comunicado_em: string | null;
   atualizado_em: string | null;
+  assinatura: string | null;
 };
 
 export async function obterCheckin(reservaId: number): Promise<Checkin | null> {
@@ -88,10 +89,11 @@ export async function obterCheckin(reservaId: number): Promise<Checkin | null> {
 /** Grava o check-in (só uma vez por reserva; para corrigir, o hóspede usa o mesmo link e guarda). */
 export async function gravarCheckin(reservaId: number, d: DadosCheckin): Promise<boolean> {
   await garantirTabelas();
-  const linhas = await sql()`insert into checkins (reserva_id, hora_chegada, telefone, email, notas, lingua, hospedes)
+  const linhas = await sql()`insert into checkins (reserva_id, hora_chegada, telefone, email, notas, lingua, hospedes, assinatura)
     values (${reservaId}, ${d.horaChegada}, ${d.telefone}, ${d.email || null}, ${d.notas || null}, ${d.lingua || null},
-      ${sql().json(d.hospedes as never)})
+      ${sql().json(d.hospedes as never)}, ${d.assinatura || null})
     on conflict (reserva_id) do nothing returning id`;
+  if (linhas.length > 0) await apagarRascunho(reservaId);
   return linhas.length > 0;
 }
 
@@ -100,7 +102,8 @@ export async function atualizarCheckin(reservaId: number, d: DadosCheckin): Prom
   await garantirTabelas();
   const linhas = await sql()`update checkins set hora_chegada = ${d.horaChegada}, telefone = ${d.telefone},
       email = ${d.email || null}, notas = ${d.notas || null}, lingua = ${d.lingua || null},
-      hospedes = ${sql().json(d.hospedes as never)}, atualizado_em = now()
+      hospedes = ${sql().json(d.hospedes as never)}, atualizado_em = now(),
+      assinatura = coalesce(${d.assinatura || null}, assinatura)
     where reserva_id = ${reservaId} returning id`;
   return linhas.length > 0;
 }
@@ -109,6 +112,40 @@ export async function atualizarCheckin(reservaId: number, d: DadosCheckin): Prom
 export async function apagarCheckin(reservaId: number) {
   await garantirTabelas();
   await sql()`delete from checkins where reserva_id = ${reservaId}`;
+  await apagarRascunho(reservaId);
+}
+
+/** Check-in a meio (gravado por um hóspede para os outros completarem no mesmo link). */
+export async function obterRascunho(reservaId: number): Promise<RascunhoCheckin | null> {
+  await garantirTabelas();
+  const [c] = await sql()`select dados from checkins_rascunho where reserva_id = ${reservaId}`;
+  return (c?.dados as RascunhoCheckin) ?? null;
+}
+
+/**
+ * Grava o rascunho. Um hóspede que chegue em branco não apaga o que outro já tinha gravado
+ * na mesma posição (dois hóspedes podem estar a preencher ao mesmo tempo, cada um o seu).
+ */
+export async function gravarRascunho(reservaId: number, d: RascunhoCheckin) {
+  await garantirTabelas();
+  const antes = await obterRascunho(reservaId);
+  const hospedes = d.hospedes.map((h, i) => (hospedeVazio(h) && antes?.hospedes?.[i] ? antes.hospedes[i] : h));
+  const dados = {
+    ...d,
+    horaChegada: d.horaChegada || antes?.horaChegada || "",
+    telefone: d.telefone || antes?.telefone || "",
+    email: d.email || antes?.email || "",
+    notas: d.notas || antes?.notas || "",
+    hospedes,
+  };
+  await sql()`insert into checkins_rascunho (reserva_id, dados, atualizado_em)
+    values (${reservaId}, ${sql().json(dados as never)}, now())
+    on conflict (reserva_id) do update set dados = excluded.dados, atualizado_em = now()`;
+}
+
+export async function apagarRascunho(reservaId: number) {
+  await garantirTabelas();
+  await sql()`delete from checkins_rascunho where reserva_id = ${reservaId}`;
 }
 
 export async function marcarSiba(reservaId: number, feito: boolean) {

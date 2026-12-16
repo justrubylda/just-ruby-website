@@ -407,6 +407,15 @@ create table if not exists checkins (
 );
 -- O hóspede pode rever e corrigir o check-in no mesmo link (data da última alteração).
 alter table checkins add column if not exists atualizado_em timestamptz;
+-- Assinatura do responsável no fim do check-in (imagem PNG, data URL).
+alter table checkins add column if not exists assinatura text;
+-- Check-in a meio: gravado por um hóspede para os outros da mesma reserva completarem no
+-- mesmo link. Apaga-se quando o check-in é concluído (ou apagado na gestão).
+create table if not exists checkins_rascunho (
+  reserva_id integer primary key,
+  dados jsonb not null default '{}',
+  atualizado_em timestamptz not null default now()
+);
 
 -- Visitas ao site público, contadas de forma anónima: sem cookies e sem guardar o IP.
 -- visitante = resumo (hash) diário que muda todos os dias e não identifica ninguém.

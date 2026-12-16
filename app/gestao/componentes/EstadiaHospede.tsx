@@ -1,7 +1,8 @@
 import { apagarCheckinAcao, marcarSibaAcao } from "../acoes-estadia";
 import type { Reserva } from "../lib/calculos";
 import { slugDoAl } from "../lib/calendario";
-import { CODIGO_AIRBNB, hojeLisboa, obterCheckin, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
+import { faltasHospede } from "@/app/components/estadia/comum";
+import { CODIGO_AIRBNB, hojeLisboa, obterCheckin, obterRascunho, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
 import { site } from "@/app/site";
 import Copiar from "./Copiar";
 
@@ -187,6 +188,7 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
   if (!token) return null;
   const link = linkEstadia(token);
   const c = await obterCheckin(r.id);
+  const rascunho = c ? null : await obterRascunho(r.id);
   const msg = mensagensEstadia(r, link);
   const voltar = `/gestao/reservas/${r.id}`;
   return (
@@ -221,6 +223,13 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
             </p>
             {c.notas && <p className="rounded-md bg-pedra/60 p-2 text-sm">“{c.notas}”</p>}
             <TabelaHospedes c={c} />
+            {c.assinatura && (
+              <div>
+                <p className="text-xs text-cinza">Assinatura do responsável</p>
+                {/* eslint-disable-next-line @next/next/no-img-element -- imagem guardada na base de dados (data URL) */}
+                <img src={c.assinatura} alt="Assinatura do responsável" className="mt-1 h-16 w-auto rounded border border-black/10 bg-white" />
+              </div>
+            )}
             <EstadoSiba r={r} c={c} voltar={voltar} />
             <form action={apagarCheckinAcao}>
               <input type="hidden" name="reserva" value={r.id} />
@@ -229,7 +238,12 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
             </form>
           </div>
         ) : (
-          <p className="mt-2 text-sm text-cinza">Ainda não foi feito.</p>
+          <p className="mt-2 text-sm text-cinza">
+            Ainda não foi feito.
+            {rascunho?.hospedes?.length
+              ? ` Em curso: ${rascunho.hospedes.filter((h) => !faltasHospede(h).length).length} de ${rascunho.hospedes.length} hóspedes com os dados completos (os outros completam no mesmo link).`
+              : ""}
+          </p>
         )}
       </div>
 

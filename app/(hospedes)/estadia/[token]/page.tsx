@@ -11,7 +11,7 @@ import { LinguaProvider, SeletorLingua } from "@/app/components/guia/Lingua";
 import T, { l } from "@/app/components/guia/T";
 import { anfitrioes, getGuia, type L } from "@/app/guias";
 import { slugDoAl, wifiDaCasa } from "@/app/gestao/lib/calendario";
-import { CODIGO_AIRBNB, COOKIE_COFRE, cofreDaCasa, cofrePeloAnfitriao, cofreLiberado, hojeLisboa, obterCheckin, reservaDoToken } from "@/app/gestao/lib/estadia";
+import { CODIGO_AIRBNB, COOKIE_COFRE, cofreDaCasa, cofrePeloAnfitriao, cofreLiberado, hojeLisboa, obterCheckin, obterRascunho, reservaDoToken } from "@/app/gestao/lib/estadia";
 import { acessoBloqueado, registarFalhaAcesso } from "@/app/gestao/lib/limite-acesso";
 import { getCasa, site } from "@/app/site";
 
@@ -59,11 +59,20 @@ const S = {
     "La loi nous oblige à enregistrer chaque voyageur. Remplissez les informations de chaque personne avant d’arriver : cela prend environ 3 minutes. Le code de la boîte à clés vous sera envoyé le jour de l’arrivée, après l’enregistrement et le reste du paiement.",
   ),
   feito: l("Check-in concluído. Obrigado!", "Check-in complete. Thank you!", "Check-in completado. ¡Gracias!", "Enregistrement terminé. Merci !"),
+  concluido: l("Concluído", "Done", "Completado", "Terminé"),
+  feitoObrigado: l(
+    "Obrigado por fazer o check-in online. Está tudo pronto para a vossa chegada.",
+    "Thank you for completing the online check-in. Everything is ready for your arrival.",
+    "Gracias por hacer el check-in online. Todo está listo para su llegada.",
+    "Merci d’avoir fait l’enregistrement en ligne. Tout est prêt pour votre arrivée.",
+  ),
+  duvidas: l("Alguma dúvida? Fale connosco:", "Any questions? Get in touch:", "¿Alguna duda? Hable con nosotros:", "Une question ? Contactez-nous :"),
+  rever: l("Rever ou corrigir os dados", "Review or correct the details", "Revisar o corregir los datos", "Revoir ou corriger les informations"),
   feitoTexto: l(
-    "Recebemos os dados de todos os hóspedes. Pode revê-los abaixo e, se precisar de corrigir alguma coisa, altere e carregue em Guardar.",
-    "We have received everyone’s details. You can review them below: if anything needs correcting, change it and press Save.",
-    "Hemos recibido los datos de todos los huéspedes. Puede revisarlos abajo: si necesita corregir algo, cámbielo y pulse Guardar.",
-    "Nous avons bien reçu les informations de tous les voyageurs. Vous pouvez les revoir ci-dessous : pour corriger quoi que ce soit, modifiez et appuyez sur Enregistrer.",
+    "Se precisar de corrigir alguma coisa, altere e carregue em Guardar (no passo Assinar).",
+    "If anything needs correcting, change it and press Save (in the Sign step).",
+    "Si necesita corregir algo, cámbielo y pulse Guardar (en el paso Firmar).",
+    "Pour corriger quoi que ce soit, modifiez et appuyez sur Enregistrer (à l’étape Signer).",
   ),
   chegada: l("Chegada", "Arrival", "Llegada", "Arrivée"),
   mapa: l("Abrir no Google Maps", "Open in Google Maps", "Abrir en Google Maps", "Ouvrir dans Google Maps"),
@@ -171,7 +180,7 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
   if (!r || !r.checkin || !r.checkout || !guia || !casa) notFound();
 
   const peloAnfitriao = cofrePeloAnfitriao(r);
-  const [checkin, wifi, cofreGuardado] = await Promise.all([obterCheckin(r.id), wifiDaCasa(guia.slug), cofreDaCasa(r.al!)]);
+  const [checkin, wifi, cofreGuardado, rascunho] = await Promise.all([obterCheckin(r.id), wifiDaCasa(guia.slug), cofreDaCasa(r.al!), obterRascunho(r.id)]);
   // Reserva direta: o código nunca sai do servidor; o Bruno envia-o depois do resto do pagamento.
   const cofre = peloAnfitriao ? "" : cofreGuardado;
   const hoje = hojeLisboa();
@@ -267,29 +276,56 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
               <H2 id="checkin" t={S.checkin} />
               {checkin ? (
                 <>
-                  <div className="mt-6 border-l-4 border-[#1f7a4a] bg-[#e8f3ec] p-5">
-                    <p className="text-xl font-semibold text-[#1f5f3b]">
+                  <div className="mt-6 rounded-sm border border-[#1f7a4a]/30 bg-[#e8f3ec] px-5 py-8 text-center">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1f5f3b]">
+                      <T t={S.concluido} />
+                    </p>
+                    <p className="mt-2 font-display text-4xl text-[#1f5f3b]">
                       ✓ <T t={S.feito} />
                     </p>
-                    <p className="mt-1">
+                    <p className="mx-auto mt-3 max-w-md">
+                      <T t={S.feitoObrigado} />
+                    </p>
+                    <p className="mt-6 text-sm text-cinza">
+                      <T t={S.duvidas} />
+                    </p>
+                    <div className="mt-3 flex flex-wrap justify-center gap-3">
+                      <a href={`https://wa.me/${anfitrioes.telefone}`} target="_blank" rel="noopener noreferrer" className="rounded-sm bg-[#1f7a4a] px-5 py-3 font-semibold text-white hover:bg-[#186139]">
+                        WhatsApp
+                      </a>
+                      <a href={`tel:+${anfitrioes.telefone}`} className="rounded-sm border border-xisto/30 bg-white px-5 py-3 font-semibold tabular-nums hover:border-xisto">
+                        {anfitrioes.telefoneVisivel}
+                      </a>
+                      <a href={guia.mapa} target="_blank" rel="noopener noreferrer" className="rounded-sm border border-xisto/30 bg-white px-5 py-3 font-semibold hover:border-xisto">
+                        <T t={S.mapa} />
+                      </a>
+                    </div>
+                  </div>
+                  <details className="group mt-6 rounded-sm border border-xisto/15 bg-white">
+                    <summary className="cursor-pointer list-none p-4 font-semibold marker:hidden">
+                      <span className="mr-2 inline-block transition-transform group-open:rotate-90">›</span>
+                      <T t={S.rever} />
+                    </summary>
+                    <p className="px-4 text-sm text-cinza">
                       <T t={S.feitoTexto} />
                     </p>
-                  </div>
-                  <div className="mt-6">
-                    <CheckinEstadia
-                      token={token}
-                      hospedesIniciais={r.hospedes ?? 2}
-                      maxHospedes={guia.hospedesMax}
-                      horaSugerida={horaSugerida}
-                      guardado={{
-                        horaChegada: checkin.hora_chegada ?? horaSugerida,
-                        telefone: checkin.telefone ?? "",
-                        email: checkin.email ?? "",
-                        notas: checkin.notas ?? "",
-                        hospedes: paraNavegador(checkin.hospedes ?? []),
-                      }}
-                    />
-                  </div>
+                    <div className="p-4 pt-6">
+                      <CheckinEstadia
+                        token={token}
+                        hospedesIniciais={r.hospedes ?? 2}
+                        maxHospedes={guia.hospedesMax}
+                        horaSugerida={horaSugerida}
+                        temAssinatura={!!checkin.assinatura}
+                        guardado={{
+                          horaChegada: checkin.hora_chegada ?? horaSugerida,
+                          telefone: checkin.telefone ?? "",
+                          email: checkin.email ?? "",
+                          notas: checkin.notas ?? "",
+                          hospedes: paraNavegador(checkin.hospedes ?? []),
+                        }}
+                      />
+                    </div>
+                  </details>
                 </>
               ) : (
                 <>
@@ -297,7 +333,23 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
                     <T t={peloAnfitriao ? S.checkinTextoDireta : S.checkinTexto} />
                   </p>
                   <div className="mt-6">
-                    <CheckinEstadia token={token} hospedesIniciais={r.hospedes ?? 2} maxHospedes={guia.hospedesMax} horaSugerida={horaSugerida} />
+                    <CheckinEstadia
+                      token={token}
+                      hospedesIniciais={r.hospedes ?? 2}
+                      maxHospedes={guia.hospedesMax}
+                      horaSugerida={horaSugerida}
+                      rascunho={
+                        rascunho
+                          ? {
+                              horaChegada: rascunho.horaChegada,
+                              telefone: rascunho.telefone,
+                              email: rascunho.email,
+                              notas: rascunho.notas,
+                              hospedes: paraNavegador(rascunho.hospedes ?? []),
+                            }
+                          : null
+                      }
+                    />
                   </div>
                 </>
               )}
