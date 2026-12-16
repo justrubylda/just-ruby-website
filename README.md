@@ -22,6 +22,7 @@ O site tem as mesmas páginas em inglês (`/en`), espanhol (`/es`) e francês (`
 O seletor de língua no cabeçalho leva à mesma página na língua escolhida, e o Google recebe a indicação de que as versões são a mesma página (hreflang).
 
 - Textos das casas: blocos `en`, `es` e `fr` de cada casa em `app/site.ts`; fotos: campos `en`, `es` e `fr` de cada foto.
+- Casas só por link (ex.: Torras, `/alojamentos/torras`): lista `casasOmitidas` em `app/site.ts`. Não aparecem nos menus, listas, página inicial nem sitemap, e a página tem `noindex`. As fotos gerem-se em /gestao/fotos como as outras.
 - Textos das páginas: no topo de cada ficheiro em `app/components/paginas/` (partes `pt`, `en`, `es` e `fr`).
 - Menu, endereços das páginas, rodapé, formulário e calendário: `app/i18n.ts`.
 - Página "O que fazer na zona" (`/zona`): `app/zona.ts`.

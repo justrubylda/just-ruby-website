@@ -11,7 +11,7 @@ import { alternativas, rota, rotaCasa, ui, type Lingua, type Pagina } from "@/ap
 import { comFotosEscolhidas } from "@/app/lib/fotos";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { ocupacaoDe, temCalendario } from "@/app/lib/disponibilidade";
-import { casaEm, casas, getCasa, site } from "@/app/site";
+import { casaEm, casas, getCasa, site, todasAsCasas } from "@/app/site";
 import { zonas } from "@/app/zona";
 
 const TEXTOS = {
@@ -169,7 +169,7 @@ const TEXTOS = {
   },
 };
 
-export const slugsCasas = () => casas.map((c) => ({ slug: c.slug }));
+export const slugsCasas = () => todasAsCasas.map((c) => ({ slug: c.slug }));
 
 export async function metadadosCasa(l: Lingua, slug: string, parent: ResolvingMetadata): Promise<Metadata> {
   const original = getCasa(slug);
@@ -184,6 +184,8 @@ export async function metadadosCasa(l: Lingua, slug: string, parent: ResolvingMe
     title: casa.pesquisa?.titulo ?? t.titulo(casa.nome, casa.tipo, casa.cidade),
     description: descricao,
     alternates: alternativas(l, "alojamentos", casa.slug),
+    // Casa só por link: o Google não a mostra nem segue as ligações.
+    ...(original.omitida ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
       type: "website",
       locale: t.locale,
@@ -270,7 +272,7 @@ export default async function Casa({ l, slug }: { l: Lingua; slug: string }) {
 
   return (
     <>
-      <JsonLd data={dadosGoogle} />
+      {!original.omitida && <JsonLd data={dadosGoogle} />}
 
       {/* Abertura com a foto de capa */}
       <section className="relative bg-preto text-white">
@@ -370,6 +372,7 @@ export default async function Casa({ l, slug }: { l: Lingua; slug: string }) {
             </div>
           </section>
 
+          {(original.mapa || casa.perto.length > 0 || zona) && (
           <section>
             <h2 className="text-3xl md:text-4xl">{t.naZona}</h2>
             {original.mapa && (
@@ -412,6 +415,7 @@ export default async function Casa({ l, slug }: { l: Lingua; slug: string }) {
               </div>
             )}
           </section>
+          )}
 
           <section>
             <h2 className="text-3xl md:text-4xl">{t.comoReservar}</h2>

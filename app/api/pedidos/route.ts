@@ -1,4 +1,4 @@
-import { casas } from "@/app/site";
+import { todasAsCasas } from "@/app/site";
 import { MAX_ADULTOS, MAX_CRIANCAS } from "@/app/lib/lotacao";
 import { garantirTabelas, sql, temBaseDados } from "@/app/gestao/lib/db";
 import { acessoBloqueado, registarFalhaAcesso } from "@/app/gestao/lib/limite-acesso";
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   // No máximo 8 pedidos em 15 minutos por visitante (só um hash, nunca o IP), contra robôs.
   if (await acessoBloqueado("pedidos")) return new Response(null, { status: 429 });
   await registarFalhaAcesso("pedidos");
-  const casa = casas.find((c) => c.slug === d.casa)?.slug;
+  const casa = todasAsCasas.find((c) => c.slug === d.casa)?.slug;
   if (!casa || !dataOk(d.chegada) || !dataOk(d.partida) || String(d.partida) <= String(d.chegada))
     return new Response(null, { status: 400 });
   const adultos = Math.min(MAX_ADULTOS, Math.max(1, Math.round(Number(d.hospedes) || 1)));

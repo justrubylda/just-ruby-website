@@ -74,6 +74,7 @@ export type Casa = {
   mapa?: string; // link do Google Maps para a localização (sem morada escrita)
   perto: { nome: string; nota: string }[];
   pesquisa?: Pesquisa; // título e descrição para o Google (opcional)
+  omitida?: boolean; // página só por link: fora dos menus, listas, sitemap e Google
 
   // Fotos: coloque os ficheiros em /public/fotos/ e escreva aqui o caminho.
   // "alt" descreve a foto em português; "en", "es" e "fr" em inglês, espanhol e francês.
@@ -472,7 +473,107 @@ export const casas: Casa[] = [
   },
 ];
 
-export const getCasa = (slug: string) => casas.find((c) => c.slug === slug);
+// Casas com página própria só por link direto (o Bruno envia o link). Não aparecem nos menus,
+// na lista de alojamentos, na página inicial, no formulário geral nem no sitemap, e a página
+// pede ao Google para não a indexar. Textos simples: acrescentar quartos, lotação e preços
+// só quando o Bruno os der.
+export const casasOmitidas: Casa[] = [
+  {
+    slug: "torras",
+    nome: "Torras",
+    doNome: "do Torras",
+    cidade: "Santarém",
+    local: "Torras, Santarém",
+    freguesia: "Santarém",
+    tipo: "Casa",
+    frase: "Uma casa ampla e tranquila em Torras, Santarém.",
+    descricao: [
+      "Casa com sala de estar ampla, sala de jantar com mesa grande, cozinha equipada e quartos preparados com roupa de cama e toalhas.",
+      "Para mais informações ou para saber a disponibilidade, envie-nos um pedido.",
+    ],
+    destaques: ["Sala de estar ampla", "Sala de jantar com mesa grande", "Cozinha equipada", "Ar condicionado"],
+    capacidade: "",
+    piscina: false,
+    quartos: 0,
+    checkOut: "",
+    comodidades: ["Cozinha equipada", "Máquina de lavar roupa", "Ar condicionado", "Televisão", "Roupa de cama e toalhas"],
+    verLabel: "Ver a casa",
+    perto: [],
+    omitida: true,
+    fotos: [
+      { src: "/fotos/torras-sala.jpg", alt: "Sala de estar ampla com sofá e televisão", en: "Spacious living room with sofa and TV", es: "Amplio salón con sofá y televisión", fr: "Grand salon avec canapé et télévision" },
+      { src: "/fotos/torras-sala-sofa.jpg", alt: "Sofá de canto na sala de estar", en: "Corner sofa in the living room", es: "Sofá rinconera en el salón", fr: "Canapé d'angle dans le salon" },
+      { src: "/fotos/torras-sala-entrada.jpg", alt: "Canto de leitura junto à janela da sala", en: "Reading corner by the living room window", es: "Rincón de lectura junto a la ventana del salón", fr: "Coin lecture près de la fenêtre du salon" },
+      { src: "/fotos/torras-sala-vista.jpg", alt: "Vista geral da sala, com zona de estar e de leitura", en: "Overview of the living room", es: "Vista general del salón", fr: "Vue d'ensemble du salon" },
+      { src: "/fotos/torras-sala-jantar.jpg", alt: "Sala de jantar com mesa comprida", en: "Dining room with a long table", es: "Comedor con mesa larga", fr: "Salle à manger avec grande table" },
+      { src: "/fotos/torras-sala-jantar-mesa.jpg", alt: "Mesa de jantar de madeira e aparador", en: "Wooden dining table and sideboard", es: "Mesa de comedor de madera y aparador", fr: "Table en bois et buffet" },
+      { src: "/fotos/torras-aparador.jpg", alt: "Sala de jantar com aparador e espelho", en: "Dining room with sideboard and mirror", es: "Comedor con aparador y espejo", fr: "Salle à manger avec buffet et miroir" },
+      { src: "/fotos/torras-cozinha.jpg", alt: "Cozinha com forno e máquina de café", en: "Kitchen with oven and coffee machine", es: "Cocina con horno y cafetera", fr: "Cuisine avec four et machine à café" },
+      { src: "/fotos/torras-cozinha-frigorifico.jpg", alt: "Cozinha com frigorífico e máquina de lavar roupa", en: "Kitchen with fridge and washing machine", es: "Cocina con frigorífico y lavadora", fr: "Cuisine avec réfrigérateur et lave-linge" },
+      { src: "/fotos/torras-quarto-casal.jpg", alt: "Quarto de casal com televisão", en: "Double bedroom with TV", es: "Dormitorio doble con televisión", fr: "Chambre double avec télévision" },
+      { src: "/fotos/torras-quarto-casal-2.jpg", alt: "Quarto de casal com teto de madeira", en: "Double bedroom with wooden ceiling", es: "Dormitorio doble con techo de madera", fr: "Chambre double avec plafond en bois" },
+      { src: "/fotos/torras-quarto-sofa-cama.jpg", alt: "Quarto com sofá-cama e ar condicionado", en: "Bedroom with sofa bed and air conditioning", es: "Dormitorio con sofá cama y aire acondicionado", fr: "Chambre avec canapé-lit et climatisation" },
+      { src: "/fotos/torras-quarto-cama-dupla.jpg", alt: "Quarto com cama e cama extra por baixo", en: "Bedroom with a trundle bed", es: "Dormitorio con cama nido", fr: "Chambre avec lit gigogne" },
+      { src: "/fotos/torras-casa-de-banho.jpg", alt: "Casa de banho com lavatório", en: "Bathroom with washbasin", es: "Baño con lavabo", fr: "Salle de bain avec lavabo" },
+      { src: "/fotos/torras-duche.jpg", alt: "Base de duche com resguardo", en: "Shower cubicle", es: "Plato de ducha con mampara", fr: "Cabine de douche" },
+      { src: "/fotos/torras-duche-2.jpg", alt: "Casa de banho com duche", en: "Bathroom with shower", es: "Baño con ducha", fr: "Salle de bain avec douche" },
+    ],
+    rnal: "",
+    airbnb: "",
+    booking: "",
+    avaliacao: null,
+    en: {
+      doNome: "Torras",
+      local: "Torras, Santarém",
+      tipo: "House",
+      frase: "A spacious, quiet house in Torras, Santarém.",
+      descricao: [
+        "A house with a spacious living room, a dining room with a large table, an equipped kitchen and bedrooms made up with bed linen and towels.",
+        "For more information or to check availability, send us a request.",
+      ],
+      destaques: ["Spacious living room", "Dining room with a large table", "Equipped kitchen", "Air conditioning"],
+      comodidades: ["Equipped kitchen", "Washing machine", "Air conditioning", "TV", "Bed linen and towels"],
+      capacidade: "",
+      verLabel: "See the house",
+      perto: [],
+    },
+    es: {
+      doNome: "de Torras",
+      local: "Torras, Santarém",
+      tipo: "Casa",
+      frase: "Una casa amplia y tranquila en Torras, Santarém.",
+      descricao: [
+        "Casa con amplio salón, comedor con mesa grande, cocina equipada y dormitorios preparados con ropa de cama y toallas.",
+        "Para más información o para consultar la disponibilidad, envíenos una solicitud.",
+      ],
+      destaques: ["Amplio salón", "Comedor con mesa grande", "Cocina equipada", "Aire acondicionado"],
+      comodidades: ["Cocina equipada", "Lavadora", "Aire acondicionado", "Televisión", "Ropa de cama y toallas"],
+      capacidade: "",
+      verLabel: "Ver la casa",
+      perto: [],
+    },
+    fr: {
+      doNome: "de Torras",
+      local: "Torras, Santarém",
+      tipo: "Maison",
+      frase: "Une maison spacieuse et calme à Torras, Santarém.",
+      descricao: [
+        "Maison avec grand salon, salle à manger avec grande table, cuisine équipée et chambres préparées avec draps et serviettes.",
+        "Pour plus d'informations ou pour connaître les disponibilités, envoyez-nous une demande.",
+      ],
+      destaques: ["Grand salon", "Salle à manger avec grande table", "Cuisine équipée", "Climatisation"],
+      comodidades: ["Cuisine équipée", "Lave-linge", "Climatisation", "Télévision", "Draps et serviettes"],
+      capacidade: "",
+      verLabel: "Voir la maison",
+      perto: [],
+    },
+  },
+];
+
+/** Todas as casas, incluindo as que só se abrem por link (para a página da casa e a gestão). */
+export const todasAsCasas: Casa[] = [...casas, ...casasOmitidas];
+
+export const getCasa = (slug: string) => todasAsCasas.find((c) => c.slug === slug);
 
 // A casa com os textos na língua pedida (as fotos ficam com o "alt" dessa língua).
 export function casaEm(casa: Casa, l: "pt" | "en" | "es" | "fr"): Casa {

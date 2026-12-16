@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { casas } from "@/app/site";
+import { todasAsCasas as casas } from "@/app/site";
 import { mudarPedido } from "../acoes";
 import { exigirSessao } from "../lib/acesso";
 import { dataPT } from "../lib/calculos";

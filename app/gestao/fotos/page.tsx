@@ -2,7 +2,7 @@ import { exigirSessao } from "../lib/acesso";
 import { temBaseDados } from "../lib/db";
 import { SemBaseDados, Titulo } from "../componentes/ui";
 import { importarFotosFixas, listarFotosGestao } from "@/app/lib/fotos";
-import { casas } from "@/app/site";
+import { todasAsCasas as casas } from "@/app/site";
 import FotosCasaGestao from "./FotosCasaGestao";
 
 export const dynamic = "force-dynamic";

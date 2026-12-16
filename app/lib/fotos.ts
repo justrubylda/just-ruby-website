@@ -1,6 +1,6 @@
 import "server-only";
 import { garantirTabelas, sql, temBaseDados } from "@/app/gestao/lib/db";
-import { casas, type Casa, type Foto } from "@/app/site";
+import { todasAsCasas as casas, type Casa, type Foto } from "@/app/site";
 
 // Fotos públicas das casas. Quando o Bruno escolhe as fotos em /gestao/fotos, ficam na tabela
 // fotos_casa (ordem, visível, cartão da página inicial). Sem nada gravado para uma casa (ou sem
