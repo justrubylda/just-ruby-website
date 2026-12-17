@@ -152,6 +152,15 @@ neste calendário (as plataformas já as trocam entre si).
 
 As páginas públicas das casas juntam Airbnb + Booking + estes bloqueios.
 
+### Agenda do Outlook (secção "Agenda do Outlook" em /gestao/calendario)
+
+`/api/agenda?t=<código>` (`app/api/agenda/route.ts`, `app/gestao/lib/agenda.ts`) publica num só
+iCal, para todas as casas, cada estadia (dia inteiro) e cada limpeza (dia da saída, da hora de
+saída da casa, ou 11:00, até às 16:00, com aviso de entrada no mesmo dia). Só leva o primeiro nome,
+o n.º de hóspedes e a plataforma. Código próprio (chave `agenda_codigo`, cifrada), diferente do dos
+calendários do Airbnb/Booking; o botão "Trocar o link" cria outro e invalida o antigo. O Outlook
+subscreve-o em Calendário → Adicionar calendário → Subscrever a partir da Web.
+
 ### Sincronização nos dois sentidos (secção "Sincronização" em /gestao/calendario)
 
 - **Apps → site:** o site lê os links iCal das variáveis `ICAL_<CASA>` da Vercel (Airbnb e
