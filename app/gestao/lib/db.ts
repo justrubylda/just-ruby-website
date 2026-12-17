@@ -160,6 +160,8 @@ create table if not exists precos_periodos (
 );
 
 alter table pedidos add column if not exists preco numeric(10,2);
+alter table pedidos add column if not exists email text;
+alter table pedidos add column if not exists telefone text;
 alter table alojamentos add column if not exists wifi_rede text not null default '';
 alter table alojamentos add column if not exists wifi_senha text not null default '';
 

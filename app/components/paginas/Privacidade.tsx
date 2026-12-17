@@ -10,7 +10,7 @@ const TEXTOS = {
     quemTexto: `${site.empresa}, NIF ${site.nif}, com sede em ${site.sede}. Para qualquer questão sobre os seus dados, escreva para`,
     que: "Que dados recebemos",
     queTexto:
-      "O formulário de pedido de disponibilidade prepara uma mensagem no seu email ou WhatsApp e regista no nosso sistema de reservas o alojamento, as datas, o número de pessoas e, se os escrever, o nome e a mensagem, para não perdermos nenhum pedido. Pelo email ou WhatsApp só recebemos o que decidir enviar-nos.",
+      "O formulário de pedido de disponibilidade envia-nos o pedido diretamente (para o nosso email) ou prepara uma mensagem no seu email ou WhatsApp, e regista no nosso sistema de reservas o alojamento, as datas, o número de pessoas e, se os escrever, o nome, o email, o telefone e a mensagem, para não perdermos nenhum pedido. Pelo seu email ou WhatsApp só recebemos o que decidir enviar-nos.",
     para: "Para que os usamos",
     paraTexto:
       "Para responder ao seu pedido e, se reservar, para gerir a estadia e cumprir as obrigações legais do alojamento local, como a comunicação de hóspedes às autoridades e a faturação. Não vendemos nem partilhamos os seus dados para publicidade.",
@@ -26,7 +26,7 @@ const TEXTOS = {
     quemTexto: `${site.empresa}, tax number (NIF) ${site.nif}, registered office in ${site.sede}, Portugal. For any question about your data, write to`,
     que: "What data we receive",
     queTexto:
-      "The availability request form prepares a message in your email or WhatsApp and records in our booking system the house, the dates, the number of guests and, if you write them, your name and message, so that no request gets lost. By email or WhatsApp we only receive what you decide to send us.",
+      "The availability request form sends us your request directly (to our email) or prepares a message in your email or WhatsApp, and records in our booking system the house, the dates, the number of guests and, if you write them, your name, email, phone and message, so that no request gets lost. By email or WhatsApp we only receive what you decide to send us.",
     para: "What we use it for",
     paraTexto:
       "To answer your request and, if you book, to manage your stay and meet the legal obligations of local accommodation in Portugal, such as registering guests with the authorities and invoicing. We do not sell or share your data for advertising.",
@@ -42,7 +42,7 @@ const TEXTOS = {
     quemTexto: `${site.empresa}, NIF ${site.nif}, con sede en ${site.sede}, Portugal. Para cualquier cuestión sobre sus datos, escriba a`,
     que: "Qué datos recibimos",
     queTexto:
-      "El formulario de solicitud de disponibilidad prepara un mensaje en su email o WhatsApp y registra en nuestro sistema de reservas el alojamiento, las fechas, el número de personas y, si los escribe, su nombre y su mensaje, para no perder ninguna solicitud. Por email o WhatsApp solo recibimos lo que usted decida enviarnos.",
+      "El formulario de solicitud de disponibilidad nos envía la solicitud directamente (a nuestro email) o prepara un mensaje en su email o WhatsApp, y registra en nuestro sistema de reservas el alojamiento, las fechas, el número de personas y, si los escribe, su nombre, email, teléfono y mensaje, para no perder ninguna solicitud. Por email o WhatsApp solo recibimos lo que usted decida enviarnos.",
     para: "Para qué los usamos",
     paraTexto:
       "Para responder a su solicitud y, si reserva, para gestionar la estancia y cumplir las obligaciones legales del alojamiento local en Portugal, como la comunicación de huéspedes a las autoridades y la facturación. No vendemos ni compartimos sus datos con fines publicitarios.",
@@ -58,7 +58,7 @@ const TEXTOS = {
     quemTexto: `${site.empresa}, numéro fiscal (NIF) ${site.nif}, siège à ${site.sede}, Portugal. Pour toute question concernant vos données, écrivez à`,
     que: "Quelles données recevons-nous",
     queTexto:
-      "Le formulaire de demande de disponibilités prépare un message dans votre messagerie ou WhatsApp et enregistre dans notre système de réservation l'hébergement, les dates, le nombre de personnes et, si vous les indiquez, votre nom et votre message, afin qu'aucune demande ne se perde. Par e-mail ou WhatsApp, nous recevons uniquement ce que vous choisissez de nous envoyer.",
+      "Le formulaire de demande de disponibilités nous envoie la demande directement (à notre adresse e-mail) ou prépare un message dans votre messagerie ou WhatsApp, et enregistre dans notre système de réservation l'hébergement, les dates, le nombre de personnes et, si vous les indiquez, votre nom, e-mail, téléphone et message, afin qu'aucune demande ne se perde. Par e-mail ou WhatsApp, nous recevons uniquement ce que vous choisissez de nous envoyer.",
     para: "À quoi servent-elles",
     paraTexto:
       "À répondre à votre demande et, si vous réservez, à gérer votre séjour et à respecter les obligations légales de l'hébergement local au Portugal, comme la déclaration des voyageurs aux autorités et la facturation. Nous ne vendons ni ne partageons vos données à des fins publicitaires.",

@@ -1,18 +1,23 @@
-import { todasAsCasas } from "@/app/site";
+import { site, todasAsCasas } from "@/app/site";
 import { MAX_ADULTOS, MAX_CRIANCAS } from "@/app/lib/lotacao";
 import { garantirTabelas, sql, temBaseDados } from "@/app/gestao/lib/db";
 import { acessoBloqueado, registarFalhaAcesso } from "@/app/gestao/lib/limite-acesso";
 import { tabelasPrecos } from "@/app/gestao/lib/precos";
 import { orcamento } from "@/app/lib/orcamento";
+import { enviarPedidoParaOutlook } from "@/app/gestao/lib/emailsReservas";
 
 // Guarda os pedidos de disponibilidade feitos no formulário do site, para aparecerem
-// na área de gestão. O formulário continua a abrir o email/WhatsApp como antes.
+// na área de gestão. Botão "Enviar pedido" (via "site", 17/12/2026): o próprio site faz chegar o
+// pedido ao Outlook (just_ruby@outlook.pt), com o email do hóspede para responder. Os outros
+// botões continuam a abrir o email (Outlook primeiro) ou o WhatsApp do hóspede.
 
 const dataOk = (s: unknown) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const corta = (s: unknown, n: number) => (typeof s === "string" ? s.trim().slice(0, n) : "");
+const emailOk = (s: string) => /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/.test(s) && s.length <= 200;
+const VIAS: Record<string, string> = { whatsapp: "WhatsApp", email: "email", site: "site" };
+const dataPT = (iso: string) => iso.split("-").reverse().join("/");
 
 export async function POST(request: Request) {
-  if (!temBaseDados()) return new Response(null, { status: 204 });
   let d: Record<string, unknown>;
   try {
     const t = await request.text();
@@ -21,7 +26,11 @@ export async function POST(request: Request) {
   } catch {
     return new Response(null, { status: 400 });
   }
-  if (d.site) return new Response(null, { status: 204 }); // campo escondido preenchido = robô
+  const direto = d.via === "site";
+  // campo escondido preenchido = robô (responde como se tivesse corrido bem)
+  if (d.site) return direto ? Response.json({ ok: true }) : new Response(null, { status: 204 });
+  // Sem base de dados não há onde guardar nem ligação ao Outlook (o token está na base de dados).
+  if (!temBaseDados()) return new Response(null, { status: direto ? 502 : 204 });
   // No máximo 8 pedidos em 15 minutos por visitante (só um hash, nunca o IP), contra robôs.
   if (await acessoBloqueado("pedidos")) return new Response(null, { status: 429 });
   await registarFalhaAcesso("pedidos");
@@ -31,18 +40,58 @@ export async function POST(request: Request) {
   const adultos = Math.min(MAX_ADULTOS, Math.max(1, Math.round(Number(d.hospedes) || 1)));
   const criancas = Math.min(MAX_CRIANCAS, Math.max(0, Math.round(Number(d.criancas) || 0)));
   const hospedes = adultos + criancas;
+  const nome = corta(d.nome, 120);
+  const email = corta(d.email, 200).toLowerCase();
+  const telefone = corta(d.telefone, 40).replace(/[^\d+ ()-]/g, "");
+  const mensagem = corta(d.mensagem, 1500);
+  if (direto && (!nome || !emailOk(email))) return new Response(null, { status: 400 });
+  let preco: number | null = null;
+  let guardado = false;
   try {
     await garantirTabelas();
     // Preço que o site mostrou ao hóspede (calculado aqui, não se confia no navegador).
-    const preco = orcamento((await tabelasPrecos())[casa], String(d.chegada), String(d.partida))?.total ?? null;
+    preco = orcamento((await tabelasPrecos())[casa], String(d.chegada), String(d.partida))?.total ?? null;
     const [{ n }] = await sql()`select count(*)::int as n from pedidos where criado_em > now() - interval '1 hour'`;
     if (n > 30) return new Response(null, { status: 429 });
-    await sql()`insert into pedidos (casa, chegada, partida, hospedes, nome, mensagem, via, preco)
-      values (${casa}, ${String(d.chegada)}, ${String(d.partida)}, ${hospedes}, ${corta(d.nome, 120) || null},
-        ${corta(d.mensagem, 1500) || null}, ${d.via === "whatsapp" ? "WhatsApp" : "email"}, ${preco})`;
+    await sql()`insert into pedidos (casa, chegada, partida, hospedes, nome, mensagem, via, preco, email, telefone)
+      values (${casa}, ${String(d.chegada)}, ${String(d.partida)}, ${hospedes}, ${nome || null},
+        ${mensagem || null}, ${VIAS[String(d.via)] ?? "email"}, ${preco}, ${email || null}, ${telefone || null})`;
+    guardado = true;
   } catch (e) {
     console.error("[pedidos] não consegui guardar", e);
-    return new Response(null, { status: 500 });
+    if (!direto) return new Response(null, { status: 500 });
   }
-  return new Response(null, { status: 204 });
+  if (!direto) return new Response(null, { status: 204 });
+
+  // Envio direto: o pedido vai para o Outlook. Basta um dos dois (Outlook ou gestão) para o
+  // pedido não se perder; se falharem ambos, o hóspede é avisado para usar o botão do email.
+  const nomeCasa = todasAsCasas.find((c) => c.slug === casa)?.nome ?? casa;
+  const linhas = [
+    "Pedido de disponibilidade feito no site justruby.pt",
+    "",
+    `Alojamento: ${nomeCasa}`,
+    `Chegada: ${dataPT(String(d.chegada))}`,
+    `Partida: ${dataPT(String(d.partida))}`,
+    `Adultos: ${adultos}`,
+    `Crianças até 4 anos: ${criancas}`,
+    ...(preco != null ? [`Preço mostrado no site: ${preco.toLocaleString("pt-PT", { style: "currency", currency: "EUR" })}`] : []),
+    "",
+    `Nome: ${nome}`,
+    `Email: ${email}`,
+    ...(telefone ? [`Telefone: ${telefone}`] : []),
+    ...(d.lingua ? [`Língua do site: ${corta(d.lingua, 5)}`] : []),
+    ...(mensagem ? ["", "Mensagem:", mensagem] : []),
+    "",
+    "Para responder ao hóspede, basta carregar em Responder.",
+    ...(guardado ? ["O pedido também está em justruby.pt/gestao/pedidos."] : []),
+  ];
+  const enviado = await enviarPedidoParaOutlook({
+    para: site.email,
+    assunto: `Pedido do site: ${nomeCasa}, ${dataPT(String(d.chegada))} a ${dataPT(String(d.partida))} (${nome})`,
+    texto: linhas.join("\n"),
+    responderA: email,
+    nome,
+  }).catch(() => false);
+  if (!enviado && !guardado) return new Response(null, { status: 502 });
+  return Response.json({ ok: true });
 }

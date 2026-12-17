@@ -134,6 +134,10 @@ const AUTORIDADE = "https://login.microsoftonline.com/consumers/oauth2/v2.0";
 // Mail.ReadWrite: ler os emails e pôr-lhes a categoria; MailboxSettings.ReadWrite: criar a categoria.
 const ESCOPOS = "offline_access openid Mail.ReadWrite MailboxSettings.ReadWrite";
 /** Categoria posta no Outlook nos emails cuja reserva já foi certificada e gravada (pedido do Bruno, 10/12/2026). */
+// Mail.Send (17/12/2026): o site envia para o Outlook os pedidos feitos no formulário. Só é pedida
+// ao ligar a conta; enquanto o Bruno não voltar a ligar, o pedido é posto direto na Caixa de
+// entrada com Mail.ReadWrite (ver enviarPedidoParaOutlook).
+const ESCOPO_ENVIAR = "Mail.Send";
 export const CATEGORIA_TRATADO = "Tratado - Claude - Reserva";
 
 export const outlookConfigurado = () => Boolean(process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET);
@@ -144,7 +148,7 @@ export function urlLigarOutlook(estado: string, redirectUri: string) {
     response_type: "code",
     redirect_uri: redirectUri,
     response_mode: "query",
-    scope: ESCOPOS,
+    scope: `${ESCOPOS} ${ESCOPO_ENVIAR}`,
     state: estado,
     login_hint: "just_ruby@outlook.pt",
     prompt: "select_account",
@@ -152,14 +156,14 @@ export function urlLigarOutlook(estado: string, redirectUri: string) {
   return `${AUTORIDADE}/authorize?${p}`;
 }
 
-async function pedirToken(campos: Record<string, string>) {
+async function pedirToken(campos: Record<string, string>, escopos = ESCOPOS) {
   const r = await fetch(`${AUTORIDADE}/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
       client_id: process.env.MS_CLIENT_ID ?? "",
       client_secret: process.env.MS_CLIENT_SECRET ?? "",
-      scope: ESCOPOS,
+      scope: escopos,
       ...campos,
     }),
     cache: "no-store",
@@ -299,6 +303,8 @@ export async function dadosDoPedido(id: number): Promise<(NovaReserva & { pedido
     taxa_iva: 0.06,
     hospede: p.nome,
     hospedes: p.hospedes,
+    ...(p.email ? { email: p.email } : {}),
+    ...(p.telefone ? { telefone: p.telefone } : {}),
     notas: p.mensagem ? `Pedido do site: ${p.mensagem}` : "Pedido do site",
     pedido_id: p.id,
     ...(p.preco != null ? { total: Number(p.preco) } : {}),
@@ -383,4 +389,65 @@ export async function categorizarEmailsTratados(tokenDado?: string) {
     feitos++;
   }
   return feitos;
+}
+
+// ---------------- Pedidos do site → Outlook ----------------
+
+/**
+ * Faz chegar ao Outlook (just_ruby@outlook.pt) um pedido feito no formulário do site, com
+ * "Responder" a ir para o email do hóspede. 1.º: envia (Mail.Send, se a conta foi ligada com
+ * essa permissão). 2.º: se não houver Mail.Send, cria a mensagem já recebida, por ler, na Caixa
+ * de entrada (Mail.ReadWrite). O remetente é a própria JUST RUBY, por isso a leitura dos emails
+ * de reserva ignora-a (o pedido já está na tabela "pedidos"). Devolve false se não conseguir.
+ */
+export async function enviarPedidoParaOutlook(p: { para: string; assunto: string; texto: string; responderA: string; nome: string }) {
+  if (!outlookConfigurado()) return false;
+  const refresh = await lerConfig("outlook_refresh");
+  if (!refresh) return false;
+  const mensagem = {
+    subject: p.assunto,
+    body: { contentType: "Text", content: p.texto },
+    toRecipients: [{ emailAddress: { address: p.para, name: "JUST RUBY" } }],
+    replyTo: [{ emailAddress: { address: p.responderA, name: p.nome || p.responderA } }],
+  };
+  try {
+    const token = await pedirToken({ grant_type: "refresh_token", refresh_token: refresh }, `${ESCOPOS} ${ESCOPO_ENVIAR}`);
+    const r = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: mensagem, saveToSentItems: false }),
+      cache: "no-store",
+    });
+    if (r.ok) return true;
+  } catch {
+    /* sem Mail.Send: segue para a Caixa de entrada */
+  }
+  try {
+    const token = await tokenOutlook();
+    if (!token) return false;
+    const cab = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+    const r = await fetch("https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages", {
+      method: "POST",
+      headers: cab,
+      body: JSON.stringify({
+        ...mensagem,
+        from: { emailAddress: { address: p.para, name: "Site JUST RUBY" } },
+        // PR_MESSAGE_FLAGS = 1: mensagem "recebida" (não rascunho)
+        singleValueExtendedProperties: [{ id: "Integer 0x0E07", value: "1" }],
+      }),
+      cache: "no-store",
+    });
+    const j = (await r.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
+    if (!r.ok || !j.id) throw new Error(j.error?.message ?? `HTTP ${r.status}`);
+    await fetch(`https://graph.microsoft.com/v1.0/me/messages/${encodeURIComponent(j.id)}`, {
+      method: "PATCH",
+      headers: cab,
+      body: JSON.stringify({ isRead: false }),
+      cache: "no-store",
+    }).catch(() => {});
+    return true;
+  } catch (e) {
+    console.error("[pedidos] não consegui pôr o pedido no Outlook", e);
+    return false;
+  }
 }

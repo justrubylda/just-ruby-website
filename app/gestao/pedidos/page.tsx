@@ -15,6 +15,8 @@ type Pedido = {
   hospedes: number | null;
   nome: string | null;
   mensagem: string | null;
+  email: string | null;
+  telefone: string | null;
   via: string | null;
   preco: number | null;
   estado: string;
@@ -68,6 +70,21 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
                   </>
                 )}
               </p>
+              {(p.email || p.telefone) && (
+                <p className="text-sm">
+                  {p.email && (
+                    <a href={`mailto:${p.email}`} className="break-all underline underline-offset-2">
+                      {p.email}
+                    </a>
+                  )}
+                  {p.email && p.telefone && " · "}
+                  {p.telefone && (
+                    <a href={`tel:${p.telefone.replace(/[^\d+]/g, "")}`} className="underline underline-offset-2">
+                      {p.telefone}
+                    </a>
+                  )}
+                </p>
+              )}
               {p.mensagem && <p className="mt-2 whitespace-pre-line rounded-md bg-pedra/60 p-2 text-sm">{p.mensagem}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 {p.reserva_id ? (

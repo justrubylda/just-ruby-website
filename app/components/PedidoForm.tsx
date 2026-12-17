@@ -13,8 +13,9 @@ import EscolherDatas from "./EscolherDatas";
 import ResumoDatas from "./ResumoDatas";
 
 // Formulário de pedido de disponibilidade.
-// Prepara a mensagem e abre o WhatsApp ou o email do hóspede. Uma cópia do pedido
-// fica registada na área de gestão (/gestao/pedidos) para não se perder nenhum.
+// "Enviar pedido" (17/12/2026): o próprio site faz chegar o pedido ao Outlook da JUST RUBY,
+// com o email do hóspede para a resposta. Em alternativa, abre o WhatsApp ou o email do
+// hóspede (Outlook primeiro). Uma cópia do pedido fica sempre na gestão (/gestao/pedidos).
 export default function PedidoForm({
   casaInicial = "",
   visiveis,
@@ -40,6 +41,8 @@ export default function PedidoForm({
     .map((c) => casaEm(c, l));
   const [erro, setErro] = useState("");
   const [outraApp, setOutraApp] = useState(""); // mailto, se o Outlook não abrir
+  const [aEnviar, setAEnviar] = useState(false);
+  const [enviadoPara, setEnviadoPara] = useState(""); // email do hóspede, depois do envio direto
   const [casaEscolhida, setCasaEscolhida] = useState(casaInicial);
   const [chegadaLocal, setChegadaLocal] = useState("");
   const [partidaLocal, setPartidaLocal] = useState("");
@@ -56,6 +59,11 @@ export default function PedidoForm({
     setErro("");
   };
   const escuro = tema === "escuro";
+  const secundario = `rounded-sm border px-6 py-3.5 font-semibold transition-colors disabled:opacity-60 ${
+    escuro
+      ? "border-ouro text-ouro-claro hover:bg-ouro hover:text-preto"
+      : "border-ouro-escuro text-ouro-escuro hover:bg-ouro hover:text-preto"
+  }`;
 
   const campo = `mt-2 block w-full rounded-sm border px-3 py-3 text-base ${
     escuro
@@ -66,7 +74,7 @@ export default function PedidoForm({
 
   const dataPT = (iso: string) => iso.split("-").reverse().join("/");
 
-  function enviar(e: React.FormEvent<HTMLFormElement>) {
+  async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const dados = new FormData(e.currentTarget);
     const via = (e.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ?? "email";
@@ -75,6 +83,8 @@ export default function PedidoForm({
     const hospedes = String(dados.get("hospedes") ?? "");
     const criancas = String(dados.get("criancas") ?? "0");
     const nome = String(dados.get("nome") ?? "").trim();
+    const email = String(dados.get("email") ?? "").trim();
+    const telefone = String(dados.get("telefone") ?? "").trim();
     const mensagem = String(dados.get("mensagem") ?? "").trim();
 
     const d = new Date();
@@ -89,6 +99,8 @@ export default function PedidoForm({
     if (!hospedes || Number(hospedes) < 1) return setErro(t.erroPessoas);
     if (Number(hospedes) > MAX_ADULTOS || Number(criancas) < 0 || Number(criancas) > MAX_CRIANCAS)
       return setErro(t.erroPessoas);
+    if (via === "site" && !nome) return setErro(t.erroNome);
+    if (via === "site" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return setErro(t.erroEmail);
     setErro("");
 
     const linhas = [
@@ -106,8 +118,44 @@ export default function PedidoForm({
       linhas.push(`${te.lPreco}: ${euros(orc.total, l)}`);
     }
     if (nome) linhas.push(`${t.lNome}: ${nome}`);
+    if (email) linhas.push(`${t.lEmail}: ${email}`);
+    if (telefone) linhas.push(`${t.lTelefone}: ${telefone}`);
     if (mensagem) linhas.push("", mensagem);
     const texto = linhas.join("\n");
+
+    const corpoPedido = JSON.stringify({
+      casa: casa.slug,
+      chegada,
+      partida,
+      hospedes,
+      criancas,
+      nome,
+      email,
+      telefone,
+      mensagem,
+      via,
+      lingua: l,
+      site: String(dados.get("site_web") ?? ""),
+    });
+
+    // Envio direto: o site faz chegar o pedido ao Outlook e guarda-o na gestão.
+    if (via === "site") {
+      setAEnviar(true);
+      try {
+        const r = await fetch("/api/pedidos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: corpoPedido,
+        });
+        if (!r.ok) throw new Error(String(r.status));
+        setEnviadoPara(email);
+      } catch {
+        setErro(t.erroEnvio);
+      } finally {
+        setAEnviar(false);
+      }
+      return;
+    }
 
     // Regista o pedido na área de gestão (não bloqueia nem atrasa o envio).
     try {
@@ -115,17 +163,7 @@ export default function PedidoForm({
         method: "POST",
         keepalive: true,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          casa: casa.slug,
-          chegada,
-          partida,
-          hospedes,
-          criancas,
-          nome,
-          mensagem,
-          via,
-          site: String(dados.get("site_web") ?? ""),
-        }),
+        body: corpoPedido,
       }).catch(() => {});
     } catch {
       /* sem rede: o pedido segue na mesma por email/WhatsApp */
@@ -247,9 +285,39 @@ export default function PedidoForm({
 
         <div>
           <label htmlFor={`${id}-nome`} className={rotulo}>
-            {t.nome} <span className="font-normal opacity-70">{t.opcional}</span>
+            {t.nome}
           </label>
-          <input id={`${id}-nome`} name="nome" type="text" autoComplete="name" className={campo} />
+          <input id={`${id}-nome`} name="nome" type="text" autoComplete="name" maxLength={120} className={campo} />
+        </div>
+
+        <div>
+          <label htmlFor={`${id}-email`} className={rotulo}>
+            {t.email}
+          </label>
+          <input
+            id={`${id}-email`}
+            name="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            maxLength={200}
+            className={campo}
+          />
+        </div>
+
+        <div>
+          <label htmlFor={`${id}-telefone`} className={rotulo}>
+            {t.telefone} <span className="font-normal opacity-70">{t.opcional}</span>
+          </label>
+          <input
+            id={`${id}-telefone`}
+            name="telefone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={40}
+            className={campo}
+          />
         </div>
 
         <div className="sm:col-span-2">
@@ -272,32 +340,35 @@ export default function PedidoForm({
         </p>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        {site.whatsapp && (
+      {enviadoPara ? (
+        <p
+          role="status"
+          className={`mt-6 rounded-sm border p-4 font-semibold ${
+            escuro ? "border-ouro text-ouro-claro" : "border-ouro-escuro text-xisto"
+          }`}
+        >
+          {t.enviado} <span className="break-all">{enviadoPara}</span> {t.enviadoDepois}
+        </p>
+      ) : (
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <button
             type="submit"
-            value="whatsapp"
-            className="rounded-sm bg-ouro px-6 py-3.5 font-semibold text-preto transition-colors hover:bg-ouro-claro"
+            value="site"
+            disabled={aEnviar}
+            className="rounded-sm bg-ouro px-6 py-3.5 font-semibold text-preto transition-colors hover:bg-ouro-claro disabled:opacity-60"
           >
-            {t.porWhatsapp}
+            {aEnviar ? t.aEnviar : t.enviar}
           </button>
-        )}
-        <button
-          type="submit"
-          value="email"
-          className={
-            site.whatsapp
-              ? `rounded-sm border px-6 py-3.5 font-semibold transition-colors ${
-                  escuro
-                    ? "border-ouro text-ouro-claro hover:bg-ouro hover:text-preto"
-                    : "border-ouro-escuro text-ouro-escuro hover:bg-ouro hover:text-preto"
-                }`
-              : "rounded-sm bg-ouro px-6 py-3.5 font-semibold text-preto transition-colors hover:bg-ouro-claro"
-          }
-        >
-          {t.porEmail}
-        </button>
-      </div>
+          {site.whatsapp && (
+            <button type="submit" value="whatsapp" disabled={aEnviar} className={secundario}>
+              {t.porWhatsapp}
+            </button>
+          )}
+          <button type="submit" value="email" disabled={aEnviar} className={secundario}>
+            {t.porEmail}
+          </button>
+        </div>
+      )}
 
       {outraApp && (
         <p className={`mt-4 text-sm ${escuro ? "text-nevoa/80" : "text-cinza"}`}>
