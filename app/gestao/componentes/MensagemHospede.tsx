@@ -49,17 +49,63 @@ export function montarMensagem(r: Reserva) {
   ].join("\n");
 }
 
+// Versão em inglês da mesma mensagem (mesmos valores e condições).
+const MESES_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DIAS_EN = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function dataLongaEn(iso: string) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const dia = DIAS_EN[new Date(Date.UTC(a, m - 1, d, 12)).getUTCDay()];
+  return `${dia}, ${d} ${MESES_EN[m - 1]} ${a}`;
+}
+
+export function montarMensagemEn(r: Reserva) {
+  if (!r.checkin || !r.checkout || !r.total) return "";
+  const nome = (r.hospede ?? "").trim().split(/\s+/)[0] || "";
+  const sinal = Math.round(r.total * 50) / 100;
+  const restante = Math.round((r.total - sinal) * 100) / 100;
+  const noites = r.noites ?? Math.max(0, Math.round((Date.parse(r.checkout) - Date.parse(r.checkin)) / 86400000));
+  const casa = r.al === "Nosso Cantinho" ? "O Nosso Cantinho" : r.al ?? "the property";
+  return [
+    `Hello ${nome}, good afternoon!`,
+    "",
+    "Thank you for getting in touch. Booking" + (r.hospedes ? ` for ${r.hospedes} ${r.hospedes === 1 ? "guest" : "guests"}` : "") + ` at ${casa}, from ${dataLongaEn(r.checkin)} to ${dataLongaEn(r.checkout)} (${noites} ${noites === 1 ? "night" : "nights"}), for a total of ${eur(r.total)}.`,
+    "",
+    "Conditions:",
+    "",
+    `- Deposit of ${eur(sinal)} to confirm the booking`,
+    `- Remaining balance (${eur(restante)}) and security deposit (${eur(CAUCAO)}) to be paid by ${dataLongaEn(diaAnterior(r.checkin))}, the day before arrival`,
+    "- The security deposit is refunded within 3 days after check-out, once we have checked the house. It may be withheld, in full or in part, in case of damage, broken items, extra cleaning beyond normal or more guests than agreed",
+    "- Check-in from 5:00 pm, check-out by 11:00 am",
+    "- Please ask the person responsible for the booking to send their ID document.",
+    "",
+    "If you have any questions, just let me know. The booking is also available on our website.",
+    "If you would like to go ahead, I will send you the payment details.",
+    "",
+    "Kind regards,",
+    "Bruno Justino",
+  ].join("\n");
+}
+
 export default function MensagemHospede({ reserva }: { reserva: Reserva }) {
-  const texto = reserva.cancelada ? "" : montarMensagem(reserva);
-  if (!texto) return null;
+  if (reserva.cancelada) return null;
+  const versoes = [
+    { titulo: "Mensagem para o hóspede (WhatsApp)", rotulo: "Copiar mensagem", texto: montarMensagem(reserva) },
+    { titulo: "Mensagem para o hóspede em inglês (WhatsApp)", rotulo: "Copy message", texto: montarMensagemEn(reserva) },
+  ].filter((v) => v.texto);
+  if (!versoes.length) return null;
   return (
-    <div className="mt-6 rounded-lg bg-pedra/60 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-cinza">Mensagem para o hóspede (WhatsApp)</span>
-        <Copiar texto={texto} rotulo="Copiar mensagem" />
-      </div>
-      <pre className="mt-2 whitespace-pre-wrap rounded-md bg-white p-3 font-sans text-sm">{texto}</pre>
-    </div>
+    <>
+      {versoes.map((v) => (
+        <div key={v.titulo} className="mt-6 rounded-lg bg-pedra/60 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-cinza">{v.titulo}</span>
+            <Copiar texto={v.texto} rotulo={v.rotulo} />
+          </div>
+          <pre className="mt-2 whitespace-pre-wrap rounded-md bg-white p-3 font-sans text-sm">{v.texto}</pre>
+        </div>
+      ))}
+    </>
   );
 }
 
