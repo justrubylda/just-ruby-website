@@ -21,7 +21,8 @@ import { SemBaseDados, Titulo, cartao } from "../componentes/ui";
 import CalendarioCasa, { LEGENDA } from "./CalendarioCasa";
 import FormBloqueio from "./FormBloqueio";
 import FormCalendarioExterno from "./FormCalendarioExterno";
-import { retirarCalendarioAcao } from "../acoes";
+import { retirarCalendarioAcao, trocarAgendaAcao } from "../acoes";
+import { codigoAgenda } from "../lib/agenda";
 
 const quando = (iso: string) =>
   new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
@@ -39,11 +40,13 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   } catch (e) {
     console.error("[calendario] passagem automática falhou", e);
   }
-  const [bloqueios, codigo, leituras] = await Promise.all([
+  const [bloqueios, codigo, leituras, codigoDaAgenda] = await Promise.all([
     listarBloqueios(),
     codigoCalendario(),
     leiturasDoCalendario().catch(() => []),
+    codigoAgenda(),
   ]);
+  const linkAgenda = `${site.url}/api/agenda?t=${codigoDaAgenda}`;
   const casas = Object.entries(AL_DO_SLUG);
   const hoje = hojeISO();
   const porCasa = await Promise.all(
@@ -146,6 +149,34 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           As reservas que não são do Airbnb nem do Booking (diretas, do site, contratos…) também fecham as datas nas
           plataformas. Ficam em Reservas.
         </p>
+      </section>
+
+      <section id="agenda" className={cartao}>
+        <h2 className="font-display text-xl">Agenda do Outlook: estadias e limpezas</h2>
+        <p className="mt-1 text-sm text-cinza">
+          Todas as casas numa só agenda: cada estadia (dia inteiro, da entrada à saída) e cada limpeza (no dia da saída,
+          das 11:00 às 16:00, com aviso quando entra alguém no mesmo dia). Leva só o primeiro nome do hóspede, quantos são
+          e a plataforma. Atualiza-se sozinha: o Outlook vai buscá-la de tempos a tempos (algumas horas). Link privado:
+          não o partilhe.
+        </p>
+        {sp.agenda === "nova" && (
+          <p className="mt-2 text-sm text-[#1f5f2b]">Link novo criado. O antigo deixou de funcionar: subscreva de novo no Outlook.</p>
+        )}
+        <div className="mt-3 flex items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded bg-[#f6f4f0] px-2 py-1.5 text-xs">{linkAgenda}</code>
+          <Copiar texto={linkAgenda} />
+        </div>
+        <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm">
+          <li>Copiar o link acima.</li>
+          <li>
+            Em outlook.live.com (entrar com a conta da empresa): Calendário → Adicionar calendário → Subscrever a partir da
+            Web.
+          </li>
+          <li>Colar o link, nome “JUST RUBY · Estadias e limpezas”, escolher uma cor e Importar.</li>
+        </ol>
+        <form action={trocarAgendaAcao} className="mt-3">
+          <BotaoApagar texto="Trocar o link" confirmacao="Criar um link novo? O antigo deixa de funcionar e é preciso subscrever de novo no Outlook." />
+        </form>
       </section>
 
       <section id="sincronizacao" className={cartao}>

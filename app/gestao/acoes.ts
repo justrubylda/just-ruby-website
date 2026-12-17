@@ -25,6 +25,7 @@ import {
 import { COOKIE, DIAS_SESSAO, criarToken } from "./lib/sessao";
 import { acessoBloqueado, limparFalhasAcesso, registarFalhaAcesso } from "./lib/limite-acesso";
 import { sincronizar } from "./lib/sincronizar";
+import { trocarCodigoAgenda } from "./lib/agenda";
 import { marcarEmail } from "./lib/emailsReservas";
 import { conciliar, conciliarRecibos, guardarDocs, guardarRecibos, lerRecibos, lerVendas } from "./lib/centralgest";
 
@@ -507,6 +508,14 @@ export async function retirarCalendarioAcao(f: FormData) {
   if (id) await retirarCalendarioExterno(id);
   revalidarDisponibilidade();
   redirect("/gestao/calendario?desligado=1#sincronizacao");
+}
+
+/** Troca o link da agenda do Outlook (o antigo deixa de funcionar). */
+export async function trocarAgendaAcao() {
+  await exigirSessao();
+  await trocarCodigoAgenda();
+  revalidatePath("/gestao/calendario");
+  redirect("/gestao/calendario?agenda=nova#agenda");
 }
 
 // ---------- alojamentos (textos das faturas) ----------

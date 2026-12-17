@@ -449,7 +449,7 @@ export function garantirTabelas() {
 }
 
 // Chaves de serviços guardadas cifradas (ver cifra.ts), quando SEGREDO_SITE está definida.
-const CIFRADAS = new Set(["mailtrap_token", "mailtrap_segredo", "outlook_refresh", "calendario_codigo", "emails_codigo"]);
+const CIFRADAS = new Set(["mailtrap_token", "mailtrap_segredo", "outlook_refresh", "calendario_codigo", "emails_codigo", "agenda_codigo"]);
 
 export async function lerConfig(chave: string) {
   const [l] = await sql()`select valor from config where chave = ${chave}`;
