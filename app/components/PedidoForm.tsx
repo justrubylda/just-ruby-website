@@ -6,7 +6,8 @@ import { useId, useState } from "react";
 import type { Ocupacao } from "../lib/disponibilidade";
 import { escolherDatas, formulario, rota, type Lingua } from "../i18n";
 import { euros, orcamento, type TabelaPrecos } from "../lib/orcamento";
-import { casaEm, emailLink, site, todasAsCasas, whatsappLink } from "../site";
+import { abrirEmailOutlook, mailto } from "../lib/abrirEmail";
+import { casaEm, site, todasAsCasas, whatsappLink } from "../site";
 import { useDatasPartilhadas } from "./DatasPartilhadas";
 import EscolherDatas from "./EscolherDatas";
 import ResumoDatas from "./ResumoDatas";
@@ -38,6 +39,7 @@ export default function PedidoForm({
     .filter((c) => (visiveis ? visiveis.includes(c.slug) : !c.omitida) || c.slug === casaInicial)
     .map((c) => casaEm(c, l));
   const [erro, setErro] = useState("");
+  const [outraApp, setOutraApp] = useState(""); // mailto, se o Outlook não abrir
   const [casaEscolhida, setCasaEscolhida] = useState(casaInicial);
   const [chegadaLocal, setChegadaLocal] = useState("");
   const [partidaLocal, setPartidaLocal] = useState("");
@@ -132,7 +134,9 @@ export default function PedidoForm({
     if (via === "whatsapp" && site.whatsapp) {
       window.open(whatsappLink(texto), "_blank", "noopener,noreferrer");
     } else {
-      window.location.assign(emailLink(t.assunto(casa.nome), texto));
+      // O Outlook primeiro; o link "outra app de email" fica por baixo do botão.
+      setOutraApp(mailto(site.email, t.assunto(casa.nome), texto));
+      abrirEmailOutlook(site.email, t.assunto(casa.nome), texto);
     }
   }
 
@@ -294,6 +298,15 @@ export default function PedidoForm({
           {t.porEmail}
         </button>
       </div>
+
+      {outraApp && (
+        <p className={`mt-4 text-sm ${escuro ? "text-nevoa/80" : "text-cinza"}`}>
+          {t.outraAppAntes}{" "}
+          <a href={outraApp} className="font-semibold underline underline-offset-2">
+            {t.outraApp}
+          </a>
+        </p>
+      )}
 
       <p id={`${id}-nota`} className={`mt-4 text-sm ${escuro ? "text-nevoa/80" : "text-cinza"}`}>
         {t.notaAntes(Boolean(site.whatsapp))}
