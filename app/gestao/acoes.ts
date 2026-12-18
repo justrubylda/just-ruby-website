@@ -26,7 +26,7 @@ import { COOKIE, DIAS_SESSAO, criarToken } from "./lib/sessao";
 import { acessoBloqueado, limparFalhasAcesso, registarFalhaAcesso } from "./lib/limite-acesso";
 import { sincronizar } from "./lib/sincronizar";
 import { trocarCodigoAgenda } from "./lib/agenda";
-import { marcarEmail } from "./lib/emailsReservas";
+import { marcarEmail, mudarEstadoPedido } from "./lib/emailsReservas";
 import { conciliar, conciliarRecibos, guardarDocs, guardarRecibos, lerRecibos, lerVendas } from "./lib/centralgest";
 
 // ---------- entrar / sair / palavra-passe ----------
@@ -228,10 +228,10 @@ export async function guardarReserva(_: EstadoReserva, f: FormData): Promise<Est
   if (id) {
     await atualizarReserva(id, d);
     // reserva existente completada com um pedido do site: o pedido fica tratado
-    if (d.pedido_id) await sql()`update pedidos set estado = 'reserva', reserva_id = ${id} where id = ${d.pedido_id}`;
+    if (d.pedido_id) await mudarEstadoPedido(d.pedido_id, "reserva", id);
   } else {
     novoId = await criarReserva({ ...d, fonte: d.pedido_id ? "site" : num(f, "email_id") ? "email" : "manual" });
-    if (d.pedido_id) await sql()`update pedidos set estado = 'reserva', reserva_id = ${novoId} where id = ${d.pedido_id}`;
+    if (d.pedido_id) await mudarEstadoPedido(d.pedido_id, "reserva", novoId ?? null);
   }
   // reserva preenchida a partir de um email do Airbnb: o email deixa de estar por tratar
   const emailId = num(f, "email_id");
@@ -374,7 +374,7 @@ export async function mudarPedido(f: FormData) {
   await exigirSessao();
   const id = num(f, "id");
   const estado = txt(f, "estado") === "novo" ? "novo" : "arquivado";
-  if (id) await sql()`update pedidos set estado = ${estado} where id = ${id}`;
+  if (id) await mudarEstadoPedido(id, estado);
   revalidatePath("/gestao/pedidos");
 }
 
