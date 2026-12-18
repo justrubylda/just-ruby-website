@@ -95,6 +95,12 @@ export function limparHospede(h0: unknown): HospedeCheckin {
 /** Campos obrigatórios em falta num hóspede (os mesmos no navegador e no servidor). */
 export function faltasHospede(p: HospedeCheckin, temDocGuardado = false): (keyof HospedeCheckin)[] {
   const f: (keyof HospedeCheckin)[] = [];
+  // Portugueses não vão ao SIBA (Lei 23/2007, art. 15.º e 16.º: só estrangeiros): basta o nome.
+  if (p.nacionalidade === "PT") {
+    for (const k of ["nome", "apelido"] as const) if (!p[k]) f.push(k);
+    if (p.nascimento && !dataValida(p.nascimento)) f.push("nascimento");
+    return f;
+  }
   for (const k of ["nome", "apelido", "nacionalidade", "residencia", "numDoc", "paisDoc"] as const) {
     if (k === "numDoc" && temDocGuardado) continue;
     if (!p[k]) f.push(k);
