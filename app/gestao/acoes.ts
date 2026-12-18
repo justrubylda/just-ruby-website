@@ -551,6 +551,20 @@ export async function guardarAlojamentos(f: FormData) {
   redirect("/gestao/alojamentos?ok=1");
 }
 
+/** Código do cofre de uma casa, guardado a partir do anúncio (Anúncios › casa › Guia de chegada). */
+export async function guardarCofreCasa(f: FormData) {
+  await exigirSessao();
+  await garantirTabelas();
+  const slug = String(f.get("slug") ?? "");
+  const al = AL_DO_SLUG[slug];
+  if (!al) return;
+  const cofre = String(f.get("cofre") ?? "").trim().slice(0, 40);
+  await sql()`insert into alojamentos (nome, cofre) values (${al}, ${cofre})
+    on conflict (nome) do update set cofre = excluded.cofre`;
+  revalidatePath("/gestao", "layout");
+  redirect(`/gestao/anuncios/${slug}?tab=chegada&cofre=ok`);
+}
+
 /** Botão Online/Offline de cada casa: online aparece no site e no Google; offline só por link. */
 export async function mudarOnline(f: FormData) {
   await exigirSessao();
