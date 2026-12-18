@@ -38,10 +38,15 @@ export const CODIGO_AIRBNB = /^HM[A-Z0-9]{8}$/i;
  * pela sincronização do calendário (todas as manhãs) e pelos emails de reserva.
  */
 /**
- * Reservas diretas (não Airbnb nem Booking): o código do cofre não aparece na página da estadia,
- * é o Bruno que o envia depois do resto do pagamento (pedido do Bruno, 15/12/2026).
+ * O código do cofre nunca aparece sozinho na página da estadia: é sempre o Bruno que o envia,
+ * à ordem dele, com a mensagem do código da página da reserva (pedido do Bruno, 18/12/2026).
+ * Antes (15/12) isto valia só para as reservas diretas.
  */
-export const cofrePeloAnfitriao = (r: { plataforma: string | null }) => !/airbnb|booking/i.test(r.plataforma ?? "");
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- a regra já não depende da reserva
+export const cofrePeloAnfitriao = (_r: { plataforma: string | null }) => true;
+
+/** Reserva direta (não Airbnb nem Booking): falta o restante do pagamento antes do código. */
+export const reservaDireta = (r: { plataforma: string | null }) => !/airbnb|booking/i.test(r.plataforma ?? "");
 
 export async function reservaDoToken(token: string): Promise<Reserva | null> {
   if (!temBaseDados()) return null;

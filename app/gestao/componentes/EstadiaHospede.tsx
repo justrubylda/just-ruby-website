@@ -23,7 +23,7 @@ export const MENSAGEM_AIRBNB = {
     "Obrigado pela reserva. Nesta página tem tudo para a sua estadia: como chegar, como entrar e o check-in online, que é obrigatório por lei e demora cerca de 3 minutos:",
     `${site.url}/estadia/[código de confirmação]`,
     "",
-    "O código do cofre aparece nessa página no dia da chegada, depois de feito o check-in.",
+    "O código do cofre envio-lhe por mensagem no dia da chegada, depois de feito o check-in.",
     "",
     "Até breve,",
     "Bruno & Rúbia",
@@ -34,7 +34,7 @@ export const MENSAGEM_AIRBNB = {
     "Thank you for your booking. This page has everything for your stay: how to get there, how to get in and the online check-in, which is required by Portuguese law and takes about 3 minutes:",
     `${site.url}/estadia/[confirmation code]`,
     "",
-    "The key safe code appears on that page on arrival day, once check-in is done.",
+    "I will send you the key safe code by message on arrival day, once check-in is done.",
     "",
     "See you soon,",
     "Bruno & Rúbia",
@@ -91,7 +91,7 @@ export function mensagensEstadia(r: Reserva, link: string) {
       `Está tudo pronto para a vossa estadia no ${r.al}. Nesta página têm a chegada, as instruções para entrar e o check-in online:`,
       link,
       "",
-      "Peço que façam o check-in antes de chegar (cerca de 3 minutos). O código do cofre aparece na página no dia da chegada, depois de feito o check-in.",
+      "Peço que façam o check-in antes de chegar (cerca de 3 minutos). O código do cofre envio-lhe por mensagem no dia da chegada, depois de feito o check-in.",
       "",
       "Qualquer dúvida, disponham.",
       "Bruno Justino",
@@ -102,7 +102,7 @@ export function mensagensEstadia(r: Reserva, link: string) {
       `Everything is ready for your stay at ${r.al}. This page has your arrival details, how to get in and the online check-in:`,
       link,
       "",
-      "Please complete the check-in before you arrive (about 3 minutes). The key safe code appears on the page on arrival day, once check-in is done.",
+      "Please complete the check-in before you arrive (about 3 minutes). I will send you the key safe code by message on arrival day, once check-in is done.",
       "",
       "Any questions, just let me know.",
       "Bruno Justino",
@@ -246,7 +246,7 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
         </div>
       </div>
       <p className="mt-2 break-all font-mono text-sm">{link}</p>
-      <p className="mt-1 text-xs text-cinza">Secreto, só desta reserva. O código do cofre aparece no dia da chegada e depois de feito o check-in.</p>
+      <p className="mt-1 text-xs text-cinza">Secreto, só desta reserva. O código do cofre não aparece nesta página: só segue quando enviar a mensagem do código (abaixo).</p>
       {r.cod_reserva && CODIGO_AIRBNB.test(r.cod_reserva) && (
         <p className="mt-1 text-xs text-cinza">
           Também abre com o código do Airbnb (é o link que segue na mensagem automática do Airbnb):{" "}
@@ -304,7 +304,7 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
 
       <div className="mt-4 border-t border-black/5 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-cinza">Mensagem com o código do cofre (enviar no dia da chegada)</span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-cinza">Mensagem com o código do cofre (nada é enviado sozinho: copie e envie quando quiser)</span>
           <a href={`/gestao/anuncios/${slugCasa}?tab=chegada#cofre`} className="text-xs font-semibold underline underline-offset-4">
             {cofre ? `Código do ${r.al}: ${cofre} · mudar` : "Introduzir o código do cofre"}
           </a>
