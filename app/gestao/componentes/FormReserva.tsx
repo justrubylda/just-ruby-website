@@ -6,6 +6,7 @@ import { PLATAFORMAS, TAXAS_IVA, calcular, descricaoFatura, eur, pct, semFatura,
 import AnexarDocCG from "./AnexarDocCG";
 import Copiar from "./Copiar";
 import { Etiqueta, botao, campo, rotulo } from "./ui";
+import CampoData from "@/app/components/CampoData";
 
 type Valores = Record<string, string>;
 
@@ -38,7 +39,11 @@ function Campo({
   return (
     <label className={`block ${className}`}>
       <span className={rotulo}>{texto}</span>
-      <input name={nome} type={tipo} value={v[nome] ?? ""} onChange={(e) => set(nome, e.target.value)} className={campo} {...resto} />
+      {tipo === "date" ? (
+        <CampoData name={nome} value={v[nome] ?? ""} onChange={(x) => set(nome, x)} required={resto.required} className={campo} />
+      ) : (
+        <input name={nome} type={tipo} value={v[nome] ?? ""} onChange={(e) => set(nome, e.target.value)} className={campo} {...resto} />
+      )}
       {dica && <span className="mt-0.5 block text-xs text-cinza">{dica}</span>}
     </label>
   );

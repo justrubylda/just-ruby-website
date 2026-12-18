@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { precoNaPlataforma } from "@/app/lib/orcamento";
 import { criarPeriodoAcao, guardarComissoesAcao, guardarLimpezaAcao, guardarPrecosAcao } from "../acoes";
 import { botao, campo, rotulo } from "../componentes/ui";
+import CampoData from "@/app/components/CampoData";
 
 type Comissoes = { airbnb: number; booking: number };
 
@@ -145,11 +146,11 @@ export function FormPeriodo({ casas, hoje, comissoes }: { casas: string[]; hoje:
       </label>
       <label className="block">
         <span className={rotulo}>Primeira noite</span>
-        <input name="inicio" type="date" min={hoje} required className={campo} />
+        <CampoData name="inicio" min={hoje} required className={campo} />
       </label>
       <label className="block">
         <span className={rotulo}>Até ao dia (saída)</span>
-        <input name="fim" type="date" min={hoje} required className={campo} />
+        <CampoData name="fim" min={hoje} required className={campo} />
         <span className="mt-1 block text-xs text-cinza">Como um check-out: esta noite já não conta.</span>
       </label>
       <div className="grid grid-cols-2 gap-4">
