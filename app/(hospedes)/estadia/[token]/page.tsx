@@ -11,7 +11,7 @@ import { LinguaProvider, SeletorLingua } from "@/app/components/guia/Lingua";
 import T, { l } from "@/app/components/guia/T";
 import { anfitrioes, getGuia, type L } from "@/app/guias";
 import { slugDoAl, wifiDaCasa } from "@/app/gestao/lib/calendario";
-import { CODIGO_AIRBNB, COOKIE_COFRE, cofreDaCasa, cofrePeloAnfitriao, cofreLiberado, hojeLisboa, obterCheckin, obterRascunho, reservaDoToken } from "@/app/gestao/lib/estadia";
+import { CODIGO_AIRBNB, COOKIE_COFRE, cofreDaCasa, cofrePeloAnfitriao, cofreLiberado, reservaDireta, hojeLisboa, obterCheckin, obterRascunho, reservaDoToken } from "@/app/gestao/lib/estadia";
 import { acessoBloqueado, registarFalhaAcesso } from "@/app/gestao/lib/limite-acesso";
 import { getCasa, site } from "@/app/site";
 
@@ -47,10 +47,10 @@ const S = {
   pessoas: l("hóspedes", "guests", "huéspedes", "voyageurs"),
   checkin: l("Check-in online", "Online check-in", "Check-in online", "Enregistrement en ligne"),
   checkinTexto: l(
-    "Por lei, temos de registar todos os hóspedes. Preencha os dados de cada pessoa antes de chegar: demora cerca de 3 minutos. O código do cofre aparece nesta página no dia da chegada, depois de feito o check-in.",
-    "By law we must register every guest. Please fill in each person’s details before you arrive: it takes about 3 minutes. The key safe code appears on this page on arrival day, once check-in is done.",
-    "Por ley debemos registrar a todos los huéspedes. Rellene los datos de cada persona antes de llegar: lleva unos 3 minutos. El código de la caja aparece en esta página el día de llegada, una vez hecho el check-in.",
-    "La loi nous oblige à enregistrer chaque voyageur. Remplissez les informations de chaque personne avant d’arriver : cela prend environ 3 minutes. Le code de la boîte à clés apparaît sur cette page le jour de l’arrivée, une fois l’enregistrement fait.",
+    "Por lei, temos de registar todos os hóspedes. Preencha os dados de cada pessoa antes de chegar: demora cerca de 3 minutos. O código do cofre é-lhe enviado por mensagem no dia da chegada, depois de feito o check-in.",
+    "By law we must register every guest. Please fill in each person’s details before you arrive: it takes about 3 minutes. The key safe code will be sent to you by message on arrival day, once check-in is done.",
+    "Por ley debemos registrar a todos los huéspedes. Rellene los datos de cada persona antes de llegar: lleva unos 3 minutos. El código de la caja se le enviará por mensaje el día de llegada, una vez hecho el check-in.",
+    "La loi nous oblige à enregistrer chaque voyageur. Remplissez les informations de chaque personne avant d’arriver : cela prend environ 3 minutes. Le code de la boîte à clés vous sera envoyé par message le jour de l’arrivée, une fois l’enregistrement fait.",
   ),
   checkinTextoDireta: l(
     "Por lei, temos de registar todos os hóspedes. Preencha os dados de cada pessoa antes de chegar: demora cerca de 3 minutos. O código do cofre é-lhe enviado no dia da chegada, depois do check-in e do restante do pagamento.",
@@ -94,6 +94,12 @@ const S = {
     "We will send you the key safe code on arrival day, once the online check-in and the remaining payment are done.",
     "Le enviaremos el código de la caja el día de llegada, una vez hecho el check-in online y el resto del pago.",
     "Nous vous enverrons le code de la boîte à clés le jour de l’arrivée, une fois l’enregistrement en ligne et le reste du paiement effectués.",
+  ),
+  cofreMensagem: l(
+    "Enviamos-lhe o código do cofre por mensagem no dia da chegada, depois de feito o check-in online.",
+    "We will send you the key safe code by message on arrival day, once the online check-in is done.",
+    "Le enviaremos el código de la caja por mensaje el día de llegada, una vez hecho el check-in online.",
+    "Nous vous enverrons le code de la boîte à clés par message le jour de l’arrivée, une fois l’enregistrement en ligne effectué.",
   ),
   cofreFalta: l(
     "Enviamos-lhe o código do cofre antes da chegada.",
@@ -179,8 +185,9 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
   if (!r || !r.checkin || !r.checkout || !guia || !casa) notFound();
 
   const peloAnfitriao = cofrePeloAnfitriao(r);
+  const direta = reservaDireta(r);
   const [checkin, wifi, cofreGuardado, rascunho] = await Promise.all([obterCheckin(r.id), wifiDaCasa(guia.slug), cofreDaCasa(r.al!), obterRascunho(r.id)]);
-  // Reserva direta: o código nunca sai do servidor; o Bruno envia-o depois do resto do pagamento.
+  // O código nunca sai do servidor: o Bruno envia-o à ordem dele (mensagem do código na gestão).
   const cofre = peloAnfitriao ? "" : cofreGuardado;
   const hoje = hojeLisboa();
   const terminou = hoje > r.checkout;
@@ -329,7 +336,7 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
               ) : (
                 <>
                   <p className="mt-4 text-cinza">
-                    <T t={peloAnfitriao ? S.checkinTextoDireta : S.checkinTexto} />
+                    <T t={direta ? S.checkinTextoDireta : S.checkinTexto} />
                   </p>
                   <div className="mt-6">
                     <CheckinEstadia
@@ -409,7 +416,7 @@ export default async function EstadiaPage({ params }: { params: Promise<{ token:
               <div className="mt-10">
                 {peloAnfitriao ? (
                   <p className="border border-dashed border-ouro/70 bg-pedra p-5">
-                    <T t={S.cofreAnfitriao} />
+                    <T t={direta ? S.cofreAnfitriao : S.cofreMensagem} />
                   </p>
                 ) : !cofre ? (
                   <p className="border border-dashed border-ouro/70 bg-pedra p-5">
