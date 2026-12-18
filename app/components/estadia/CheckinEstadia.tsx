@@ -38,6 +38,12 @@ const X = {
   tipoDoc: t("Tipo de documento", "Document type", "Tipo de documento", "Type de document"),
   numDoc: t("N.º do documento", "Document number", "N.º de documento", "N° du document"),
   paisDoc: t("País emissor do documento", "Document issuing country", "País de expedición", "Pays de délivrance"),
+  soNomePT: t(
+    "Hóspede português: basta o nome e o apelido. Os outros dados são opcionais (só os estrangeiros são comunicados às autoridades).",
+    "Portuguese guest: first and last name are enough. The other details are optional (only foreign guests are reported to the authorities).",
+    "Huésped portugués: basta el nombre y el apellido. Los demás datos son opcionales (solo se comunican a las autoridades los extranjeros).",
+    "Voyageur portugais : le prénom et le nom suffisent. Les autres informations sont facultatives (seuls les étrangers sont déclarés aux autorités).",
+  ),
   escolher: t("Escolher…", "Choose…", "Elegir…", "Choisir…"),
   notas: t("Observações (opcional)", "Notes (optional)", "Observaciones (opcional)", "Remarques (facultatif)"),
   aceito: t("Li e aceito as regras da casa.", "I have read and accept the house rules.", "He leído y acepto las normas de la casa.", "J’ai lu et j’accepte le règlement de la maison."),
@@ -524,6 +530,7 @@ export default function CheckinEstadia({
             {X.nacionalidade[L]}
             {selPais(i, "nacionalidade")}
           </label>
+          {h.nacionalidade === "PT" && <p className="text-sm text-cinza sm:col-span-2">{X.soNomePT[L]}</p>}
           <label className={rotulo}>
             {X.residencia[L]}
             {selPais(i, "residencia")}

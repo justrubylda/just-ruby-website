@@ -87,8 +87,14 @@ export default function CheckinOnline({
     e.preventDefault();
     const f = e.currentTarget;
     let primeiro: HTMLElement | null = null;
+    // Portugueses não vão ao SIBA (só estrangeiros, Lei 23/2007): para eles basta o nome.
+    const portugues = (i: string) =>
+      /^(pt|portugal|portugu[eê]s[a]?|portuguese|portugais[e]?|portugu[eé]s[a]?)$/i.test(
+        ((f.elements.namedItem(`nac${i}`) as HTMLInputElement | null)?.value ?? "").trim(),
+      );
     f.querySelectorAll<HTMLInputElement>("[required]").forEach((el) => {
-      const mau = el.type === "checkbox" ? !el.checked : !el.value.trim();
+      const m = /^(nasc|res|doc|pais)(\d+)$/.exec(el.getAttribute("name") ?? "");
+      const mau = m && portugues(m[2]) ? false : el.type === "checkbox" ? !el.checked : !el.value.trim();
       el.setAttribute("aria-invalid", String(mau));
       if (mau && !primeiro) primeiro = el;
     });
