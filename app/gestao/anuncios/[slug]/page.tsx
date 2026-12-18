@@ -69,7 +69,8 @@ export default async function EditorAnuncio({
           Ver no site
         </Link>
       </div>
-      <h1 className="font-display text-3xl">Editor de anúncios</h1>
+      <p className="text-sm font-semibold uppercase tracking-wider text-cinza">Editor de anúncios</p>
+      <h1 className="font-display text-3xl">{casa.nome}</h1>
 
       <div className="my-5 inline-flex rounded-full bg-black/5 p-1">
         <Link href={`/gestao/anuncios/${slug}`} className={aba("espaco")}>
@@ -161,10 +162,10 @@ export default async function EditorAnuncio({
             {guia ? `Entrada ${guia.checkIn.pt}${guia.checkOut ? ` · saída ${guia.checkOut.pt}` : ""}` : casa.checkOut ? `Saída até às ${casa.checkOut}` : "Por preencher"}
           </Seccao>
           <section id="cofre" className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm">
-            <h2 className="font-semibold">Código do cofre das chaves</h2>
+            <h2 className="font-semibold">Código do cofre das chaves · {casa.nome}</h2>
             <p className="mt-1 text-sm text-cinza">
-              Vai na mensagem do código (página de cada reserva) e aparece ao hóspede na página da estadia no dia da chegada.
-              Fica na base de dados, não no código público do site.
+              Só segue para o hóspede quando enviar a mensagem do código (página de cada reserva). Não aparece sozinho em
+              lado nenhum. Fica na base de dados, não no código público do site.
             </p>
             <form action={guardarCofreCasa} className="mt-3 flex flex-wrap items-center gap-2">
               <input type="hidden" name="slug" value={slug} />
