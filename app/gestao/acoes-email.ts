@@ -6,7 +6,7 @@ import { configurarMailtrap, desligarMailtrap, guardarSegredoMailtrap } from "./
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { sql } from "./lib/db";
-import { desligarOutlook, guardarEmailColado, lerEmailsOutlook, listarEmailsPendentes, marcarEmail } from "./lib/emailsReservas";
+import { desligarOutlook, guardarEmailColado, lerEmailsOutlook, listarEmailsPendentes, marcarEmail, mudarEstadoPedido, apagarPedido } from "./lib/emailsReservas";
 
 /** Email do Airbnb copiado e colado no site: guarda-o e abre o formulário já preenchido. */
 export async function colarEmailReservaAcao(_: string | null, f: FormData): Promise<string | null> {
@@ -34,8 +34,18 @@ export async function ignorarEmailAcao(f: FormData) {
 export async function arquivarPedidoAcao(f: FormData) {
   await exigirSessao();
   const id = Number(f.get("id"));
-  if (id) await sql()`update pedidos set estado = 'arquivado' where id = ${id}`;
+  if (id) await mudarEstadoPedido(id, "arquivado");
   revalidatePath("/gestao", "layout");
+  redirect("/gestao/reservas/nova?vazio=1");
+}
+
+/** Apaga de vez um pedido do site e as cópias dele (pedido do Bruno, 18/12/2026). */
+export async function apagarPedidoAcao(f: FormData) {
+  await exigirSessao();
+  const id = Number(f.get("id"));
+  if (id) await apagarPedido(id);
+  revalidatePath("/gestao", "layout");
+  if (f.get("voltar") === "pedidos") redirect("/gestao/pedidos");
   redirect("/gestao/reservas/nova?vazio=1");
 }
 

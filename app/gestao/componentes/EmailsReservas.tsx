@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { arquivarPedidoAcao, desligarOutlookAcao, ignorarEmailAcao, verificarEmailAgoraAcao } from "../acoes-email";
+import { apagarPedidoAcao, desligarOutlookAcao, ignorarEmailAcao, verificarEmailAgoraAcao } from "../acoes-email";
 import { dataPT, eur } from "../lib/calculos";
 import type { EmailPendente, PedidoNovo } from "../lib/emailsReservas";
 import { casas } from "@/app/site";
+import BotaoApagar from "./BotaoApagar";
 import ColarEmail from "./ColarEmail";
 import EntradaEmail from "./EntradaEmail";
 import { botao, botaoSec, cartao } from "./ui";
@@ -95,9 +96,9 @@ export default function EmailsReservas({
                     Preencher
                   </Link>
                 )}
-                <form action={arquivarPedidoAcao}>
+                <form action={apagarPedidoAcao} className="px-2">
                   <input type="hidden" name="id" value={p.id} />
-                  <button className="px-2 py-2.5 text-xs text-cinza underline">Arquivar</button>
+                  <BotaoApagar texto="Apagar" confirmacao="Apagar este pedido de vez? Não dá para desfazer." />
                 </form>
               </div>
             </li>

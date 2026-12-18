@@ -334,7 +334,17 @@ export async function mudarEstadoPedido(id: number, estado: string, reservaId: n
       (select casa, chegada, partida, hospedes, lower(trim(coalesce(nome, ''))) from pedidos where id = ${id}))`;
 }
 
-// ---------------- Categoria "Tratado - Claude - Reserva" no Outlook ----------------
+/**
+ * Apaga um pedido e as cópias dele (mesma casa, datas, hóspedes e nome) que não deram reserva.
+ * Um pedido que já deu reserva nunca é apagado.
+ */
+export async function apagarPedido(id: number) {
+  await sql()`delete from pedidos where reserva_id is null and estado <> 'reserva' and (id = ${id} or
+    (casa, chegada, partida, hospedes, lower(trim(coalesce(nome, '')))) =
+      (select casa, chegada, partida, hospedes, lower(trim(coalesce(nome, ''))) from pedidos where id = ${id}))`;
+}
+
+// ---------------- Categoria "Tratado" - Claude - Reserva" no Outlook ----------------
 
 async function tokenOutlook() {
   if (!outlookConfigurado()) return null;
