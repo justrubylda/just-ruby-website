@@ -8,23 +8,28 @@ import { listarMovimentos } from "../lib/contas";
 import { entradasPorReserva, inicioExtrato, recebimentoDe } from "../lib/porReceber";
 import { listarAlojamentos, listarReservas } from "../lib/reservas";
 import { listarEmailsPendentes, listarPedidosNovos, verificarEmailSeAntigo } from "../lib/emailsReservas";
-import { SelectAuto } from "../componentes/Filtros";
+import { SelectVarios } from "../componentes/Filtros";
 import { Etiqueta, SemBaseDados, Titulo, botao, botaoSec, campo } from "../componentes/ui";
+
+/** Valores escolhidos num filtro (o parâmetro pode vir repetido); "Todos"/"Todas" = sem filtro. */
+const varios = (v: string | string[] | undefined) =>
+  (Array.isArray(v) ? v : v ? [v] : []).filter((x) => x && x !== "Todos" && x !== "Todas");
 
 const ESTADOS: Estado[] = ["Por faturar", "Futura", "Faturado", "Sem fatura", "Cancelada"];
 
-export default async function Reservas({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+export default async function Reservas({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await exigirSessao();
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
   const hoje = hojeISO();
-  const anoAtual = hoje.slice(0, 4);
-  const ano = sp.ano ?? anoAtual;
-  const al = sp.al ?? "Todos";
-  const estado = sp.estado ?? "Todos";
-  const plataforma = sp.plataforma ?? "Todas";
-  const q = (sp.q ?? "").trim().toLowerCase();
-  const receb = sp.receb ?? "Todos";
+  // Filtros de escolha múltipla; nada escolhido = tudo (pedido do Bruno, 18/12/2026).
+  const ano = varios(sp.ano);
+  const al = varios(sp.al);
+  const estado = varios(sp.estado);
+  const plataforma = varios(sp.plataforma);
+  const receb = varios(sp.receb);
+  const qTexto = typeof sp.q === "string" ? sp.q : "";
+  const q = qTexto.trim().toLowerCase();
   await verificarEmailSeAntigo(); // email just_ruby@outlook.pt: reservas novas do Airbnb
   await verificarMailtrap(); // reservas reencaminhadas do Outlook para o Mailtrap
   const [todas, als, emails, pedidosNovos, movs] = await Promise.all([
@@ -43,15 +48,14 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   const lista = todas
     .map((r) => ({ r, c: calcular(r, hoje), rb: recebimentoDe(r, entradas, inicio) }))
     .filter(({ r, c, rb }) => {
-      if (receb === "Por receber" && !(rb && rb.falta > 0)) return false;
-      if (receb === "Recebido" && !(rb && rb.falta === 0)) return false;
-      // O ano atual mostra também as reservas dos anos seguintes já marcadas (pedido do Bruno,
-      // 18/12/2026: a reserva de janeiro não aparecia na lista de 2026).
-      const anoR = r.checkin?.slice(0, 4);
-      if (ano !== "Todos" && anoR !== ano && !(ano === anoAtual && anoR && anoR > ano)) return false;
-      if (al !== "Todos" && r.al !== al) return false;
-      if (estado !== "Todos" && c.estado !== estado) return false;
-      if (plataforma !== "Todas" && r.plataforma !== plataforma) return false;
+      if (receb.length) {
+        const estadoReceb = rb && rb.falta > 0 ? "Por receber" : rb && rb.falta === 0 ? "Recebido" : null;
+        if (!estadoReceb || !receb.includes(estadoReceb)) return false;
+      }
+      if (ano.length && !ano.includes(r.checkin?.slice(0, 4) ?? "")) return false;
+      if (al.length && !al.includes(r.al ?? "")) return false;
+      if (estado.length && !estado.includes(c.estado)) return false;
+      if (plataforma.length && !plataforma.includes(r.plataforma ?? "")) return false;
       if (q) {
         const t = [r.hospede, r.nif, r.fatura, r.cod_reserva, r.notas, r.morada].join(" ").toLowerCase();
         if (!t.includes(q)) return false;
@@ -65,8 +69,17 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   const jaDevia = faltam.filter((x) => (x.r.checkin ?? "") <= hoje);
   const futuras = faltam.filter((x) => (x.r.checkin ?? "") > hoje);
   const somaFalta = (l: typeof lista) => l.reduce((s, x) => s + (x.rb?.falta ?? 0), 0);
-  const filtros = new URLSearchParams({ ano, al, estado, plataforma, q: sp.q ?? "" }).toString();
-  const linkReceb = `/gestao/reservas?${new URLSearchParams({ ano, al, estado, plataforma, q: sp.q ?? "", receb: "Por receber" })}`;
+  const params = (extra: [string, string][] = []) =>
+    new URLSearchParams([
+      ...ano.map((v): [string, string] => ["ano", v]),
+      ...al.map((v): [string, string] => ["al", v]),
+      ...estado.map((v): [string, string] => ["estado", v]),
+      ...plataforma.map((v): [string, string] => ["plataforma", v]),
+      ...(qTexto ? [["q", qTexto] as [string, string]] : []),
+      ...extra,
+    ]).toString();
+  const filtros = params();
+  const linkReceb = `/gestao/reservas?${params([["receb", "Por receber"]])}`;
   const exportar = `/gestao/exportar?${filtros}`;
 
   return (
@@ -113,14 +126,14 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
       )}
 
       <form className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-6">
-        <SelectAuto name="ano" rotulo="Ano" value={ano} opcoes={["Todos", ...anos].map((a) => ({ valor: a, texto: a === anoAtual ? `${a} e futuras` : a }))} />
-        <SelectAuto name="al" rotulo="Alojamento" value={al} opcoes={["Todos", ...als.map((a) => a.nome)].map((a) => ({ valor: a, texto: a }))} />
-        <SelectAuto name="estado" rotulo="Estado" value={estado} opcoes={["Todos", ...ESTADOS].map((a) => ({ valor: a, texto: a }))} />
-        <SelectAuto name="plataforma" rotulo="Plataforma" value={plataforma} opcoes={["Todas", ...PLATAFORMAS].map((a) => ({ valor: a, texto: a }))} />
-        <SelectAuto name="receb" rotulo="Recebimento" value={receb} opcoes={["Todos", "Por receber", "Recebido"].map((a) => ({ valor: a, texto: a }))} />
+        <SelectVarios name="ano" rotulo="Ano" valores={ano} opcoes={anos.map((a) => ({ valor: a, texto: a }))} />
+        <SelectVarios name="al" rotulo="Alojamento" valores={al} opcoes={als.map((a) => ({ valor: a.nome, texto: a.nome }))} />
+        <SelectVarios name="estado" rotulo="Estado" valores={estado} opcoes={ESTADOS.map((a) => ({ valor: a, texto: a }))} />
+        <SelectVarios name="plataforma" rotulo="Plataforma" valores={plataforma} todos="Todas" opcoes={PLATAFORMAS.map((a) => ({ valor: a, texto: a }))} />
+        <SelectVarios name="receb" rotulo="Recebimento" valores={receb} opcoes={["Por receber", "Recebido"].map((a) => ({ valor: a, texto: a }))} />
         <label className="col-span-2 block sm:col-span-1">
           <span className="block text-xs font-semibold uppercase tracking-wide text-cinza">Procurar</span>
-          <input name="q" defaultValue={sp.q ?? ""} placeholder="Nome, NIF, fatura…" className={campo} />
+          <input name="q" defaultValue={qTexto} placeholder="Nome, NIF, fatura…" className={campo} />
         </label>
       </form>
 

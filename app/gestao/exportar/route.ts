@@ -11,10 +11,12 @@ export async function GET(request: Request) {
   if (!temBaseDados()) return new Response("Sem base de dados", { status: 503 });
   const u = new URL(request.url);
   const p = (k: string, d: string) => u.searchParams.get(k) || d;
-  const ano = p("ano", "Todos");
-  const al = p("al", "Todos");
-  const estado = p("estado", "Todos");
-  const plataforma = p("plataforma", "Todas");
+  // filtros de escolha múltipla (parâmetro repetido); nada ou "Todos" = sem filtro
+  const varios = (k: string) => u.searchParams.getAll(k).filter((x) => x && x !== "Todos" && x !== "Todas");
+  const ano = varios("ano");
+  const al = varios("al");
+  const estado = varios("estado");
+  const plataforma = varios("plataforma");
   const q = (u.searchParams.get("q") ?? "").trim().toLowerCase();
   const formato = p("formato", "xlsx");
   const hoje = hojeISO();
@@ -48,10 +50,10 @@ export async function GET(request: Request) {
   const linhas: Valor[][] = [];
   for (const r of todas) {
     const c = calcular(r, hoje);
-    if (ano !== "Todos" && r.checkin?.slice(0, 4) !== ano) continue;
-    if (al !== "Todos" && r.al !== al) continue;
-    if (estado !== "Todos" && c.estado !== estado) continue;
-    if (plataforma !== "Todas" && r.plataforma !== plataforma) continue;
+    if (ano.length && !ano.includes(r.checkin?.slice(0, 4) ?? "")) continue;
+    if (al.length && !al.includes(r.al ?? "")) continue;
+    if (estado.length && !estado.includes(c.estado)) continue;
+    if (plataforma.length && !plataforma.includes(r.plataforma ?? "")) continue;
     if (q && ![r.hospede, r.nif, r.fatura, r.cod_reserva, r.notas, r.morada].join(" ").toLowerCase().includes(q)) continue;
     const temValor = r.total != null || r.recebido != null;
     linhas.push([
@@ -61,7 +63,7 @@ export async function GET(request: Request) {
     ]);
   }
 
-  const nome = `reservas-${ano === "Todos" ? "todas" : ano}${al !== "Todos" ? `-${al.replace(/\s+/g, "-")}` : ""}`;
+  const nome = `reservas-${ano.length ? ano.join("-") : "todas"}${al.length ? `-${al.join("-").replace(/\s+/g, "-")}` : ""}`;
   const cabecalhos = (tipo: string, ext: string) => ({
     "Content-Type": tipo,
     "Content-Disposition": `attachment; filename="${nome}.${ext}"`,
