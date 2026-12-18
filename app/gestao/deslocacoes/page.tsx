@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CampoData from "@/app/components/CampoData";
 import {
   confirmarTodasAcao,
   editarDeslocacaoAcao,
@@ -341,7 +342,7 @@ async function PagamentoCandidatos({
         <>
           <label className="block">
             <span className={rotulo}>Transferido a</span>
-            <input type="date" name="pago_em" className={`${campo} py-1.5`} defaultValue={cand[0]?.data ?? ""} required />
+            <CampoData name="pago_em" className={`${campo} py-1.5`} defaultValue={cand[0]?.data ?? ""} required />
           </label>
           {cand.length > 0 && (
             <label className="block min-w-0 flex-1">
@@ -451,7 +452,7 @@ function FormLinha({ acao, p, mes, d }: { acao: (f: FormData) => Promise<void>; 
       </label>
       <label className="block">
         <span className={rotulo}>Data</span>
-        <input type="date" name="data" defaultValue={d?.data ?? hojeMes} required className={campo} />
+        <CampoData name="data" defaultValue={d?.data ?? hojeMes} required className={campo} />
       </label>
       {d ? (
         <label className="col-span-2 block sm:col-span-4">

@@ -5,6 +5,7 @@ import type { Lingua } from "../../guias";
 import { paisesEm } from "../../paises";
 import Copiar from "./Copiar";
 import { useLingua } from "./Lingua";
+import CampoData from "../CampoData";
 
 // NÃO ESTÁ EM USO (20/11/2026): o guia deixou de pedir os dados dos hóspedes.
 // O componente fica aqui para poder voltar sem ser refeito — basta importá-lo
@@ -148,11 +149,11 @@ export default function CheckinOnline({
           <legend className="mb-3 font-display text-xl">{X.estadia[L]}</legend>
           <label className={rotulo}>
             {X.entrada[L]}
-            <input name="entrada" type="date" required className={campo} />
+            <CampoData name="entrada" required className={campo} />
           </label>
           <label className={rotulo}>
             {X.saida[L]}
-            <input name="saida" type="date" required className={campo} />
+            <CampoData name="saida" required className={campo} />
           </label>
           <label className={rotulo}>
             {X.hora[L]}
@@ -190,7 +191,7 @@ export default function CheckinOnline({
             </label>
             <label className={rotulo}>
               {X.nascimento[L]}
-              <input name={`nasc${i}`} type="date" required className={campo} />
+              <CampoData name={`nasc${i}`} required className={campo} />
             </label>
             <label className={rotulo}>
               {X.nacionalidade[L]}
