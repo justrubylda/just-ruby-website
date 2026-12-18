@@ -7,6 +7,7 @@ import { eur } from "../lib/calculos";
 import { CATEGORIAS, ESTADOS_DESPESA, NIF_EMPRESA, NOMES_LOCALIDADES, PAGO_POR, TIPOS_COMBUSTIVEL, regraDedutivel, type Despesa } from "../lib/contas-comum";
 import { comprimirImagem } from "./comprimirImagem";
 import { botao, botaoSec, campo, rotulo } from "./ui";
+import CampoData from "@/app/components/CampoData";
 
 const num = (s: string) => {
   const t = s.replace(/\s|€/g, "");
@@ -43,7 +44,11 @@ export default function FormDespesa({
   const C = ({ nome, texto, tipo = "text", dica, ...resto }: { nome: keyof Despesa; texto: string; tipo?: string; dica?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
     <label className="block">
       <span className={rotulo}>{texto}</span>
-      <input name={nome} type={tipo} defaultValue={paraTexto(despesa[nome])} className={campo} {...resto} />
+      {tipo === "date" ? (
+        <CampoData name={nome} defaultValue={paraTexto(despesa[nome])} required={resto.required} className={campo} />
+      ) : (
+        <input name={nome} type={tipo} defaultValue={paraTexto(despesa[nome])} className={campo} {...resto} />
+      )}
       {dica && <span className="mt-0.5 block text-xs text-cinza">{dica}</span>}
     </label>
   );

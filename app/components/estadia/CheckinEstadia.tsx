@@ -8,6 +8,7 @@ import { useLingua } from "../guia/Lingua";
 import { TIPOS_DOC, faltasHospede, type HospedeCheckin, type HospedeGuardado } from "./comum";
 import Assinatura from "./Assinatura";
 import { enviarCheckin, guardarCheckin, guardarRascunho, lerDocumentoAcao } from "@/app/(hospedes)/estadia/acoes";
+import CampoData from "../CampoData";
 
 // Check-in online da página da estadia: os dados de cada hóspede ficam gravados na
 // reserva (base de dados), para o registo obrigatório e os boletins SIBA.
@@ -517,7 +518,7 @@ export default function CheckinEstadia({
           </label>
           <label className={rotulo}>
             {X.nascimento[L]}
-            <input type="date" value={h.nascimento} onChange={(e) => mudarH(i, "nascimento", e.target.value)} aria-invalid={inv(`nascimento${i}`)} className={campo} />
+            <CampoData value={h.nascimento} onChange={(x) => mudarH(i, "nascimento", x)} aria-invalid={inv(`nascimento${i}`)} className={campo} />
           </label>
           <label className={rotulo}>
             {X.nacionalidade[L]}

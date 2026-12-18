@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { criarBloqueioAcao } from "../acoes";
 import { botao, campo, rotulo } from "../componentes/ui";
+import CampoData from "@/app/components/CampoData";
 
 export default function FormBloqueio({ casas, hoje }: { casas: string[]; hoje: string }) {
   const [erro, acao, aEnviar] = useActionState(criarBloqueioAcao, null);
@@ -25,11 +26,11 @@ export default function FormBloqueio({ casas, hoje }: { casas: string[]; hoje: s
       </label>
       <label className="block">
         <span className={rotulo}>Primeira noite bloqueada</span>
-        <input name="inicio" type="date" min={hoje} required className={campo} />
+        <CampoData name="inicio" min={hoje} required className={campo} />
       </label>
       <label className="block">
         <span className={rotulo}>Fica livre a partir de</span>
-        <input name="fim" type="date" min={hoje} required className={campo} />
+        <CampoData name="fim" min={hoje} required className={campo} />
         <span className="mt-1 block text-xs text-cinza">Como um check-out: neste dia já pode entrar outro hóspede.</span>
       </label>
       {erro && (
