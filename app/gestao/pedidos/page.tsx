@@ -98,11 +98,11 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
                     Criar reserva
                   </Link>
                 )}
-                {p.estado === "arquivado" && (
+                {p.estado !== "reserva" && (
                   <form action={mudarPedido}>
                     <input type="hidden" name="id" value={p.id} />
-                    <input type="hidden" name="estado" value="novo" />
-                    <button className={botaoSec}>Voltar a novo</button>
+                    <input type="hidden" name="estado" value={p.estado === "novo" ? "arquivado" : "novo"} />
+                    <button className={botaoSec}>{p.estado === "novo" ? "Arquivar" : "Voltar a novo"}</button>
                   </form>
                 )}
                 {!p.reserva_id && (
