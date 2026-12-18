@@ -18,7 +18,8 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   if (!temBaseDados()) return <SemBaseDados />;
   const sp = await searchParams;
   const hoje = hojeISO();
-  const ano = sp.ano ?? hoje.slice(0, 4);
+  const anoAtual = hoje.slice(0, 4);
+  const ano = sp.ano ?? anoAtual;
   const al = sp.al ?? "Todos";
   const estado = sp.estado ?? "Todos";
   const plataforma = sp.plataforma ?? "Todas";
@@ -44,7 +45,10 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
     .filter(({ r, c, rb }) => {
       if (receb === "Por receber" && !(rb && rb.falta > 0)) return false;
       if (receb === "Recebido" && !(rb && rb.falta === 0)) return false;
-      if (ano !== "Todos" && r.checkin?.slice(0, 4) !== ano) return false;
+      // O ano atual mostra também as reservas dos anos seguintes já marcadas (pedido do Bruno,
+      // 18/12/2026: a reserva de janeiro não aparecia na lista de 2026).
+      const anoR = r.checkin?.slice(0, 4);
+      if (ano !== "Todos" && anoR !== ano && !(ano === anoAtual && anoR && anoR > ano)) return false;
       if (al !== "Todos" && r.al !== al) return false;
       if (estado !== "Todos" && c.estado !== estado) return false;
       if (plataforma !== "Todas" && r.plataforma !== plataforma) return false;
@@ -109,7 +113,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
       )}
 
       <form className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-6">
-        <SelectAuto name="ano" rotulo="Ano" value={ano} opcoes={["Todos", ...anos].map((a) => ({ valor: a, texto: a }))} />
+        <SelectAuto name="ano" rotulo="Ano" value={ano} opcoes={["Todos", ...anos].map((a) => ({ valor: a, texto: a === anoAtual ? `${a} e futuras` : a }))} />
         <SelectAuto name="al" rotulo="Alojamento" value={al} opcoes={["Todos", ...als.map((a) => a.nome)].map((a) => ({ valor: a, texto: a }))} />
         <SelectAuto name="estado" rotulo="Estado" value={estado} opcoes={["Todos", ...ESTADOS].map((a) => ({ valor: a, texto: a }))} />
         <SelectAuto name="plataforma" rotulo="Plataforma" value={plataforma} opcoes={["Todas", ...PLATAFORMAS].map((a) => ({ valor: a, texto: a }))} />
