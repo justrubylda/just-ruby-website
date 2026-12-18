@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { todasAsCasas as casas } from "@/app/site";
 import { mudarPedido } from "../acoes";
+import { apagarPedidoAcao } from "../acoes-email";
+import BotaoApagar from "../componentes/BotaoApagar";
 import { exigirSessao } from "../lib/acesso";
 import { dataPT } from "../lib/calculos";
 import { garantirTabelas, sql, temBaseDados } from "../lib/db";
@@ -96,11 +98,20 @@ export default async function Pedidos({ searchParams }: { searchParams: Promise<
                     Criar reserva
                   </Link>
                 )}
-                <form action={mudarPedido}>
-                  <input type="hidden" name="id" value={p.id} />
-                  <input type="hidden" name="estado" value={p.estado === "novo" ? "arquivado" : "novo"} />
-                  <button className={botaoSec}>{p.estado === "novo" ? "Arquivar" : "Voltar a novo"}</button>
-                </form>
+                {p.estado === "arquivado" && (
+                  <form action={mudarPedido}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <input type="hidden" name="estado" value="novo" />
+                    <button className={botaoSec}>Voltar a novo</button>
+                  </form>
+                )}
+                {!p.reserva_id && (
+                  <form action={apagarPedidoAcao}>
+                    <input type="hidden" name="id" value={p.id} />
+                    <input type="hidden" name="voltar" value="pedidos" />
+                    <BotaoApagar texto="Apagar" confirmacao="Apagar este pedido de vez? Não dá para desfazer." />
+                  </form>
+                )}
               </div>
             </li>
           );
