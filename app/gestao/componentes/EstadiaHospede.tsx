@@ -111,7 +111,7 @@ export function mensagensEstadia(r: Reserva, link: string) {
 }
 
 /** Mensagem com o código do cofre, para enviar ao hóspede no dia da chegada (pt e en). */
-export function mensagensCofre(r: Reserva, link: string, cofre: string) {
+export function mensagensCofre(r: Reserva, cofre: string) {
   const nome = (r.hospede ?? "").trim().split(/\s+/)[0];
   const ola = nome && !/^h[óo]spede/i.test(nome) ? nome : "";
   const slug = r.al ? slugDoAl(r.al) : null;
@@ -123,9 +123,6 @@ export function mensagensCofre(r: Reserva, link: string, cofre: string) {
       "",
       `O código do cofre das chaves do ${casa} é: ${cofre}`,
       "",
-      "Na página da estadia têm onde fica o cofre e as instruções para entrar:",
-      link,
-      "",
       depois?.pt ?? "Depois de tirar as chaves, voltem a fechar o cofre e baralhem os dígitos.",
       "À saída, deixem as chaves de novo no cofre, com os dígitos baralhados.",
       "",
@@ -136,9 +133,6 @@ export function mensagensCofre(r: Reserva, link: string, cofre: string) {
       `Hello${ola ? ` ${ola}` : ""}!`,
       "",
       `The key safe code for ${casa} is: ${cofre}`,
-      "",
-      "The stay page shows where the key safe is and how to get in:",
-      link,
       "",
       depois?.en ?? "Once you have the keys, please close the safe again and scramble the digits.",
       "When you leave, please put the keys back in the key safe and scramble the digits.",
@@ -231,7 +225,7 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
   const rascunho = c ? null : await obterRascunho(r.id);
   const msg = mensagensEstadia(r, link);
   const cofre = await cofreDaCasa(r.al);
-  const msgCofre = cofre ? mensagensCofre(r, link, cofre) : null;
+  const msgCofre = cofre ? mensagensCofre(r, cofre) : null;
   const slugCasa = slugDoAl(r.al);
   const voltar = `/gestao/reservas/${r.id}`;
   return (
