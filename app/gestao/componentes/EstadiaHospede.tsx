@@ -2,8 +2,9 @@ import { apagarCheckinAcao, marcarSibaAcao } from "../acoes-estadia";
 import type { Reserva } from "../lib/calculos";
 import { slugDoAl } from "../lib/calendario";
 import { faltasHospede } from "@/app/components/estadia/comum";
-import { CODIGO_AIRBNB, hojeLisboa, obterCheckin, obterRascunho, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
+import { CODIGO_AIRBNB, cofreDaCasa, hojeLisboa, obterCheckin, obterRascunho, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
 import { site } from "@/app/site";
+import { getGuia } from "@/app/guias";
 import Copiar from "./Copiar";
 
 // as datas chegam como texto (JSON) ou como Date (colunas timestamptz lidas diretamente)
@@ -109,6 +110,45 @@ export function mensagensEstadia(r: Reserva, link: string) {
   };
 }
 
+/** Mensagem com o código do cofre, para enviar ao hóspede no dia da chegada (pt e en). */
+export function mensagensCofre(r: Reserva, link: string, cofre: string) {
+  const nome = (r.hospede ?? "").trim().split(/\s+/)[0];
+  const ola = nome && !/^h[óo]spede/i.test(nome) ? nome : "";
+  const slug = r.al ? slugDoAl(r.al) : null;
+  const depois = slug ? getGuia(slug)?.cofreDepois : undefined;
+  const casa = r.al === "Nosso Cantinho" ? "O Nosso Cantinho" : r.al ?? "";
+  return {
+    pt: [
+      `Olá${ola ? ` ${ola}` : ""}!`,
+      "",
+      `O código do cofre das chaves do ${casa} é: ${cofre}`,
+      "",
+      "Na página da estadia têm onde fica o cofre e as instruções para entrar:",
+      link,
+      "",
+      depois?.pt ?? "Depois de tirar as chaves, voltem a fechar o cofre e baralhem os dígitos.",
+      "À saída, deixem as chaves de novo no cofre, com os dígitos baralhados.",
+      "",
+      "Boa estadia!",
+      "Bruno Justino",
+    ].join("\n"),
+    en: [
+      `Hello${ola ? ` ${ola}` : ""}!`,
+      "",
+      `The key safe code for ${casa} is: ${cofre}`,
+      "",
+      "The stay page shows where the key safe is and how to get in:",
+      link,
+      "",
+      depois?.en ?? "Once you have the keys, please close the safe again and scramble the digits.",
+      "When you leave, please put the keys back in the key safe and scramble the digits.",
+      "",
+      "Enjoy your stay!",
+      "Bruno Justino",
+    ].join("\n"),
+  };
+}
+
 /** Lista dos hóspedes de um check-in, pela ordem dos campos do boletim SIBA. */
 export function TabelaHospedes({ c }: { c: Checkin }) {
   return (
@@ -190,6 +230,9 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
   const c = await obterCheckin(r.id);
   const rascunho = c ? null : await obterRascunho(r.id);
   const msg = mensagensEstadia(r, link);
+  const cofre = await cofreDaCasa(r.al);
+  const msgCofre = cofre ? mensagensCofre(r, link, cofre) : null;
+  const slugCasa = slugDoAl(r.al);
   const voltar = `/gestao/reservas/${r.id}`;
   return (
     <div className="mt-6 rounded-lg border border-ouro/40 bg-white p-4">
@@ -257,6 +300,30 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
             <pre className="mt-2 whitespace-pre-wrap rounded-md bg-pedra/60 p-3 font-sans text-sm">{msg[k]}</pre>
           </div>
         ))}
+      </div>
+
+      <div className="mt-4 border-t border-black/5 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-cinza">Mensagem com o código do cofre (enviar no dia da chegada)</span>
+          <a href={`/gestao/anuncios/${slugCasa}?tab=chegada#cofre`} className="text-xs font-semibold underline underline-offset-4">
+            {cofre ? `Código do ${r.al}: ${cofre} · mudar` : "Introduzir o código do cofre"}
+          </a>
+        </div>
+        {msgCofre ? (
+          <div className="mt-2 grid gap-3 md:grid-cols-2">
+            {(["pt", "en"] as const).map((k) => (
+              <div key={k}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-cinza">{k === "pt" ? "Português" : "Inglês"}</span>
+                  <Copiar texto={msgCofre[k]} rotulo={k === "pt" ? "Copiar" : "Copy"} />
+                </div>
+                <pre className="mt-2 whitespace-pre-wrap rounded-md bg-pedra/60 p-3 font-sans text-sm">{msgCofre[k]}</pre>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-cinza">Ainda não há código do cofre para esta casa. Introduza-o no anúncio da casa (Guia de chegada) e a mensagem aparece aqui.</p>
+        )}
       </div>
     </div>
   );

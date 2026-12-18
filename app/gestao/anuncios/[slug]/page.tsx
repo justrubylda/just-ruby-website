@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGuia } from "@/app/guias";
 import { rotaCasa } from "@/app/i18n";
-import { mudarOnline } from "../../acoes";
+import { guardarCofreCasa, mudarOnline } from "../../acoes";
+import { cofreDaCasa } from "../../lib/estadia";
 import { exigirSessao } from "../../lib/acesso";
 import { temBaseDados } from "../../lib/db";
 import { lerPrecos } from "../../lib/precos";
@@ -50,6 +51,7 @@ export default async function EditorAnuncio({
   const a = lista.find((x) => x.casa.slug === slug);
   if (!a) notFound();
   const { casa, al, publicado } = a;
+  const cofre = await cofreDaCasa(al);
   const guia = getGuia(slug);
   const p = precos.casas.find((c) => c.al === al);
   const periodos = precos.periodos.filter((x) => x.al === al);
@@ -158,8 +160,30 @@ export default async function EditorAnuncio({
           <Seccao titulo="Check-in e check-out">
             {guia ? `Entrada ${guia.checkIn.pt}${guia.checkOut ? ` · saída ${guia.checkOut.pt}` : ""}` : casa.checkOut ? `Saída até às ${casa.checkOut}` : "Por preencher"}
           </Seccao>
-          <Seccao titulo="Wi-Fi e código do cofre" href="/gestao/alojamentos">
-            Rede e palavra-passe do Wi-Fi do guia e código do cofre (página da estadia).
+          <section id="cofre" className="rounded-2xl border border-black/5 bg-white p-5 shadow-sm">
+            <h2 className="font-semibold">Código do cofre das chaves</h2>
+            <p className="mt-1 text-sm text-cinza">
+              Vai na mensagem do código (página de cada reserva) e aparece ao hóspede na página da estadia no dia da chegada.
+              Fica na base de dados, não no código público do site.
+            </p>
+            <form action={guardarCofreCasa} className="mt-3 flex flex-wrap items-center gap-2">
+              <input type="hidden" name="slug" value={slug} />
+              <input
+                name="cofre"
+                defaultValue={cofre}
+                autoComplete="off"
+                maxLength={40}
+                placeholder="Ex.: 1234"
+                aria-label="Código do cofre"
+                className="w-40 rounded-md border border-black/15 px-3 py-2 font-mono text-lg tracking-widest"
+              />
+              <button className={botao}>Guardar</button>
+              {sp.cofre === "ok" && <span className="text-sm font-semibold text-[#1f5f2b]">✓ Guardado</span>}
+            </form>
+            {!cofre && <p className="mt-2 text-sm text-[#8a2b1f]">Ainda sem código: a mensagem do código não aparece nas reservas desta casa.</p>}
+          </section>
+          <Seccao titulo="Wi-Fi" href="/gestao/alojamentos">
+            Rede e palavra-passe do Wi-Fi do guia.
           </Seccao>
           <Seccao titulo="Guia do hóspede" href={guia ? `/guia/${slug}` : undefined}>
             {guia ? "Abrir o guia da casa" : "Ainda não há guia para esta casa: envie-me as horas, as regras e as instruções de chegada."}
