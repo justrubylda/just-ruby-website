@@ -218,7 +218,19 @@ export async function guardarReserva(_: EstadoReserva, f: FormData): Promise<Est
   // Certificação antes de gravar (pedido do Bruno, 10/12/2026: "Não pode haver duplicado de
   // reservas"): outra reserva nas mesmas noites desta casa, ou com o mesmo código, bloqueia
   // sempre — abre-se e completa-se a existente. Bloqueios do calendário só pedem confirmação.
-  const duplicados = await reservasDuplicadas(d.al, d.checkin, d.checkout, d.cod_reserva, id);
+  let duplicados = await reservasDuplicadas(d.al, d.checkin, d.checkout, d.cod_reserva, id);
+  // Ao editar uma reserva que já existe, só bloqueia um duplicado novo: se a sobreposição já lá
+  // estava antes (mesma casa e datas gravadas), deixa gravar as outras alterações (pedido do
+  // Bruno, 18/12/2026: uma reserva faturada não se deixava alterar por causa de outra antiga).
+  if (id && duplicados.length) {
+    const antes = await obterReserva(id);
+    if (antes?.al && antes.checkin) {
+      const jaExistiam = new Set(
+        (await reservasDuplicadas(antes.al, antes.checkin, antes.checkout, antes.cod_reserva, id)).map((x) => x.id)
+      );
+      duplicados = duplicados.filter((x) => !jaExistiam.has(x.id));
+    }
+  }
   if (duplicados.length) return { duplicados };
   if (f.get("confirmar") !== "1") {
     const conflitos = await bloqueiosNasDatas(d.al, d.checkin, d.checkout);
