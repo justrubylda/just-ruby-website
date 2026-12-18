@@ -217,3 +217,21 @@ export const valorCookieCofre = (id: number) => `${id}.${assinaturaCofre(id)}`;
 export function cofreLiberado(valor: string | undefined, id: number) {
   return Boolean(valor) && iguaisSeguro(valor!, valorCookieCofre(id));
 }
+
+// ---------- página da chegada (link da mensagem do código do cofre) ----------
+// Link próprio, diferente do da página da estadia: só segue para o hóspede quando o Bruno
+// envia a mensagem do código (nada é enviado sozinho). Mostra o código, a localização e o
+// essencial para entrar. /chegada/<n.º da reserva>-<assinatura>
+
+const assinaturaChegada = (id: number) =>
+  assinarSite(`chegada:${id}`, process.env.DATABASE_URL ?? process.env.POSTGRES_URL ?? "").slice(0, 24);
+
+export const codigoChegada = (id: number) => `${id}-${assinaturaChegada(id)}`;
+
+/** N.º da reserva de um código de chegada válido; null se o código não for deste site. */
+export function idDoCodigoChegada(codigo: string): number | null {
+  const m = /^(\d{1,9})-([A-Za-z0-9_-]{24})$/.exec(codigo);
+  if (!m) return null;
+  const id = Number(m[1]);
+  return iguaisSeguro(m[2], assinaturaChegada(id)) ? id : null;
+}

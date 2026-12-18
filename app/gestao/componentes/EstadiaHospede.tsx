@@ -2,7 +2,7 @@ import { apagarCheckinAcao, marcarSibaAcao } from "../acoes-estadia";
 import type { Reserva } from "../lib/calculos";
 import { slugDoAl } from "../lib/calendario";
 import { faltasHospede } from "@/app/components/estadia/comum";
-import { CODIGO_AIRBNB, cofreDaCasa, hojeLisboa, obterCheckin, obterRascunho, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
+import { CODIGO_AIRBNB, codigoChegada, cofreDaCasa, hojeLisboa, obterCheckin, obterRascunho, paisPT, prazoSiba, precisaSiba, tokenDaReserva, type Checkin } from "../lib/estadia";
 import { site } from "@/app/site";
 import { getGuia } from "@/app/guias";
 import Copiar from "./Copiar";
@@ -111,7 +111,7 @@ export function mensagensEstadia(r: Reserva, link: string) {
 }
 
 /** Mensagem com o código do cofre, para enviar ao hóspede no dia da chegada (pt e en). */
-export function mensagensCofre(r: Reserva, cofre: string) {
+export function mensagensCofre(r: Reserva, cofre: string, chegada: string) {
   const nome = (r.hospede ?? "").trim().split(/\s+/)[0];
   const ola = nome && !/^h[óo]spede/i.test(nome) ? nome : "";
   const slug = r.al ? slugDoAl(r.al) : null;
@@ -123,6 +123,9 @@ export function mensagensCofre(r: Reserva, cofre: string) {
       "",
       `O código do cofre das chaves do ${casa} é: ${cofre}`,
       "",
+      "Localização, como entrar e o Wi-Fi:",
+      chegada,
+      "",
       depois?.pt ?? "Depois de tirar as chaves, voltem a fechar o cofre e baralhem os dígitos.",
       "À saída, deixem as chaves de novo no cofre, com os dígitos baralhados.",
       "",
@@ -133,6 +136,9 @@ export function mensagensCofre(r: Reserva, cofre: string) {
       `Hello${ola ? ` ${ola}` : ""}!`,
       "",
       `The key safe code for ${casa} is: ${cofre}`,
+      "",
+      "Location, how to get in and the Wi-Fi:",
+      chegada,
       "",
       depois?.en ?? "Once you have the keys, please close the safe again and scramble the digits.",
       "When you leave, please put the keys back in the key safe and scramble the digits.",
@@ -225,7 +231,7 @@ export default async function EstadiaHospede({ reserva: r }: { reserva: Reserva 
   const rascunho = c ? null : await obterRascunho(r.id);
   const msg = mensagensEstadia(r, link);
   const cofre = await cofreDaCasa(r.al);
-  const msgCofre = cofre ? mensagensCofre(r, cofre) : null;
+  const msgCofre = cofre ? mensagensCofre(r, cofre, `${site.url}/chegada/${codigoChegada(r.id)}`) : null;
   const slugCasa = slugDoAl(r.al);
   const voltar = `/gestao/reservas/${r.id}`;
   return (
