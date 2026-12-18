@@ -311,12 +311,27 @@ export async function dadosDoPedido(id: number): Promise<(NovaReserva & { pedido
   };
 }
 
-/** Pedidos feitos no formulário do site que ainda não deram reserva (estado "novo"). */
+/** Pedidos feitos no formulário do site que ainda não deram reserva (estado "novo").
+ * Pedidos repetidos (mesma casa, datas, hóspedes e nome) aparecem uma só vez. */
 export async function listarPedidosNovos(): Promise<PedidoNovo[]> {
   await garantirTabelas();
   return (await sql()`
-    select id, criado_em, casa, chegada::text as chegada, partida::text as partida, hospedes, nome, preco::float8 as preco
-    from pedidos where estado = 'novo' order by criado_em desc limit 30`) as unknown as PedidoNovo[];
+    select * from (
+      select distinct on (casa, chegada, partida, hospedes, lower(trim(coalesce(nome, ''))))
+        id, criado_em, casa, chegada::text as chegada, partida::text as partida, hospedes, nome, preco::float8 as preco
+      from pedidos where estado = 'novo'
+      order by casa, chegada, partida, hospedes, lower(trim(coalesce(nome, ''))), criado_em desc
+    ) p order by criado_em desc limit 30`) as unknown as PedidoNovo[];
+}
+
+/**
+ * Muda o estado de um pedido e das cópias dele ainda por tratar (mesma casa, datas, hóspedes e
+ * nome), para que arquivar ou fazer a reserva trate o pedido repetido de uma só vez.
+ */
+export async function mudarEstadoPedido(id: number, estado: string, reservaId: number | null = null) {
+  await sql()`update pedidos set estado = ${estado}, reserva_id = coalesce(${reservaId}, reserva_id)
+    where id = ${id} or (estado = 'novo' and (casa, chegada, partida, hospedes, lower(trim(coalesce(nome, '')))) =
+      (select casa, chegada, partida, hospedes, lower(trim(coalesce(nome, ''))) from pedidos where id = ${id}))`;
 }
 
 // ---------------- Categoria "Tratado - Claude - Reserva" no Outlook ----------------

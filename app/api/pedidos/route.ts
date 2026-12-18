@@ -53,9 +53,22 @@ export async function POST(request: Request) {
     preco = orcamento((await tabelasPrecos())[casa], String(d.chegada), String(d.partida))?.total ?? null;
     const [{ n }] = await sql()`select count(*)::int as n from pedidos where criado_em > now() - interval '1 hour'`;
     if (n > 30) return new Response(null, { status: 429 });
-    await sql()`insert into pedidos (casa, chegada, partida, hospedes, nome, mensagem, via, preco, email, telefone)
-      values (${casa}, ${String(d.chegada)}, ${String(d.partida)}, ${hospedes}, ${nome || null},
-        ${mensagem || null}, ${VIAS[String(d.via)] ?? "email"}, ${preco}, ${email || null}, ${telefone || null})`;
+    // O mesmo pedido enviado outra vez (mesma casa, datas, hóspedes e nome, ainda por tratar):
+    // atualiza-se o que já existe em vez de criar uma cópia (pedido do Bruno, 18/12/2026:
+    // apareciam 4 pedidos iguais na gestão por cada vez que se carregava num botão).
+    const [repetido] = await sql()`update pedidos set criado_em = now(),
+        via = ${VIAS[String(d.via)] ?? "email"}, preco = ${preco},
+        mensagem = coalesce(${mensagem || null}, mensagem),
+        email = coalesce(${email || null}, email), telefone = coalesce(${telefone || null}, telefone)
+      where id = (select id from pedidos where estado = 'novo' and casa = ${casa}
+        and chegada = ${String(d.chegada)} and partida = ${String(d.partida)} and hospedes = ${hospedes}
+        and lower(trim(coalesce(nome, ''))) = ${nome.toLowerCase()}
+        order by criado_em desc limit 1)
+      returning id`;
+    if (!repetido)
+      await sql()`insert into pedidos (casa, chegada, partida, hospedes, nome, mensagem, via, preco, email, telefone)
+        values (${casa}, ${String(d.chegada)}, ${String(d.partida)}, ${hospedes}, ${nome || null},
+          ${mensagem || null}, ${VIAS[String(d.via)] ?? "email"}, ${preco}, ${email || null}, ${telefone || null})`;
     guardado = true;
   } catch (e) {
     console.error("[pedidos] não consegui guardar", e);
