@@ -111,6 +111,7 @@ create table if not exists outlook_eventos (
   assinatura text not null,
   dia date not null
 );
+alter table outlook_eventos add column if not exists agenda text;
 
 create table if not exists chaves_acesso (
   id text primary key,

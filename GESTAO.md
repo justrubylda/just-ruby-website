@@ -155,7 +155,7 @@ subscreve-o em Calendário → Adicionar calendário → Subscrever a partir da 
 
 Avisos no telemóvel (19/12/2026): o Outlook não avisa de calendários subscritos, por isso
 `app/gestao/lib/agendaOutlook.ts` escreve também as entradas (17:00) e as limpezas diretamente numa
-agenda própria do Outlook ("JUST RUBY · Entradas e limpezas"), pela ligação Graph da gestão
+agenda do Outlook por casa ("<casa> · Entradas e limpezas", cor própria; coluna `agenda`), pela ligação Graph da gestão
 (`Calendars.ReadWrite`, exige voltar a ligar o Outlook), com lembrete 1 dia antes. Tabela
 `outlook_eventos` guarda o id de cada evento para o atualizar ou apagar. Corre no cron diário, ao
 abrir Reservas (de 30 em 30 min no máximo) e no botão "Pôr já na agenda do Outlook".

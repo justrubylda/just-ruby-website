@@ -157,7 +157,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         <h2 className="font-display text-xl">Agenda do Outlook: entradas e limpezas</h2>
         <p className="mt-1 text-sm text-cinza">
           O site põe cada entrada (17:00) e cada limpeza (dia da saída, 11:00–16:00, com aviso quando entra alguém no
-          mesmo dia) na agenda “JUST RUBY · Entradas e limpezas” do Outlook just_ruby@outlook.pt, com{" "}
+          mesmo dia) numa agenda do Outlook just_ruby@outlook.pt para cada casa (“Kingdom of Stone · Entradas e limpezas”…, cada uma com a sua cor), com{" "}
           <b>aviso no telemóvel 1 dia antes</b>. Atualiza-se todos os dias, ao abrir Reservas e com o botão abaixo; reservas
           mudadas ou canceladas também mudam ou saem da agenda. Leva só o primeiro nome do hóspede, quantos são e a
           plataforma.
