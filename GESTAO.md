@@ -177,7 +177,7 @@ notas deste período".
 
 Vista Mês como na app do Airbnb: quadrados com o número do dia e o preço (dia passado ou ocupado
 sem reserva = riscado a cinzento) e cada reserva numa barra escura da meia chegada à meia saída,
-com "Nome e mais N pessoas" (uma vez por mês). Tocar na barra abre a reserva
+com o nome do hóspede e, por baixo, pessoas · noites · datas · plataforma (em cada linha onde a barra tem pelo menos dia e meio). Tocar na barra abre a reserva
 (/gestao/reservas/<id>). A bolinha no início da barra diz a plataforma: JR = site/direta,
 A = Airbnb, B = Booking, • = outra. Reservas sobrepostas ficam em faixas por baixo uma da outra.
 
