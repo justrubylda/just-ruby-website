@@ -157,6 +157,13 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
                     {dataPT(r.checkin)} → {dataPT(r.checkout)}
                   </span>{" "}
                   · <span className="whitespace-nowrap">{c.noites} {c.noites === 1 ? "noite" : "noites"}</span>
+                  {/* média bruta por noite: total c/ IVA ÷ noites (pedido do Bruno, 19/12/2026) */}
+                  {r.total != null && c.noites > 0 && (
+                    <>
+                      {" "}
+                      · <span className="whitespace-nowrap">{eur(r.total / c.noites)}/noite</span>
+                    </>
+                  )}
                 </div>
                 <div className="text-sm text-cinza">
                   {r.al || "sem casa"} · {r.plataforma || "sem plataforma"}
