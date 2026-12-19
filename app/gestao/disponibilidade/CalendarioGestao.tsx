@@ -398,16 +398,21 @@ export default function CalendarioGestao({
   // a reserva. A bolinha no início diz de que plataforma vem (site, Airbnb, Booking ou outra).
   const faixas = useMemo(() => {
     // Duas reservas na mesma noite (sobreposição) ficam em faixas diferentes, uma por baixo da outra.
+    // Os bloqueios entram na mesma conta (chave "r<id>" para reservas, "b<id>" para bloqueios).
     const fins: string[] = [];
-    const faixa = new Map<number, number>();
-    for (const r of [...reservas].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
+    const faixa = new Map<string, number>();
+    const itens = [
+      ...reservas.map((r) => ({ chave: `r${r.id}`, inicio: r.inicio, fim: r.fim })),
+      ...bloqueiosSite.map((b) => ({ chave: `b${b.id}`, inicio: b.inicio, fim: b.fim })),
+    ];
+    for (const r of itens.sort((a, b) => a.inicio.localeCompare(b.inicio))) {
       let f = fins.findIndex((fim) => fim <= r.inicio);
       if (f < 0) f = fins.length;
       fins[f] = r.fim;
-      faixa.set(r.id, f);
+      faixa.set(r.chave, f);
     }
     return faixa;
-  }, [reservas]);
+  }, [reservas, bloqueiosSite]);
 
   const PLATAFORMA: Record<Origem, { letra: string; cor: string; nome: string }> = {
     site: { letra: "JR", cor: "bg-ouro text-preto", nome: "Site (reserva direta)" },
@@ -492,7 +497,22 @@ export default function CalendarioGestao({
                 const nome = largura >= 1.5 || nomeEm.get(r.id) === s;
                 return { r, esq, dir, comecaAqui, acabaAqui, nome };
               });
-            const nFaixas = Math.max(1, ...barras.map((b) => (faixas.get(b.r.id) ?? 0) + 1));
+            // Bloqueios (feitos por mim no site, ou vindos do Airbnb/Booking) em barra clara às riscas,
+            // com a nota; ao tocar abre-se o painel para ver a nota toda ou desbloquear.
+            const barrasBloqueio = bloqueiosSite
+              .filter((b) => b.inicio <= ultimo && b.fim >= primeiro && b.fim >= inicioMes && b.inicio < fimMes)
+              .map((b) => {
+                const comecaAqui = b.inicio >= primeiro;
+                const acabaAqui = b.fim <= ultimo;
+                const esq: [number, number] = comecaAqui ? [coluna(b.inicio), 0.5] : [coluna(primeiro), 0];
+                const dir: [number, number] = acabaAqui ? [coluna(b.fim), 0.5] : [coluna(ultimo), 1];
+                return { b, esq, dir, comecaAqui, acabaAqui, texto: dir[0] + dir[1] - esq[0] - esq[1] >= 1 };
+              });
+            const nFaixas = Math.max(
+              1,
+              ...barras.map((b) => (faixas.get(`r${b.r.id}`) ?? 0) + 1),
+              ...barrasBloqueio.map((x) => (faixas.get(`b${x.b.id}`) ?? 0) + 1),
+            );
             return (
               <div key={s} className="relative">
                 <div className="grid grid-cols-7 gap-1.5">
@@ -528,16 +548,13 @@ export default function CalendarioGestao({
                           {d.sobreposto ? " ⚠" : ""}
                         </span>
                         {!comReserva && d.p != null && <span className="mt-auto text-[0.68rem] text-cinza sm:text-sm">{Math.round(d.p)} €</span>}
-                        {!comReserva && d.b && iso === d.b.inicio && (
-                          <span className="mt-auto w-full truncate text-[0.6rem] sm:text-xs">{d.b.motivo || "Bloqueado"}</span>
-                        )}
                       </button>
                     );
                   })}
                 </div>
                 {barras.map(({ r, esq, dir, comecaAqui, acabaAqui, nome }) => {
                   const plat = PLATAFORMA[origemPlataforma(r)];
-                  const f = faixas.get(r.id) ?? 0;
+                  const f = faixas.get(`r${r.id}`) ?? 0;
                   return (
                     <Link
                       key={r.id}
@@ -570,6 +587,43 @@ export default function CalendarioGestao({
                         </span>
                       )}
                     </Link>
+                  );
+                })}
+                {barrasBloqueio.map(({ b, esq, dir, comecaAqui, acabaAqui, texto }) => {
+                  const f = faixas.get(`b${b.id}`) ?? 0;
+                  const meu = !b.origem || b.origem === "site";
+                  const quem = meu ? "Bloqueado por mim" : b.origem === "booking" ? "Booking" : "Airbnb";
+                  return (
+                    <button
+                      key={`b${b.id}`}
+                      type="button"
+                      onClick={() => {
+                        setAviso("");
+                        setChegada("");
+                        setPartida("");
+                        fecharPaineis();
+                        setBloqueioAberto(b);
+                      }}
+                      title={`${quem} · ${dataPT(b.inicio)} → ${dataPT(b.fim)}${b.motivo ? ` · ${b.motivo}` : ""}`}
+                      style={{
+                        left: posicao(esq),
+                        right: `calc(100% - ${posicao(dir)})`,
+                        top: `${2 + f * 3}rem`,
+                        backgroundImage: "repeating-linear-gradient(135deg, rgba(0,0,0,0.06) 0 6px, transparent 6px 12px)",
+                      }}
+                      className={`absolute z-10 flex h-11 items-center gap-1.5 overflow-hidden border border-dashed border-black/40 bg-[#e9e6df] px-2 text-left text-preto transition-colors hover:border-preto ${
+                        comecaAqui ? "rounded-l-full pl-3" : ""
+                      } ${acabaAqui ? "rounded-r-full" : ""} ${b.fim <= hoje ? "opacity-70" : ""}`}
+                    >
+                      {texto && (
+                        <span className="min-w-0 leading-tight">
+                          <span className="block truncate text-[0.8rem] font-semibold sm:text-sm">🔒 {quem}</span>
+                          <span className={`block truncate text-[0.68rem] sm:text-xs ${b.motivo ? "" : "text-cinza"}`}>
+                            {b.motivo || (meu ? "sem nota" : "bloqueado lá")}
+                          </span>
+                        </span>
+                      )}
+                    </button>
                   );
                 })}
               </div>
@@ -811,7 +865,7 @@ export default function CalendarioGestao({
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm bg-[#1f4e79]" /> Booking
         </span>
-        <span>{vista === "mes" ? "Barra escura = reserva (bolinha: JR site, A Airbnb, B Booking) · toque na barra para abrir a reserva · ✎ = tem notas" : "Nome no dia = hóspede · ✎ = tem notas · clique para ver contactos e notas"}</span>
+        <span>{vista === "mes" ? "Barra escura = reserva (bolinha: JR site, A Airbnb, B Booking) · toque na barra para abrir a reserva · ✎ = tem notas · barra às riscas 🔒 = bloqueio, com a nota (toque para ver ou desbloquear)" : "Nome no dia = hóspede · ✎ = tem notas · clique para ver contactos e notas"}</span>
         {(chegada || partida) && (
           <button
             type="button"
