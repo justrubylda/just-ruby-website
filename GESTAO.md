@@ -32,22 +32,14 @@ dentro de outras páginas); limite de 8 tentativas/pedidos em 15 min por visitan
 (`limite-acesso.ts`) na entrada, na página da estadia, no código do cofre e no formulário de
 pedidos (`/api/pedidos`).
 
-## Menu (arrumado a 13/12/2026)
+## Início e menu (botões grandes, escolhido pelo Bruno a 19/12/2026)
 
-O menu de cima tem grupos; dentro de cada grupo, uma segunda linha mostra as páginas dele
-(lista em `app/gestao/componentes/menu.ts`, usada também nos atalhos do Painel):
-
-- **Painel**
-- **Reservas**: Reservas · Pedidos do site · Check-ins
-- **Calendário e preços**: Disponibilidade e preços · Bloqueios e calendários (`/gestao/calendario`) · Preços e épocas (`/gestao/precos`)
-- **Faturação**: Por faturar · Recebimentos
-- **Contas**: Despesas · Banco · Deslocações · Resumo do ano
-- **Importar / Exportar** (`/gestao/importar`, 15/12/2026): página única com todas as importações (extrato do
-  Millennium em PDF ou Excel, e-Fatura, Airbnb, Booking, mapas de deslocações) e os Excel do ano (reservas, despesas,
-  banco, deslocações). As páginas de cada área mantêm os seus botões.
-- **Site e definições**: Fotos · Visitas ao site · Dados das casas (`/gestao/alojamentos`) · Acesso
-
-Página nova da gestão: acrescentar uma linha em `menu.ts`, no grupo certo.
+O Início (/gestao) mostra uma ajuda "Primeira vez aqui?" e botões grandes por grupos (Dia a dia,
+Dinheiro, Casas e site, Outros), cada um com uma frase a dizer para que serve
+(`app/gestao/componentes/Botoes.tsx`). Por baixo: quem chega e sai hoje, próximas reservas e números
+do ano. Nas outras páginas há um botão "← Início" no topo e, por baixo, as páginas do mesmo grupo
+(lista em `app/gestao/componentes/menu.ts`, usada também em /gestao/menu "Todas as páginas").
+Página nova da gestão: acrescentar um botão em `Botoes.tsx` e uma linha em `menu.ts`.
 
 ## Primeira utilização
 
