@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { temSessao } from "@/app/gestao/lib/acesso";
+import { sincronizarAgendaOutlook } from "@/app/gestao/lib/agendaOutlook";
 import { lerEmailsOutlook, ligarOutlook, outlookConfigurado, urlLigarOutlook } from "@/app/gestao/lib/emailsReservas";
 
 // Ligar o site à caixa just_ruby@outlook.pt (Microsoft Graph, só leitura).
@@ -48,5 +49,12 @@ export async function GET(request: Request) {
     return voltar(request, `outlook=erro&motivo=${encodeURIComponent((e as Error).message)}`);
   }
   await lerEmailsOutlook();
+  // Entradas e limpezas logo na agenda do Outlook (com aviso 1 dia antes). Nunca impede a ligação.
+  const agenda = await sincronizarAgendaOutlook().catch(() => null);
+  if (agenda && !("erro" in agenda))
+    return Response.redirect(
+      new URL(`/gestao/calendario?agendaOutlook=${agenda.criados}-${agenda.mudados}-${agenda.apagados}#agenda`, enderecoRetorno(request)),
+      303,
+    );
   return voltar(request, "outlook=ligado");
 }
