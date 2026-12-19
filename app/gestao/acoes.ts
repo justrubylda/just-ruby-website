@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { exigirSessao } from "./lib/acesso";
 import { AL_DO_SLUG, apagarBloqueio, criarBloqueio, juntarCalendarioExterno, retirarCalendarioExterno } from "./lib/calendario";
@@ -44,6 +45,10 @@ async function abrirSessao(versao: string) {
     maxAge: DIAS_SESSAO * 86_400,
   });
 }
+
+
+/** Depois de responder: atualiza a agenda do Outlook (entradas e limpezas). Nunca falha. */
+const atualizarAgendaDepois = () => after(() => sincronizarAgendaOutlook().then(() => undefined, () => undefined));
 
 export async function entrar(_: string | null, form: FormData): Promise<string | null> {
   if (!(await palavraPasseDefinida())) return "Falta definir a palavra-passe na Vercel (variável GESTAO_PALAVRA_PASSE).";
@@ -249,6 +254,7 @@ export async function guardarReserva(_: EstadoReserva, f: FormData): Promise<Est
   // reserva preenchida a partir de um email do Airbnb: o email deixa de estar por tratar
   const emailId = num(f, "email_id");
   if (emailId && novoId) await marcarEmail(emailId, "usado", novoId);
+  atualizarAgendaDepois();
   revalidatePath("/gestao", "layout");
   revalidarDisponibilidade();
   const voltar = txt(f, "voltar");
@@ -259,6 +265,7 @@ export async function apagarReservaAcao(f: FormData) {
   await exigirSessao();
   const id = num(f, "id");
   if (id) await apagarReserva(id);
+  atualizarAgendaDepois();
   revalidatePath("/gestao", "layout");
   revalidarDisponibilidade();
   redirect("/gestao/reservas");
@@ -428,6 +435,7 @@ export async function sincronizarAgora(): Promise<Relatorio> {
   await exigirSessao();
   try {
     const r = await sincronizar();
+    atualizarAgendaDepois();
     revalidatePath("/gestao", "layout");
     if (r.calendarios === 0 && !r.erros.length)
       return {
