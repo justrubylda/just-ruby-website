@@ -143,32 +143,35 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
         <ul className="divide-y divide-black/5 overflow-hidden rounded-lg border border-black/5 bg-white shadow-sm">
           {lista.map(({ r, c, rb }) => (
             <li key={r.id}>
-              <Link href={`/gestao/reservas/${r.id}`} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 px-4 py-3 hover:bg-pedra/40">
-                <div className="min-w-0">
-                  <div className="truncate font-semibold">{r.hospede || "—"}</div>
-                  <div className="truncate text-xs text-cinza">
-                    {dataPT(r.checkin)} → {dataPT(r.checkout)} · {c.noites} noite(s) · {r.al || "sem AL"} · {r.plataforma}
+              {/* Telemóvel (pedido do Bruno, 19/12/2026): nada cortado — nome e valor em cima, datas e
+                  noites, casa e plataforma por baixo, estado e recebimento na última linha. */}
+              <Link href={`/gestao/reservas/${r.id}`} className="block space-y-1 px-4 py-3 hover:bg-pedra/40">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 break-words font-semibold">{r.hospede || "—"}</div>
+                  <div className="shrink-0 font-semibold tabular-nums">
+                    {c.faltaValor ? <span className="text-[#7a4b00]">falta valor</span> : eur(r.total)}
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-semibold tabular-nums">{c.faltaValor ? <span className="text-[#7a4b00]">falta valor</span> : eur(r.total)}</div>
-                  <div className="mt-0.5">
-                    <Etiqueta estado={c.estado} />
-                  </div>
-                  {rb && (
-                    <div className="mt-1 text-xs tabular-nums">
-                      {rb.falta < rb.esperado && (
-                        <span className="text-[#1f5f2b]">
-                          recebido {eur(rb.falta === 0 ? Math.max(rb.entrou, rb.esperado) : rb.entrou)}
-                          {rb.recebidoPor && rb.entrou === 0 ? ` (${rb.recebidoPor})` : ""}
-                        </span>
-                      )}
-                      {rb.falta > 0 && rb.falta < rb.esperado && <span className="text-cinza"> · </span>}
-                      {rb.falta > 0 && <span className="font-semibold text-[#8a2b1f]">por receber {eur(rb.falta)}</span>}
-                    </div>
+                <div className="text-sm text-cinza">
+                  <span className="whitespace-nowrap">
+                    {dataPT(r.checkin)} → {dataPT(r.checkout)}
+                  </span>{" "}
+                  · <span className="whitespace-nowrap">{c.noites} {c.noites === 1 ? "noite" : "noites"}</span>
+                </div>
+                <div className="text-sm text-cinza">
+                  {r.al || "sem casa"} · {r.plataforma || "sem plataforma"}
+                  {r.fatura && !/^sem fatura$/i.test(r.fatura) ? ` · Fatura ${r.fatura}` : ""}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs tabular-nums">
+                  <Etiqueta estado={c.estado} />
+                  {rb && rb.falta < rb.esperado && (
+                    <span className="text-[#1f5f2b]">
+                      recebido {eur(rb.falta === 0 ? Math.max(rb.entrou, rb.esperado) : rb.entrou)}
+                      {rb.recebidoPor && rb.entrou === 0 ? ` (${rb.recebidoPor})` : ""}
+                    </span>
                   )}
+                  {rb && rb.falta > 0 && <span className="font-semibold text-[#8a2b1f]">por receber {eur(rb.falta)}</span>}
                 </div>
-                {r.fatura && !/^sem fatura$/i.test(r.fatura) && <div className="col-span-2 text-xs text-cinza">Fatura {r.fatura}</div>}
               </Link>
             </li>
           ))}
