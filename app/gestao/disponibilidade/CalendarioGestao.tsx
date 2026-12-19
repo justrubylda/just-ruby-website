@@ -424,10 +424,17 @@ export default function CalendarioGestao({
         : !r.plataforma || /site|direta|direto|just ?ruby/i.test(r.plataforma)
           ? "site"
           : "outra";
-  const textoBarra = (r: ReservaCalendario) => {
-    const nome = (r.hospede ?? "").trim().split(/\s+/)[0] || "Hóspede";
-    const mais = (r.hospedes ?? 1) - 1;
-    return mais > 0 ? `${nome} e mais ${mais} pessoa${mais > 1 ? "s" : ""}` : nome;
+  /** Segunda linha da barra: pessoas, noites e plataforma. */
+  const dadosBarra = (r: ReservaCalendario) => {
+    const n = noitesEntre(r.inicio, r.fim);
+    return [
+      r.hospedes ? `${r.hospedes} pessoa${r.hospedes > 1 ? "s" : ""}` : "",
+      `${n} noite${n > 1 ? "s" : ""}`,
+      `${dataPT(r.inicio).slice(0, 5)}→${dataPT(r.fim).slice(0, 5)}`,
+      r.plataforma ?? "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   };
 
   /** Distância à esquerda de [coluna, fração] numa semana de 7 quadrados com 0,375rem entre eles. */
@@ -479,8 +486,10 @@ export default function CalendarioGestao({
                 // Posição = [coluna, fração da coluna] (contando com o espaço entre os quadrados).
                 const esq: [number, number] = comecaAqui ? [coluna(r.inicio), 0.5] : [coluna(primeiro), 0];
                 const dir: [number, number] = acabaAqui ? [coluna(r.fim), 0.5] : [coluna(ultimo), 1];
-                // O nome aparece uma vez por mês, na parte mais larga da barra (como no Airbnb).
-                const nome = nomeEm.get(r.id) === s;
+                // O nome e os dados aparecem em todas as linhas onde a barra tem espaço (pelo menos
+                // um dia e meio); se nenhuma tiver, na parte mais larga.
+                const largura = dir[0] + dir[1] - esq[0] - esq[1];
+                const nome = largura >= 1.5 || nomeEm.get(r.id) === s;
                 return { r, esq, dir, comecaAqui, acabaAqui, nome };
               });
             const nFaixas = Math.max(1, ...barras.map((b) => (faixas.get(b.r.id) ?? 0) + 1));
@@ -501,7 +510,7 @@ export default function CalendarioGestao({
                         onClick={() => clicar(iso)}
                         onMouseEnter={() => setSobre(iso)}
                         title={d.titulo}
-                        style={{ minHeight: `${5.5 + (nFaixas - 1) * 2}rem` }}
+                        style={{ minHeight: `${6.75 + (nFaixas - 1) * 3}rem` }}
                         className={`flex min-w-0 flex-col items-center rounded-xl border px-0.5 pt-1.5 pb-1 text-center leading-tight transition-colors ${
                           selecionado
                             ? "border-preto bg-ouro font-semibold text-preto"
@@ -537,11 +546,11 @@ export default function CalendarioGestao({
                       style={{
                         left: posicao(esq),
                         right: `calc(100% - ${posicao(dir)})`,
-                        top: `${2.1 + f * 2}rem`,
+                        top: `${2 + f * 3}rem`,
                       }}
-                      className={`absolute z-10 flex h-7 items-center gap-1.5 overflow-hidden bg-xisto pr-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-preto sm:h-8 sm:text-sm ${
+                      className={`absolute z-10 flex h-11 items-center gap-1.5 overflow-hidden bg-xisto pr-2 text-white shadow-sm transition-colors hover:bg-preto ${
                         comecaAqui ? "rounded-l-full pl-0.5" : "pl-2"
-                      } ${acabaAqui ? "rounded-r-full" : ""} ${r.fim <= hoje ? "opacity-50" : ""}`}
+                      } ${acabaAqui ? "rounded-r-full" : ""} ${r.fim <= hoje ? "opacity-70" : ""}`}
                     >
                       {comecaAqui && (
                         <span
@@ -552,9 +561,12 @@ export default function CalendarioGestao({
                         </span>
                       )}
                       {nome && (
-                        <span className="truncate">
-                          {textoBarra(r)}
-                          {r.notas ? " ✎" : ""}
+                        <span className="min-w-0 leading-tight">
+                          <span className="block truncate text-[0.8rem] font-semibold sm:text-sm">
+                            {(r.hospede ?? "").trim() || "Hóspede sem nome"}
+                            {r.notas ? " ✎" : ""}
+                          </span>
+                          <span className="block truncate text-[0.68rem] text-white/80 sm:text-xs">{dadosBarra(r)}</span>
                         </span>
                       )}
                     </Link>
