@@ -182,13 +182,20 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             <span className="text-cinza">Ainda não foi posta na agenda.</span>
           )}
         </p>
-        <form action={sincronizarAgendaAcao} className="mt-2">
-          <button className="rounded-md bg-[#1d1d1b] px-3 py-1.5 text-sm font-semibold text-white">Pôr já na agenda do Outlook</button>
-        </form>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          {(agendaOutlook.erro || !agendaOutlook.ultima) && (
+            <a href="/api/gestao/outlook" className="rounded-md bg-[#8a2b1f] px-3 py-1.5 text-sm font-semibold text-white">
+              Autorizar a agenda no Outlook
+            </a>
+          )}
+          <form action={sincronizarAgendaAcao}>
+            <button className="rounded-md bg-[#1d1d1b] px-3 py-1.5 text-sm font-semibold text-white">Pôr já na agenda do Outlook</button>
+          </form>
+        </div>
         <p className="mt-2 text-xs text-cinza">
           Para os avisos chegarem ao telemóvel: app Outlook com a conta just_ruby@outlook.pt e notificações de calendário
-          ligadas. Se aparecer “não tem acesso à agenda”, volte a ligar o Outlook em Nova reserva (pede a autorização da
-          agenda).
+          ligadas. Se aparecer “não tem acesso à agenda”, carregue em “Autorizar a agenda no Outlook”, entre com
+          just_ruby@outlook.pt e aceite: volta aqui com a agenda já posta.
         </p>
 
         <h3 className="mt-6 font-semibold">Alternativa: link para subscrever (sem avisos)</h3>
