@@ -26,6 +26,7 @@ import { COOKIE, DIAS_SESSAO, criarToken } from "./lib/sessao";
 import { acessoBloqueado, limparFalhasAcesso, registarFalhaAcesso } from "./lib/limite-acesso";
 import { sincronizar } from "./lib/sincronizar";
 import { trocarCodigoAgenda } from "./lib/agenda";
+import { sincronizarAgendaOutlook } from "./lib/agendaOutlook";
 import { marcarEmail, mudarEstadoPedido } from "./lib/emailsReservas";
 import { conciliar, conciliarRecibos, guardarDocs, guardarRecibos, lerRecibos, lerVendas } from "./lib/centralgest";
 
@@ -520,6 +521,14 @@ export async function retirarCalendarioAcao(f: FormData) {
   if (id) await retirarCalendarioExterno(id);
   revalidarDisponibilidade();
   redirect("/gestao/calendario?desligado=1#sincronizacao");
+}
+
+/** Põe já as entradas e limpezas na agenda do Outlook (com aviso 1 dia antes). */
+export async function sincronizarAgendaAcao() {
+  await exigirSessao();
+  const r = await sincronizarAgendaOutlook();
+  revalidatePath("/gestao/calendario");
+  redirect(`/gestao/calendario?agendaOutlook=${"erro" in r ? "erro" : `${r.criados}-${r.mudados}-${r.apagados}`}#agenda`);
 }
 
 /** Troca o link da agenda do Outlook (o antigo deixa de funcionar). */

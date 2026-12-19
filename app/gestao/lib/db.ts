@@ -104,6 +104,14 @@ create table if not exists config (
   valor text
 );
 
+-- eventos que o site pôs na agenda do Outlook (entradas e saídas), para os atualizar/apagar
+create table if not exists outlook_eventos (
+  chave text primary key,
+  event_id text not null,
+  assinatura text not null,
+  dia date not null
+);
+
 create table if not exists chaves_acesso (
   id text primary key,
   chave_publica text not null,

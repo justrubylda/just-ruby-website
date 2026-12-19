@@ -14,7 +14,7 @@ import { AL_DO_SLUG } from "./calendario";
 
 const CHAVE = "agenda_codigo";
 const HORA_SAIDA = "11:00"; // quando a casa não tem hora de saída definida em site.ts
-const HORA_FIM_LIMPEZA = "16:00";
+export const HORA_FIM_LIMPEZA = "16:00";
 const DIAS_PASSADOS = 60; // a agenda mostra também os últimos 2 meses
 
 export async function codigoAgenda() {
@@ -39,7 +39,7 @@ export async function codigoAgendaCerto(t: string | null) {
   return Boolean(certo) && iguaisSeguro(t, certo!);
 }
 
-type Linha = {
+export type Linha = {
   id: number;
   al: string;
   inicio: string;
@@ -55,21 +55,21 @@ const somarDias = (iso: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const hoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon" }).format(new Date());
-const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+export const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const noites = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
-const primeiroNome = (n: string | null) => (n ?? "").trim().split(/\s+/)[0] || "";
+export const primeiroNome = (n: string | null) => (n ?? "").trim().split(/\s+/)[0] || "";
 
 /** Nome da casa como aparece no site (Kingdom of Stone, O Nosso Cantinho…). */
-const nomeCasa = (al: string) => {
+export const nomeCasa = (al: string) => {
   const slug = Object.keys(AL_DO_SLUG).find((s) => AL_DO_SLUG[s] === al);
   return casas.find((c) => c.slug === slug)?.nome ?? al;
 };
-const horaSaida = (al: string) => {
+export const horaSaida = (al: string) => {
   const slug = Object.keys(AL_DO_SLUG).find((s) => AL_DO_SLUG[s] === al);
   return casas.find((c) => c.slug === slug)?.checkOut || HORA_SAIDA;
 };
 
-async function reservasDaAgenda(): Promise<Linha[]> {
+export async function reservasDaAgenda(): Promise<Linha[]> {
   await garantirTabelas();
   const desde = somarDias(hoje(), -DIAS_PASSADOS);
   return (await sql()`
