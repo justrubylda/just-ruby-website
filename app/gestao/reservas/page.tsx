@@ -1,3 +1,4 @@
+import { sincronizarAgendaSeAntiga } from "../lib/agendaOutlook";
 import { verificarMailtrap } from "@/app/gestao/lib/entradaEmail";
 import AtualizarSozinho from "../componentes/AtualizarSozinho";
 import Link from "next/link";
@@ -31,6 +32,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
   const qTexto = typeof sp.q === "string" ? sp.q : "";
   const q = qTexto.trim().toLowerCase();
   await verificarEmailSeAntigo(); // email just_ruby@outlook.pt: reservas novas do Airbnb
+  await sincronizarAgendaSeAntiga(); // entradas e limpezas na agenda do Outlook
   await verificarMailtrap(); // reservas reencaminhadas do Outlook para o Mailtrap
   const [todas, als, emails, pedidosNovos, movs] = await Promise.all([
     listarReservas(),

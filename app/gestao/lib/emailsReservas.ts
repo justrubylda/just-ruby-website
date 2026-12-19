@@ -138,6 +138,9 @@ const ESCOPOS = "offline_access openid Mail.ReadWrite MailboxSettings.ReadWrite"
 // ao ligar a conta; enquanto o Bruno não voltar a ligar, o pedido é posto direto na Caixa de
 // entrada com Mail.ReadWrite (ver enviarPedidoParaOutlook).
 const ESCOPO_ENVIAR = "Mail.Send";
+// Calendars.ReadWrite (19/12/2026): o site põe as entradas e saídas na agenda do Outlook, com
+// aviso no telemóvel (ver agendaOutlook.ts). Também só passa a valer depois de voltar a ligar.
+const ESCOPO_AGENDA = "Calendars.ReadWrite";
 export const CATEGORIA_TRATADO = "Tratado - Claude - Reserva";
 
 export const outlookConfigurado = () => Boolean(process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET);
@@ -148,7 +151,7 @@ export function urlLigarOutlook(estado: string, redirectUri: string) {
     response_type: "code",
     redirect_uri: redirectUri,
     response_mode: "query",
-    scope: `${ESCOPOS} ${ESCOPO_ENVIAR}`,
+    scope: `${ESCOPOS} ${ESCOPO_ENVIAR} ${ESCOPO_AGENDA}`,
     state: estado,
     login_hint: "just_ruby@outlook.pt",
     prompt: "select_account",
@@ -180,6 +183,14 @@ export async function ligarOutlook(codigo: string, redirectUri: string) {
   await garantirTabelas();
   await pedirToken({ grant_type: "authorization_code", code: codigo, redirect_uri: redirectUri });
   await gravarConfig("outlook_erro", "");
+}
+
+/** Token com acesso à agenda (falha se a conta foi ligada antes de 19/12/2026: é preciso voltar a ligar). */
+export async function tokenAgendaOutlook() {
+  await garantirTabelas();
+  const refresh = await lerConfig("outlook_refresh");
+  if (!outlookConfigurado() || !refresh) return null;
+  return pedirToken({ grant_type: "refresh_token", refresh_token: refresh }, `${ESCOPOS} ${ESCOPO_AGENDA}`);
 }
 
 export async function desligarOutlook() {

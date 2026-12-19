@@ -153,6 +153,13 @@ o n.º de hóspedes e a plataforma. Código próprio (chave `agenda_codigo`, cif
 calendários do Airbnb/Booking; o botão "Trocar o link" cria outro e invalida o antigo. O Outlook
 subscreve-o em Calendário → Adicionar calendário → Subscrever a partir da Web.
 
+Avisos no telemóvel (19/12/2026): o Outlook não avisa de calendários subscritos, por isso
+`app/gestao/lib/agendaOutlook.ts` escreve também as entradas (16:00) e as limpezas diretamente numa
+agenda própria do Outlook ("JUST RUBY · Entradas e limpezas"), pela ligação Graph da gestão
+(`Calendars.ReadWrite`, exige voltar a ligar o Outlook), com lembrete 1 dia antes. Tabela
+`outlook_eventos` guarda o id de cada evento para o atualizar ou apagar. Corre no cron diário, ao
+abrir Reservas (de 30 em 30 min no máximo) e no botão "Pôr já na agenda do Outlook".
+
 ### Sincronização nos dois sentidos (secção "Sincronização" em /gestao/calendario)
 
 - **Apps → site:** o site lê os links iCal das variáveis `ICAL_<CASA>` da Vercel (Airbnb e

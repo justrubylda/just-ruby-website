@@ -21,7 +21,8 @@ import { SemBaseDados, Titulo, cartao } from "../componentes/ui";
 import CalendarioCasa, { LEGENDA } from "./CalendarioCasa";
 import FormBloqueio from "./FormBloqueio";
 import FormCalendarioExterno from "./FormCalendarioExterno";
-import { retirarCalendarioAcao, trocarAgendaAcao } from "../acoes";
+import { retirarCalendarioAcao, sincronizarAgendaAcao, trocarAgendaAcao } from "../acoes";
+import { estadoAgendaOutlook } from "../lib/agendaOutlook";
 import { codigoAgenda } from "../lib/agenda";
 
 const quando = (iso: string) =>
@@ -40,11 +41,12 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   } catch (e) {
     console.error("[calendario] passagem automática falhou", e);
   }
-  const [bloqueios, codigo, leituras, codigoDaAgenda] = await Promise.all([
+  const [bloqueios, codigo, leituras, codigoDaAgenda, agendaOutlook] = await Promise.all([
     listarBloqueios(),
     codigoCalendario(),
     leiturasDoCalendario().catch(() => []),
     codigoAgenda(),
+    estadoAgendaOutlook(),
   ]);
   const linkAgenda = `${site.url}/api/agenda?t=${codigoDaAgenda}`;
   const casas = Object.entries(AL_DO_SLUG);
@@ -152,12 +154,48 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
       </section>
 
       <section id="agenda" className={cartao}>
-        <h2 className="font-display text-xl">Agenda do Outlook: estadias e limpezas</h2>
+        <h2 className="font-display text-xl">Agenda do Outlook: entradas e limpezas</h2>
         <p className="mt-1 text-sm text-cinza">
-          Todas as casas numa só agenda: cada estadia (dia inteiro, da entrada à saída) e cada limpeza (no dia da saída,
-          das 11:00 às 16:00, com aviso quando entra alguém no mesmo dia). Leva só o primeiro nome do hóspede, quantos são
-          e a plataforma. Atualiza-se sozinha: o Outlook vai buscá-la de tempos a tempos (algumas horas). Link privado:
-          não o partilhe.
+          O site põe cada entrada (16:00) e cada limpeza (dia da saída, 11:00–16:00, com aviso quando entra alguém no
+          mesmo dia) na agenda “JUST RUBY · Entradas e limpezas” do Outlook just_ruby@outlook.pt, com{" "}
+          <b>aviso no telemóvel 1 dia antes</b>. Atualiza-se todos os dias, ao abrir Reservas e com o botão abaixo; reservas
+          mudadas ou canceladas também mudam ou saem da agenda. Leva só o primeiro nome do hóspede, quantos são e a
+          plataforma.
+        </p>
+        {sp.agendaOutlook === "erro" && (
+          <p className="mt-2 text-sm text-[#8a2b1f]">Não consegui pôr na agenda: {agendaOutlook.erro}</p>
+        )}
+        {sp.agendaOutlook && sp.agendaOutlook !== "erro" && (
+          <p className="mt-2 text-sm text-[#1f5f2b]">
+            {(() => {
+              const [c, m, a] = sp.agendaOutlook.split("-");
+              return `Agenda atualizada: ${c} novos, ${m} mudados, ${a} apagados.`;
+            })()}
+          </p>
+        )}
+        <p className="mt-2 text-sm">
+          {agendaOutlook.erro ? (
+            <span className="text-[#8a2b1f]">✗ {agendaOutlook.erro}</span>
+          ) : agendaOutlook.ultima ? (
+            <span className="text-[#1f5f2b]">✓ Agenda atualizada pela última vez a {quando(agendaOutlook.ultima)}</span>
+          ) : (
+            <span className="text-cinza">Ainda não foi posta na agenda.</span>
+          )}
+        </p>
+        <form action={sincronizarAgendaAcao} className="mt-2">
+          <button className="rounded-md bg-[#1d1d1b] px-3 py-1.5 text-sm font-semibold text-white">Pôr já na agenda do Outlook</button>
+        </form>
+        <p className="mt-2 text-xs text-cinza">
+          Para os avisos chegarem ao telemóvel: app Outlook com a conta just_ruby@outlook.pt e notificações de calendário
+          ligadas. Se aparecer “não tem acesso à agenda”, volte a ligar o Outlook em Nova reserva (pede a autorização da
+          agenda).
+        </p>
+
+        <h3 className="mt-6 font-semibold">Alternativa: link para subscrever (sem avisos)</h3>
+        <p className="mt-1 text-sm text-cinza">
+          Estadias (dia inteiro) e limpezas de todas as casas, para outra agenda (Google, iPhone…). O Outlook não dá avisos
+          de calendários subscritos; se usar a agenda acima, não subscreva este link no mesmo Outlook (ficava em duplicado).
+          Link privado: não o partilhe.
         </p>
         {sp.agenda === "nova" && (
           <p className="mt-2 text-sm text-[#1f5f2b]">Link novo criado. O antigo deixou de funcionar: subscreva de novo no Outlook.</p>
