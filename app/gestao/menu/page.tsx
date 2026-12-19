@@ -3,13 +3,13 @@ import { sair } from "../acoes";
 import { exigirSessao } from "../lib/acesso";
 import { MENU } from "../componentes/menu";
 
-// "Menu" como na app do Airbnb: todas as páginas da gestão numa lista, por grupos.
+// Todas as páginas da gestão numa lista, por grupos, com o que faz cada uma.
 
 export default async function Menu() {
   await exigirSessao();
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="mb-5 font-display text-3xl">Menu</h1>
+      <h1 className="mb-5 font-display text-3xl">Todas as páginas</h1>
       <div className="space-y-6">
         {MENU.map((g) => (
           <section key={g.id}>

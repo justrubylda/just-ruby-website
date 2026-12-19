@@ -44,11 +44,11 @@ export default function Hoje({ reservas, hoje }: { reservas: Reserva[]; hoje: st
   const hojeN = chegam.length + saem.length + estao.length;
   return (
     <section className="space-y-4">
-      <h1 className="text-center font-display text-3xl">
+      <h2 className="font-display text-2xl">
         {hojeN === 0 ? "Hoje não há hóspedes" : hojeN === 1 ? "Tem 1 reserva hoje" : `Tem ${hojeN} reservas hoje`}
-      </h1>
+      </h2>
       {hojeN > 0 && (
-        <div className="flex flex-wrap justify-center gap-3">
+        <div className="flex flex-wrap gap-3">
           {chegam.map((r) => <Cartao key={`c${r.id}`} r={r} etiqueta="Chega hoje" />)}
           {saem.map((r) => <Cartao key={`s${r.id}`} r={r} etiqueta="Sai hoje" />)}
           {estao.map((r) => <Cartao key={`e${r.id}`} r={r} etiqueta={r.checkout === amanha ? "Sai amanhã" : "Está na casa"} />)}

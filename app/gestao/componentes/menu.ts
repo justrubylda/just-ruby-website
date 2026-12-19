@@ -1,5 +1,5 @@
 // Menu da área de gestão: grupos (linha de cima) e páginas de cada grupo (linha de baixo).
-// Usado pelo menu (Nav) e pelos atalhos do Painel.
+// Usado pela linha de páginas de cada grupo (SubNav) e pela página "Todas as páginas".
 
 export type PaginaMenu = { href: string; label: string; descricao: string };
 export type GrupoMenu = { id: string; label: string; paginas: PaginaMenu[] };
@@ -7,8 +7,8 @@ export type GrupoMenu = { id: string; label: string; paginas: PaginaMenu[] };
 export const MENU: GrupoMenu[] = [
   {
     id: "painel",
-    label: "Hoje",
-    paginas: [{ href: "/gestao", label: "Hoje e números do ano", descricao: "Quem chega e sai hoje, próximas reservas e números do ano." }],
+    label: "Início",
+    paginas: [{ href: "/gestao", label: "Início (botões, hoje e números do ano)", descricao: "Quem chega e sai hoje, próximas reservas e números do ano." }],
   },
   {
     id: "calendario",
@@ -69,9 +69,6 @@ export const MENU: GrupoMenu[] = [
     paginas: [{ href: "/gestao/conta", label: "Acesso", descricao: "Impressão digital e palavra-passe." }],
   },
 ];
-
-/** Separadores no cabeçalho (como no Airbnb). As Definições ficam só no Menu. */
-export const SEPARADORES = MENU.filter((g) => g.id !== "definicoes");
 
 export function paginaAtiva(href: string, caminho: string) {
   return href === "/gestao" ? caminho === "/gestao" : caminho === href || caminho.startsWith(href + "/");

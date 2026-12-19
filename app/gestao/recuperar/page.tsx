@@ -24,7 +24,7 @@ export default async function Recuperar() {
         <>
           <p className="mt-1 text-sm text-cinza">
             Ainda não ativou a impressão digital. Use a palavra-passe que está guardada na Vercel (GESTAO_PALAVRA_PASSE) e
-            escolha uma nova. Depois, em Menu → Acesso, ative a impressão digital no telemóvel.
+            escolha uma nova. Depois, em Início → Acesso, ative a impressão digital no telemóvel.
           </p>
           <FormVercel />
         </>

@@ -12,6 +12,7 @@ import BotaoSincronizar from "./componentes/BotaoSincronizar";
 import { SelectAuto } from "./componentes/Filtros";
 import { SemBaseDados, cartao } from "./componentes/ui";
 import Hoje from "./componentes/Hoje";
+import Botoes from "./componentes/Botoes";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,11 @@ function Tabela({ cab, linhas, total }: { cab: string[]; linhas: (string | numbe
   );
 }
 
+function saudacao() {
+  const h = Number(new Date().toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Europe/Lisbon" }));
+  return h < 6 || h >= 20 ? "Boa noite!" : h < 13 ? "Bom dia!" : "Boa tarde!";
+}
+
 const porNoite = (l: Linha) => (l.noites ? eur(l.total / l.noites) : "—");
 
 export default async function Painel({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -111,6 +117,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   return (
     <div className="min-w-0 space-y-6">
       <AtualizarSozinho />
+      <h1 className="font-display text-3xl">{saudacao()}</h1>
       {porRegistar > 0 && (
         <Link
           href="/gestao/reservas/nova"
@@ -124,12 +131,15 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
           Ative a entrada com impressão digital no telemóvel (serve também para repor a palavra-passe se se esquecer
           dela):{" "}
           <Link href="/gestao/conta" className="font-semibold underline">
-            Menu → Acesso
+            Início → Acesso
           </Link>
           .
         </p>
       )}
-      <Hoje reservas={todas} hoje={hoje} />
+      <Botoes porRegistar={porRegistar} porFaturar={R.porFaturar.length} />
+      <div className="border-t border-black/10 pt-6">
+        <Hoje reservas={todas} hoje={hoje} />
+      </div>
       <h2 className="border-t border-black/10 pt-6 font-display text-2xl">Números do ano</h2>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-[24rem]">
