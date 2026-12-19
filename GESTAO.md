@@ -179,7 +179,9 @@ Vista Mês como na app do Airbnb: quadrados com o número do dia e o preço (dia
 sem reserva = riscado a cinzento) e cada reserva numa barra escura da meia chegada à meia saída,
 com o nome do hóspede e, por baixo, pessoas · noites · datas · plataforma (em cada linha onde a barra tem pelo menos dia e meio). Tocar na barra abre a reserva
 (/gestao/reservas/<id>). A bolinha no início da barra diz a plataforma: JR = site/direta,
-A = Airbnb, B = Booking, • = outra. Reservas sobrepostas ficam em faixas por baixo uma da outra.
+A = Airbnb, B = Booking, • = outra. Bloqueios aparecem numa barra clara às riscas com 🔒 "Bloqueado por mim" (ou Airbnb/Booking, se
+vieram de lá) e a nota por baixo; tocar abre o painel com a nota e o botão Desbloquear. Reservas e
+bloqueios sobrepostos ficam em faixas por baixo uma da outra.
 
 Contactos: colunas `telefone` e `email` da reserva (formulário da reserva; preenchidas pelos
 emails do Airbnb e pela importação do Booking); se estiverem vazias, usa-se o check-in online
