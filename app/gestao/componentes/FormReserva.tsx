@@ -245,6 +245,11 @@ export default function FormReserva({
           set={set}
           inputMode="decimal"
           placeholder={r.total != null ? ((r.total ?? 0) - (r.comissao ?? 0)).toFixed(2).replace(".", ",") : ""}
+          // ao tocar na caixa vazia, o valor sugerido passa a ser o valor da caixa, para se poder
+          // editar (pedido do Bruno, 19/12/2026)
+          onFocus={(e) => {
+            if (!v.recebido && e.currentTarget.placeholder) set("recebido", e.currentTarget.placeholder);
+          }}
           dica="Vazio = total − comissão"
         />
         <Campo nome="limpeza" texto="Limpeza (€)" v={v} set={set} inputMode="decimal" />
