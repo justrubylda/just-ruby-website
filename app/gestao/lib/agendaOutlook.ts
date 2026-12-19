@@ -16,8 +16,8 @@ import { HORA_FIM_LIMPEZA, dm, horaSaida, nomeCasa, primeiroNome, reservasDaAgen
 
 const GRAPH = "https://graph.microsoft.com/v1.0/me";
 const NOME_AGENDA = "JUST RUBY · Entradas e limpezas";
-const HORA_ENTRADA = "16:00";
-const HORA_FIM_ENTRADA = "17:00";
+const HORA_ENTRADA = "17:00"; // check-in (Bruno, 19/12/2026)
+const HORA_FIM_ENTRADA = "18:00";
 const AVISO_MINUTOS = 24 * 60; // 1 dia antes
 
 type Desejado = { chave: string; dia: string; corpo: Record<string, unknown> };
