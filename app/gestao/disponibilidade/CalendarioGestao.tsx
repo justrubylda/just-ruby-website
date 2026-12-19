@@ -439,7 +439,23 @@ export default function CalendarioGestao({
     const semanas = Array.from({ length: celulas.length / 7 }, (_, k) => celulas.slice(k * 7, k * 7 + 7));
     const inicioMes = `${ano}-${String(mes + 1).padStart(2, "0")}-01`;
     const fimMes = somarMeses(inicioMes, 1);
-    const jaComNome = new Set<number>();
+    // Em que semana do mês vai o nome de cada reserva: a da parte mais larga da barra.
+    const nomeEm = new Map<number, number>();
+    const maisLarga = new Map<number, number>();
+    semanas.forEach((semana, s) => {
+      const dias = semana.filter((x): x is string => Boolean(x));
+      const primeiro = dias[0];
+      const ultimo = dias[dias.length - 1];
+      for (const r of reservas) {
+        if (!(r.inicio <= ultimo && r.fim >= primeiro && r.fim >= inicioMes && r.inicio < fimMes)) continue;
+        const ini = r.inicio >= primeiro ? semana.indexOf(r.inicio) + 0.5 : semana.indexOf(primeiro);
+        const fim = r.fim <= ultimo ? semana.indexOf(r.fim) + 0.5 : semana.indexOf(ultimo) + 1;
+        if (fim - ini > (maisLarga.get(r.id) ?? 0)) {
+          maisLarga.set(r.id, fim - ini);
+          nomeEm.set(r.id, s);
+        }
+      }
+    });
     return (
       <div>
         <div className="grid grid-cols-7 text-center text-sm">
@@ -463,14 +479,8 @@ export default function CalendarioGestao({
                 // Posição = [coluna, fração da coluna] (contando com o espaço entre os quadrados).
                 const esq: [number, number] = comecaAqui ? [coluna(r.inicio), 0.5] : [coluna(primeiro), 0];
                 const dir: [number, number] = acabaAqui ? [coluna(r.fim), 0.5] : [coluna(ultimo), 1];
-                const largura = dir[0] + dir[1] - esq[0] - esq[1];
-                // O nome aparece uma vez por mês, na primeira parte larga o suficiente
-                // (ou na última, se nenhuma for larga).
-                let nome = false;
-                if (!jaComNome.has(r.id) && (largura >= 1.5 || acabaAqui || r.fim >= fimMes)) {
-                  nome = true;
-                  jaComNome.add(r.id);
-                }
+                // O nome aparece uma vez por mês, na parte mais larga da barra (como no Airbnb).
+                const nome = nomeEm.get(r.id) === s;
                 return { r, esq, dir, comecaAqui, acabaAqui, nome };
               });
             const nFaixas = Math.max(1, ...barras.map((b) => (faixas.get(b.r.id) ?? 0) + 1));
