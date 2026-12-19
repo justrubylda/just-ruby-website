@@ -175,6 +175,12 @@ hóspede (✎ = tem notas); ao clicar abre hóspede, pessoas, plataforma, códig
 WhatsApp, email) e notas, com ligação para a reserva. Por baixo, a lista "Hóspedes, contactos e
 notas deste período".
 
+Vista Mês como na app do Airbnb: quadrados com o número do dia e o preço (dia passado ou ocupado
+sem reserva = riscado a cinzento) e cada reserva numa barra escura da meia chegada à meia saída,
+com "Nome e mais N pessoas" (uma vez por mês). Tocar na barra abre a reserva
+(/gestao/reservas/<id>). A bolinha no início da barra diz a plataforma: JR = site/direta,
+A = Airbnb, B = Booking, • = outra. Reservas sobrepostas ficam em faixas por baixo uma da outra.
+
 Contactos: colunas `telefone` e `email` da reserva (formulário da reserva; preenchidas pelos
 emails do Airbnb e pela importação do Booking); se estiverem vazias, usa-se o check-in online
 (`checkins`) e, por fim, o telefone/email escrito na morada (reservas antigas).

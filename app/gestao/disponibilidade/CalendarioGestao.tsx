@@ -391,6 +391,173 @@ export default function CalendarioGestao({
     </div>
   );
 
+  // ---------- vista Mês como na app do Airbnb ----------
+  // Dias em quadrados (número em cima, preço em baixo; dia ocupado sem reserva = riscado a
+  // cinzento) e cada reserva numa barra escura que começa a meio do dia de chegada e acaba a
+  // meio do dia de saída, com o nome do hóspede e "e mais N pessoas". Ao tocar na barra abre-se
+  // a reserva. A bolinha no início diz de que plataforma vem (site, Airbnb, Booking ou outra).
+  const faixas = useMemo(() => {
+    // Duas reservas na mesma noite (sobreposição) ficam em faixas diferentes, uma por baixo da outra.
+    const fins: string[] = [];
+    const faixa = new Map<number, number>();
+    for (const r of [...reservas].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
+      let f = fins.findIndex((fim) => fim <= r.inicio);
+      if (f < 0) f = fins.length;
+      fins[f] = r.fim;
+      faixa.set(r.id, f);
+    }
+    return faixa;
+  }, [reservas]);
+
+  const PLATAFORMA: Record<Origem, { letra: string; cor: string; nome: string }> = {
+    site: { letra: "JR", cor: "bg-ouro text-preto", nome: "Site (reserva direta)" },
+    "airbnb-reserva": { letra: "A", cor: "bg-[#e0565b] text-white", nome: "Airbnb" },
+    "airbnb-bloqueio": { letra: "A", cor: "bg-[#e0565b] text-white", nome: "Airbnb" },
+    booking: { letra: "B", cor: "bg-[#1f4e79] text-white", nome: "Booking" },
+    outra: { letra: "•", cor: "bg-[#6b4fa0] text-white", nome: "Outra app" },
+  };
+  const origemPlataforma = (r: ReservaCalendario): Origem =>
+    /airbnb/i.test(r.plataforma ?? "")
+      ? "airbnb-reserva"
+      : /booking/i.test(r.plataforma ?? "")
+        ? "booking"
+        : !r.plataforma || /site|direta|direto|just ?ruby/i.test(r.plataforma)
+          ? "site"
+          : "outra";
+  const textoBarra = (r: ReservaCalendario) => {
+    const nome = (r.hospede ?? "").trim().split(/\s+/)[0] || "Hóspede";
+    const mais = (r.hospedes ?? 1) - 1;
+    return mais > 0 ? `${nome} e mais ${mais} pessoa${mais > 1 ? "s" : ""}` : nome;
+  };
+
+  /** Distância à esquerda de [coluna, fração] numa semana de 7 quadrados com 0,375rem entre eles. */
+  const posicao = ([c, f]: [number, number]) => `calc((100% - 2.25rem) * ${(c + f) / 7} + ${c * 0.375}rem)`;
+
+  const desenharMesAirbnb = (ano: number, mes: number) => {
+    const celulas = celulasDoMes(ano, mes);
+    while (celulas.length % 7) celulas.push(null);
+    const semanas = Array.from({ length: celulas.length / 7 }, (_, k) => celulas.slice(k * 7, k * 7 + 7));
+    const inicioMes = `${ano}-${String(mes + 1).padStart(2, "0")}-01`;
+    const fimMes = somarMeses(inicioMes, 1);
+    const jaComNome = new Set<number>();
+    return (
+      <div>
+        <div className="grid grid-cols-7 text-center text-sm">
+          {DIAS_CURTOS.map((d) => (
+            <span key={d} className="pb-2 font-semibold text-cinza">
+              {d}
+            </span>
+          ))}
+        </div>
+        <div className="space-y-1.5">
+          {semanas.map((semana, s) => {
+            const dias = semana.filter((x): x is string => Boolean(x));
+            const primeiro = dias[0];
+            const ultimo = dias[dias.length - 1];
+            const coluna = (iso: string) => semana.indexOf(iso);
+            const barras = reservas
+              .filter((r) => r.inicio <= ultimo && r.fim >= primeiro && r.fim >= inicioMes && r.inicio < fimMes)
+              .map((r) => {
+                const comecaAqui = r.inicio >= primeiro;
+                const acabaAqui = r.fim <= ultimo;
+                // Posição = [coluna, fração da coluna] (contando com o espaço entre os quadrados).
+                const esq: [number, number] = comecaAqui ? [coluna(r.inicio), 0.5] : [coluna(primeiro), 0];
+                const dir: [number, number] = acabaAqui ? [coluna(r.fim), 0.5] : [coluna(ultimo), 1];
+                const largura = dir[0] + dir[1] - esq[0] - esq[1];
+                // O nome aparece uma vez por mês, na primeira parte larga o suficiente
+                // (ou na última, se nenhuma for larga).
+                let nome = false;
+                if (!jaComNome.has(r.id) && (largura >= 1.5 || acabaAqui || r.fim >= fimMes)) {
+                  nome = true;
+                  jaComNome.add(r.id);
+                }
+                return { r, esq, dir, comecaAqui, acabaAqui, nome };
+              });
+            const nFaixas = Math.max(1, ...barras.map((b) => (faixas.get(b.r.id) ?? 0) + 1));
+            return (
+              <div key={s} className="relative">
+                <div className="grid grid-cols-7 gap-1.5">
+                  {semana.map((iso, i) => {
+                    if (!iso) return <span key={i} />;
+                    const d = infoDoDia(iso);
+                    const comReserva = Boolean(d.h);
+                    const riscado = !comReserva && (d.passado || Boolean(d.o));
+                    const selecionado = iso === chegada || iso === partida;
+                    return (
+                      <button
+                        key={iso}
+                        type="button"
+                        disabled={d.desativado}
+                        onClick={() => clicar(iso)}
+                        onMouseEnter={() => setSobre(iso)}
+                        title={d.titulo}
+                        style={{ minHeight: `${5.5 + (nFaixas - 1) * 2}rem` }}
+                        className={`flex min-w-0 flex-col items-center rounded-xl border px-0.5 pt-1.5 pb-1 text-center leading-tight transition-colors ${
+                          selecionado
+                            ? "border-preto bg-ouro font-semibold text-preto"
+                            : noIntervalo(iso)
+                              ? "border-ouro/40 bg-ouro/25"
+                              : riscado
+                                ? `border-transparent ${d.b && !d.passado ? "bg-[#ecebe8] cursor-pointer" : "bg-[#f1f0ee]"} text-black/45`
+                                : comReserva
+                                  ? `border-black/10 bg-white ${d.passado ? "text-black/40" : ""}`
+                                  : "border-black/10 bg-white hover:border-preto"
+                        } ${iso === hoje ? "ring-2 ring-[#e0115f]" : d.sobreposto ? "ring-2 ring-[#8a2b1f]" : ""}`}
+                      >
+                        <span className={`text-sm font-semibold sm:text-base ${riscado ? "line-through decoration-1" : ""}`}>
+                          {Number(iso.slice(8))}
+                          {d.sobreposto ? " ⚠" : ""}
+                        </span>
+                        {!comReserva && d.p != null && <span className="mt-auto text-[0.68rem] text-cinza sm:text-sm">{Math.round(d.p)} €</span>}
+                        {!comReserva && d.b && iso === d.b.inicio && (
+                          <span className="mt-auto w-full truncate text-[0.6rem] sm:text-xs">{d.b.motivo || "Bloqueado"}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {barras.map(({ r, esq, dir, comecaAqui, acabaAqui, nome }) => {
+                  const plat = PLATAFORMA[origemPlataforma(r)];
+                  const f = faixas.get(r.id) ?? 0;
+                  return (
+                    <Link
+                      key={r.id}
+                      href={`/gestao/reservas/${r.id}`}
+                      title={`${r.hospede || "Hóspede"} · ${dataPT(r.inicio)} → ${dataPT(r.fim)} · ${plat.nome}${r.plataforma && plat.nome !== r.plataforma ? ` (${r.plataforma})` : ""} · abrir a reserva`}
+                      style={{
+                        left: posicao(esq),
+                        right: `calc(100% - ${posicao(dir)})`,
+                        top: `${2.1 + f * 2}rem`,
+                      }}
+                      className={`absolute z-10 flex h-7 items-center gap-1.5 overflow-hidden bg-xisto pr-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-preto sm:h-8 sm:text-sm ${
+                        comecaAqui ? "rounded-l-full pl-0.5" : "pl-2"
+                      } ${acabaAqui ? "rounded-r-full" : ""} ${r.fim <= hoje ? "opacity-50" : ""}`}
+                    >
+                      {comecaAqui && (
+                        <span
+                          aria-label={plat.nome}
+                          className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[0.6rem] font-bold ring-2 ring-white sm:h-7 sm:w-7 sm:text-xs ${plat.cor}`}
+                        >
+                          {plat.letra}
+                        </span>
+                      )}
+                      {nome && (
+                        <span className="truncate">
+                          {textoBarra(r)}
+                          {r.notas ? " ✎" : ""}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   // Contactos com ligação para telefonar, WhatsApp e email.
   const contactos = (r: ReservaCalendario, pequeno = false) =>
     r.telefone || r.email ? (
@@ -604,7 +771,7 @@ export default function CalendarioGestao({
         {vista === "ano" && (
           <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">{meses.map((m) => desenharMes(m.ano, m.mes, false))}</div>
         )}
-        {vista === "mes" && desenharMes(meses[0].ano, meses[0].mes, true)}
+        {vista === "mes" && desenharMesAirbnb(meses[0].ano, meses[0].mes)}
         {vista === "semana" && desenharSemana()}
         {vista === "dia" && desenharDia()}
       </div>
@@ -622,7 +789,7 @@ export default function CalendarioGestao({
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-3 w-3 rounded-sm bg-[#1f4e79]" /> Booking
         </span>
-        <span>Nome no dia = hóspede · ✎ = tem notas · clique para ver contactos e notas</span>
+        <span>{vista === "mes" ? "Barra escura = reserva (bolinha: JR site, A Airbnb, B Booking) · toque na barra para abrir a reserva · ✎ = tem notas" : "Nome no dia = hóspede · ✎ = tem notas · clique para ver contactos e notas"}</span>
         {(chegada || partida) && (
           <button
             type="button"
