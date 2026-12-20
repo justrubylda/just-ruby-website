@@ -21,7 +21,7 @@ Mapa dos ficheiros: `README.md` (site) e `GESTAO.md` (área /gestao). Ler esses 
 2. **Nunca `push --force`.** Há vários agentes a trabalhar no mesmo repositório: antes de publicar, ir buscar `origin/main` e `origin/pre-visualizacao` e pôr o trabalho por cima (merge ou rebase, sem forçar).
 3. **Correr `npm run build` antes de publicar.** Se falhar, não se publica.
 4. Commits em português, claros e pequenos.
-5. **Exceção:** uma tarefa agendada do Claude atualiza `app/zona.ts` e `app/destinos.ts` (agenda e atrações) às segundas e publica direto no `main`. Quem mexer nesses dois ficheiros deve ir buscar o `main` primeiro, para não haver conflitos.
+5. **Exceção:** uma tarefa agendada do Claude atualiza `app/zona.ts` e `app/destinos.ts` (agenda e atrações) aos domingos e publica direto no `main`. Quem mexer nesses dois ficheiros deve ir buscar o `main` primeiro, para não haver conflitos.
 
 ## Regras que não se quebram
 - **Os nomes das casas não mudam** no site (Kingdom of Stone, O Nosso Cantinho). Mudam-se só títulos e descrições para o Google, quando o Bruno pedir.
