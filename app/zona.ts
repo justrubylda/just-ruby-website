@@ -7,7 +7,7 @@
 import type { Pagina } from "./i18n";
 
 // Data da última revisão das festas e da agenda (AAAA-MM-DD). Atualizar sempre que se revê.
-export const agendaRevistaEm = "2026-12-07";
+export const agendaRevistaEm = "2026-12-20";
 
 type Texto = { pt: string; en: string; es: string; fr: string };
 
