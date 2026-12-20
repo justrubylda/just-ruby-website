@@ -209,7 +209,7 @@ emails do Airbnb e pela importação do Booking); se estiverem vazias, usa-se o 
 
 ## Wi-Fi do guia do hóspede
 
-Em /gestao/alojamentos (campos "Rede Wi-Fi" e "Palavra-passe Wi-Fi"). O guia lê-os da base de dados.
+Em /gestao/alojamentos (campos "Rede Wi-Fi" e "Palavra-passe Wi-Fi"). Aparecem só nas páginas com link secreto (/estadia/<código> e /chegada/<código>); o guia /guia/<casa> não mostra o Wi-Fi, porque esse link não é secreto.
 
 ## Página da estadia e check-in online (/estadia/<código>, /gestao/checkins)
 - Cada reserva do Kingdom of Stone e d'O Nosso Cantinho tem um **link secreto** só dela

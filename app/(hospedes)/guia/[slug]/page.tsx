@@ -4,14 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import CodigoCofre from "@/app/components/guia/CodigoCofre";
 import ComCodigo from "@/app/components/guia/ComCodigo";
-import Copiar from "@/app/components/guia/Copiar";
 import { LinguaProvider, SeletorLingua } from "@/app/components/guia/Lingua";
 import T, { l } from "@/app/components/guia/T";
 import { anfitrioes, getGuia, guias } from "@/app/guias";
-import { wifiDaCasa } from "@/app/gestao/lib/calendario";
 import { getCasa, site } from "@/app/site";
 
-// O Wi-Fi vem da base de dados (/gestao/alojamentos); a página atualiza-se quando se grava.
+// O Wi-Fi não aparece aqui (este link não é secreto): está só na página da estadia
+// (/estadia/<código>) e na da chegada (/chegada/<código>), que só o hóspede com reserva recebe.
 // Sem dynamicParams = false: com ele, a página dava 404 depois de uma revalidação.
 export const revalidate = 3600;
 
@@ -95,8 +94,6 @@ const S = {
     "Por ley portuguesa debemos comunicar a las autoridades los datos de los huéspedes extranjeros (también de la Unión Europea y niños). Para huéspedes portugueses basta el nombre. Rellénenlo antes de llegar y envíennos el mensaje al final. Lleva unos 3 minutos.",
     "La loi portugaise nous oblige à communiquer aux autorités les informations des voyageurs étrangers (y compris de l’Union européenne et les enfants). Pour les voyageurs portugais, le nom suffit. Remplissez-le avant d’arriver et envoyez-nous le message à la fin. Cela prend environ 3 minutes.",
   ),
-  rede: l("Rede", "Network", "Red", "Réseau"),
-  senha: l("Palavra-passe", "Password", "Contraseña", "Mot de passe"),
   checkout: l("Check-out", "Check-out", "Check-out", "Départ"),
   saidaTexto: l(
     "Uma lista rápida para o dia da saída:",
@@ -165,7 +162,6 @@ export default async function GuiaPage({
   const casa = getCasa(slug);
   if (!guia || !casa) notFound();
 
-  const wifi = await wifiDaCasa(slug);
   const outra = guias.find((g) => g.slug !== slug);
   const outraCasa = outra && getCasa(outra.slug);
   const wa = (texto: string) =>
@@ -174,7 +170,6 @@ export default async function GuiaPage({
   const secoes = [
     { id: "chegada", t: S.chegada },
     { id: "entrar", t: S.entrar },
-    ...(wifi ? [{ id: "wifi", t: l("Wi-Fi", "Wi-Fi", "Wi-Fi", "Wi-Fi") }] : []),
     { id: "casa", t: S.casa },
     { id: "regras", t: S.regras },
     { id: "saida", t: S.saida },
@@ -383,38 +378,6 @@ export default async function GuiaPage({
               </div>
             </ComCodigo>
           </section>
-
-          {/* Wi-Fi */}
-          {wifi && (
-            <section id="wifi" aria-labelledby="t-wifi">
-              <h2 id="t-wifi" className="text-3xl md:text-4xl">
-                Wi-Fi
-              </h2>
-              <dl className="mt-6 grid gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-pedra p-5">
-                  <div>
-                    <dt className="text-sm text-cinza">
-                      <T t={S.rede} />
-                    </dt>
-                    <dd className="text-xl font-semibold">{wifi.rede}</dd>
-                  </div>
-                </div>
-                {wifi.senha && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 bg-pedra p-5">
-                    <div>
-                      <dt className="text-sm text-cinza">
-                        <T t={S.senha} />
-                      </dt>
-                      <dd className="font-mono text-xl font-semibold">
-                        {wifi.senha}
-                      </dd>
-                    </div>
-                    <Copiar valor={wifi.senha} />
-                  </div>
-                )}
-              </dl>
-            </section>
-          )}
 
           {/* A casa */}
           <section id="casa" aria-labelledby="t-casa">
