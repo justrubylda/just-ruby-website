@@ -64,7 +64,7 @@ Os textos estão em `app/guias.ts`: horas, caminho, regras, lista de saída, etc
 Para mostrar a hora de check-out, preencha `checkOut`.
 
 **Wi-Fi:** escreve-se em `justruby.pt/gestao` → Alojamentos (rede e palavra-passe de cada casa).
-Fica na base de dados: nem no código público nem na Vercel. Sem rede preenchida, a secção do Wi-Fi não aparece.
+Fica na base de dados: nem no código público nem na Vercel. Aparece só na página da estadia e na da chegada (links secretos de cada reserva), nunca neste guia.
 
 ## Acesso à gestão (impressão digital e palavra-passe)
 

@@ -8,7 +8,7 @@
 //  Quem abrir esse link vê o código; quem abrir o link sem # não vê.
 //
 //  Wi-Fi: escreve-se em justruby.pt/gestao → Alojamentos (fica na base de dados,
-//  nunca aqui nem na Vercel).
+//  nunca aqui nem na Vercel). Só aparece nas páginas /estadia e /chegada, não neste guia.
 //
 //  Textos em 4 línguas: pt, en, es, fr. Campos vazios ficam escondidos.
 // =====================================================================
