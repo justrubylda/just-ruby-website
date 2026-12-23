@@ -196,13 +196,40 @@ function somar(l: Linha, r: Reserva, c: Calculo) {
   l.liquido += r.total == null && r.recebido == null ? 0 : c.liquido;
 }
 
+/**
+ * Só contam nos totais da empresa as reservas com fatura emitida no CentralGest (pedido do Bruno,
+ * 23/12/2026). As outras nunca entram nas contas da contabilidade organizada: mostram-se à parte,
+ * só para noção. "Por faturar" = ainda vai ter fatura; "Direto" = nunca é faturada.
+ */
+export type GrupoNaoFaturado = "Por faturar" | "Direto";
+export const contaNaEmpresa = (c: Pick<Calculo, "estado">) => c.estado === "Faturado";
+export function grupoNaoFaturado(c: Pick<Calculo, "estado">): GrupoNaoFaturado | null {
+  if (c.estado === "Por faturar" || c.estado === "Futura") return "Por faturar";
+  return c.estado === "Sem fatura" ? "Direto" : null;
+}
+
+export type NaoFaturadas = Record<GrupoNaoFaturado, Linha>;
+
+/** Soma, à parte, as reservas que não contam nos totais (canceladas de fora). */
+export function somarNaoFaturadas(lista: { r: Reserva; c: Calculo }[]): NaoFaturadas {
+  const fora: NaoFaturadas = { "Por faturar": vazia(), Direto: vazia() };
+  for (const { r, c } of lista) {
+    const g = grupoNaoFaturado(c);
+    if (g) somar(fora[g], r, c);
+  }
+  return fora;
+}
+
 export type Resumo = {
+  /** Totais só com as reservas faturadas (geral, meses, plataformas, alojamentos e anos). */
   geral: Linha;
   meses: Linha[];
   plataformas: { nome: string; l: Linha }[];
-  alojamentos: { nome: string; l: Linha }[];
+  /** `noitesTodas`: noites ocupadas, com ou sem fatura (para a taxa de ocupação). */
+  alojamentos: { nome: string; l: Linha; noitesTodas: number }[];
   anos: { ano: number; l: Linha }[];
   porFaturar: { r: Reserva; c: Calculo }[];
+  naoFaturadas: NaoFaturadas;
 };
 
 export function resumir(todas: Reserva[], ano: number, al: string, nomesAL: string[]): Resumo {
@@ -215,30 +242,39 @@ export function resumir(todas: Reserva[], ano: number, al: string, nomesAL: stri
   const als = new Map<string, Linha>(nomesAL.map((n) => [n, vazia()]));
   const anosMap = new Map<number, Linha>();
   const porFaturar: { r: Reserva; c: Calculo }[] = [];
+  const fora: { r: Reserva; c: Calculo }[] = [];
+  const noitesTodas = new Map<string, number>();
   for (const { r, c } of comCalc) {
     if (c.ano == null) continue;
-    if (doAL(r)) {
+    const conta = contaNaEmpresa(c);
+    if (conta && doAL(r)) {
       if (!anosMap.has(c.ano)) anosMap.set(c.ano, vazia());
       somar(anosMap.get(c.ano)!, r, c);
     }
     if (c.ano !== ano) continue;
     const nomeAL = r.al || "(sem alojamento)";
     if (!als.has(nomeAL)) als.set(nomeAL, vazia());
-    somar(als.get(nomeAL)!, r, c);
+    noitesTodas.set(nomeAL, (noitesTodas.get(nomeAL) ?? 0) + c.noites);
+    if (conta) somar(als.get(nomeAL)!, r, c);
     if (!doAL(r)) continue;
+    if (c.estado === "Por faturar") porFaturar.push({ r, c });
+    if (!conta) {
+      fora.push({ r, c });
+      continue;
+    }
     somar(geral, r, c);
     somar(meses[(c.mes ?? 1) - 1], r, c);
     const p = r.plataforma || "N/D";
     if (!plat.has(p)) plat.set(p, vazia());
     somar(plat.get(p)!, r, c);
-    if (c.estado === "Por faturar") porFaturar.push({ r, c });
   }
   return {
     geral,
     meses,
     plataformas: [...plat].map(([nome, l]) => ({ nome, l })),
-    alojamentos: [...als].map(([nome, l]) => ({ nome, l })),
+    alojamentos: [...als].map(([nome, l]) => ({ nome, l, noitesTodas: noitesTodas.get(nome) ?? 0 })),
     anos: [...anosMap].sort((a, b) => a[0] - b[0]).map(([ano, l]) => ({ ano, l })),
     porFaturar,
+    naoFaturadas: somarNaoFaturadas(fora),
   };
 }

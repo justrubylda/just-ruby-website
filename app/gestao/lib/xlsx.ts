@@ -2,7 +2,7 @@ import "server-only";
 import { deflateRawSync } from "node:zlib";
 
 // Escreve um ficheiro Excel (.xlsx) simples sem bibliotecas externas:
-// uma folha, cabeçalho a negrito e fixo, filtros, larguras de coluna,
+// uma folha (ou mais, com as mesmas colunas), cabeçalho a negrito e fixo, filtros, larguras de coluna,
 // datas e euros com formato português e uma linha de totais.
 
 export type TipoColuna = "texto" | "numero" | "euro" | "data" | "percentagem";
@@ -114,7 +114,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;
 
-export function criarXlsx(nomeFolha: string, colunas: Coluna[], linhas: Valor[][]): Buffer {
+function folha(colunas: Coluna[], linhas: Valor[][]): string {
   const ultimaCol = letra(colunas.length - 1);
   const n = linhas.length;
   const rows: string[] = [];
@@ -149,15 +149,25 @@ export function criarXlsx(nomeFolha: string, colunas: Coluna[], linhas: Valor[][
   const cols = colunas
     .map((c, j) => `<col min="${j + 1}" max="${j + 1}" width="${c.largura ?? 12}" customWidth="1"/>`)
     .join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
 <cols>${cols}</cols>
 <sheetData>${rows.join("")}</sheetData>
 <autoFilter ref="A1:${ultimaCol}${Math.max(1, n + 1)}"/>
 </worksheet>`;
+}
 
-  const nome = esc(nomeFolha.slice(0, 31));
+/** `outras`: folhas extra com as mesmas colunas, cada uma com o seu total. */
+export function criarXlsx(
+  nomeFolha: string,
+  colunas: Coluna[],
+  linhas: Valor[][],
+  outras: { nome: string; linhas: Valor[][] }[] = []
+): Buffer {
+  const ultimaCol = letra(colunas.length - 1);
+  const folhas = [{ nome: nomeFolha, linhas }, ...outras].map((f) => ({ nome: esc(f.nome.slice(0, 31)), linhas: f.linhas }));
+  const cada = (fn: (f: (typeof folhas)[number], i: number) => string) => folhas.map(fn).join("");
   return zip([
     {
       nome: "[Content_Types].xml",
@@ -166,7 +176,7 @@ export function criarXlsx(nomeFolha: string, colunas: Coluna[], linhas: Valor[][
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+${cada((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`)}
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`,
     },
@@ -181,19 +191,19 @@ export function criarXlsx(nomeFolha: string, colunas: Coluna[], linhas: Valor[][
       nome: "xl/workbook.xml",
       dados: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="${nome}" sheetId="1" r:id="rId1"/></sheets>
-<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${nome.replace(/'/g, "''")}'!$A$1:$${ultimaCol}$${Math.max(1, n + 1)}</definedName></definedNames>
+<sheets>${cada((f, i) => `<sheet name="${f.nome}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)}</sheets>
+<definedNames>${cada((f, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">'${f.nome.replace(/'/g, "''")}'!$A$1:$${ultimaCol}$${Math.max(1, f.linhas.length + 1)}</definedName>`)}</definedNames>
 </workbook>`,
     },
     {
       nome: "xl/_rels/workbook.xml.rels",
       dados: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+${cada((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`)}
+<Relationship Id="rId${folhas.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`,
     },
-    { nome: "xl/worksheets/sheet1.xml", dados: sheet },
+    ...folhas.map((f, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, dados: folha(colunas, f.linhas) })),
     { nome: "xl/styles.xml", dados: STYLES },
   ]);
 }

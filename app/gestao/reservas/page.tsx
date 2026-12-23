@@ -3,7 +3,7 @@ import { verificarMailtrap } from "@/app/gestao/lib/entradaEmail";
 import AtualizarSozinho from "../componentes/AtualizarSozinho";
 import Link from "next/link";
 import { exigirSessao } from "../lib/acesso";
-import { PLATAFORMAS, calcular, dataPT, eur, hojeISO, type Estado } from "../lib/calculos";
+import { PLATAFORMAS, calcular, contaNaEmpresa, dataPT, eur, hojeISO, somarNaoFaturadas, type Estado } from "../lib/calculos";
 import { temBaseDados } from "../lib/db";
 import { listarMovimentos } from "../lib/contas";
 import { entradasPorReserva, inicioExtrato, recebimentoDe } from "../lib/porReceber";
@@ -65,7 +65,15 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
       return true;
     })
     .reverse(); // mais recentes primeiro
-  const soma = lista.reduce((s, x) => s + (x.r.total ?? 0), 0);
+  // o total conta só as faturadas no CentralGest; as outras ficam à parte (pedido do Bruno, 23/12/2026)
+  const faturado = lista.filter((x) => contaNaEmpresa(x.c)).reduce((s, x) => s + (x.r.total ?? 0), 0);
+  const fora = somarNaoFaturadas(lista);
+  const sub = [
+    `${lista.length} reserva(s)`,
+    `faturado ${eur(faturado)} c/ IVA`,
+    ...(fora["Por faturar"].reservas ? [`por faturar ${eur(fora["Por faturar"].total)}`] : []),
+    ...(fora.Direto.reservas ? [`Direto, sem fatura ${eur(fora.Direto.total)}`] : []),
+  ].join(" · ");
   // por receber (base: extrato do banco), com os filtros escolhidos
   const faltam = lista.filter((x) => x.rb && x.rb.falta > 0);
   const jaDevia = faltam.filter((x) => (x.r.checkin ?? "") <= hoje);
@@ -88,7 +96,7 @@ export default async function Reservas({ searchParams }: { searchParams: Promise
     <div>
       <AtualizarSozinho />
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <Titulo sub={`${lista.length} reserva(s) · ${eur(soma)} c/ IVA`}>Reservas</Titulo>
+        <Titulo sub={sub}>Reservas</Titulo>
         <div className="flex gap-2">
           <a href={exportar} className={botaoSec} title="Descarrega as reservas desta lista (com os filtros escolhidos)">
             Descarregar Excel
