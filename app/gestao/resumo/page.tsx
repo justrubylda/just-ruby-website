@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { exigirSessao } from "../lib/acesso";
-import { MESES, calcular, eur, hojeISO } from "../lib/calculos";
+import { MESES, calcular, contaNaEmpresa, eur, hojeISO, somarNaoFaturadas } from "../lib/calculos";
 import { CLASSES_RECEITA, dedutivel } from "../lib/contas-comum";
 import { listarDespesas, listarMovimentos } from "../lib/contas";
 import { temBaseDados } from "../lib/db";
 import { listarReservas } from "../lib/reservas";
 import { SelectAuto } from "../componentes/Filtros";
+import NaoFaturadas from "../componentes/NaoFaturadas";
 import { SemBaseDados, Titulo, botaoSec, cartao } from "../componentes/ui";
 
 function Kpi({ rotulo, valor, destaque = false }: { rotulo: string; valor: string; destaque?: boolean }) {
@@ -43,9 +44,11 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
   // Lucro estimado: receita líquida das estadias (como no painel — depois de comissões, IVA e
   // limpeza) menos despesas, sem o IVA dedutível nem a compra de equipamento (investimento, não
   // despesa do ano). É uma aproximação para dar noção da evolução; não substitui as contas do
-  // Dr. Paulo.
+  // Dr. Paulo. Só entram as reservas com fatura no CentralGest; as outras mostram-se à parte.
   const anoNum = Number(ano);
-  const reservasAno = reservas.filter((r) => !r.cancelada).map((r) => calcular(r, hoje)).filter((c) => c.ano === anoNum);
+  const todasAno = reservas.map((r) => ({ r, c: calcular(r, hoje) })).filter(({ r, c }) => !r.cancelada && c.ano === anoNum);
+  const reservasAno = todasAno.map(({ c }) => c).filter(contaNaEmpresa);
+  const naoFaturadas = somarNaoFaturadas(todasAno);
   const custoDespesas = (ds: typeof despAno) =>
     soma(
       ds.filter((d) => d.categoria !== "Compra de viatura"),
@@ -142,7 +145,7 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-display text-xl">Lucro (estimado)</h2>
           <p className="max-w-md text-xs text-cinza">
-            Receita líquida das estadias (depois de comissões, IVA e taxa de limpeza) menos despesas, sem o IVA
+            Receita líquida das estadias faturadas no CentralGest (depois de comissões, IVA e taxa de limpeza) menos despesas, sem o IVA
             dedutível nem a compra de equipamento (ex.: a viatura). Só para teres noção durante o ano — quem fecha as
             contas é o Dr. Paulo.
           </p>
@@ -181,6 +184,8 @@ export default async function Resumo({ searchParams }: { searchParams: Promise<R
           </tfoot>
         </table>
       </section>
+
+      <NaoFaturadas dados={naoFaturadas} ano={ano} />
 
       <section className={`${cartao} overflow-x-auto`}>
         <h2 className="font-display text-xl">Por mês</h2>

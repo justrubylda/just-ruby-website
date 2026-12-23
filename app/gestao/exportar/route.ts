@@ -1,5 +1,5 @@
 import { temSessao } from "../lib/acesso";
-import { calcular, descricaoFatura, hojeISO } from "../lib/calculos";
+import { calcular, contaNaEmpresa, descricaoFatura, hojeISO } from "../lib/calculos";
 import { temBaseDados } from "../lib/db";
 import { listarAlojamentos, listarReservas } from "../lib/reservas";
 import { criarXlsx, type Coluna, type Valor } from "../lib/xlsx";
@@ -47,7 +47,9 @@ export async function GET(request: Request) {
     { titulo: "Notas", tipo: "texto", largura: 40 },
   ];
 
+  // No Excel, as não faturadas no CentralGest vão numa folha à parte, para o total ser só o faturado.
   const linhas: Valor[][] = [];
+  const naoFaturadas: Valor[][] = [];
   for (const r of todas) {
     const c = calcular(r, hoje);
     if (ano.length && !ano.includes(r.checkin?.slice(0, 4) ?? "")) continue;
@@ -56,7 +58,7 @@ export async function GET(request: Request) {
     if (plataforma.length && !plataforma.includes(r.plataforma ?? "")) continue;
     if (q && ![r.hospede, r.nif, r.fatura, r.cod_reserva, r.notas, r.morada].join(" ").toLowerCase().includes(q)) continue;
     const temValor = r.total != null || r.recebido != null;
-    linhas.push([
+    (formato === "csv" || contaNaEmpresa(c) ? linhas : naoFaturadas).push([
       r.checkin, r.checkout, c.noites, r.al, r.plataforma, r.hospede, r.nif, r.morada, r.cod_reserva,
       r.total, r.comissao, temValor ? c.recebido : null, r.limpeza, r.taxa_iva, r.total == null ? null : c.base,
       r.total == null ? null : c.iva, temValor ? c.liquido : null, r.fatura, r.recibo, c.estado, descricaoFatura(r, als), r.notas,
@@ -79,7 +81,7 @@ export async function GET(request: Request) {
     return new Response("﻿" + csv, { headers: cabecalhos("text/csv; charset=utf-8", "csv") });
   }
 
-  const buf = criarXlsx("Reservas", colunas, linhas);
+  const buf = criarXlsx("Faturadas", colunas, linhas, naoFaturadas.length ? [{ nome: "Não faturadas (só noção)", linhas: naoFaturadas }] : []);
   return new Response(new Uint8Array(buf), {
     headers: cabecalhos("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "xlsx"),
   });

@@ -268,6 +268,16 @@ ligação "📎 Ver fatura/recibo" para abrir ou apagar. Guardado nos campos `fa
 despesas). Serve-se sempre por `/api/gestao/ficheiro` (exige sessão), nunca pela URL direta
 do Blob.
 
+## Só conta o que está faturado (pedido do Bruno, 23/12/2026)
+
+Os totais da empresa (Números do ano no Início, Lucro estimado no Resumo, total da lista de Reservas
+e o Excel das reservas) contam **só as reservas com fatura emitida no CentralGest** (estado
+"Faturado"). As não faturadas nunca entram nos cálculos da contabilidade organizada: aparecem à
+parte, no quadro "Não faturadas (só para noção)", em dois grupos: **Ainda por faturar** (à espera do
+check-out ou da fatura) e **Direto** (nunca faturadas). No Excel vão numa folha separada, com o seu
+próprio total. A ocupação das casas conta todas as noites. Regra em `calculos.ts`
+(`contaNaEmpresa`, `somarNaoFaturadas`); usar sempre estas funções em totais novos.
+
 ## Despesas, banco e resumo
 
 - **/gestao/despesas** — faturas de fornecedores: data, fornecedor, NIFs, nº, casa, categoria, total, IVA,

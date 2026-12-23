@@ -13,6 +13,7 @@ import { SelectAuto } from "./componentes/Filtros";
 import { SemBaseDados, cartao } from "./componentes/ui";
 import Hoje from "./componentes/Hoje";
 import Botoes from "./componentes/Botoes";
+import NaoFaturadas from "./componentes/NaoFaturadas";
 
 export const dynamic = "force-dynamic";
 
@@ -96,7 +97,7 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
   const nomesAL = als.map((a) => a.nome);
   const R = resumir(todas, ano, al, nomesAL);
   const g = R.geral;
-  const anosDisp = [...new Set([...R.anos.map((a) => a.ano), Number(hoje.slice(0, 4)), Number(hoje.slice(0, 4)) + 1])].sort((a, b) => b - a);
+  const anosDisp = [...new Set([...todas.filter((r) => !r.cancelada && r.checkin).map((r) => Number(r.checkin!.slice(0, 4))), Number(hoje.slice(0, 4)), Number(hoje.slice(0, 4)) + 1])].sort((a, b) => b - a);
   const maxMes = Math.max(1, ...R.meses.map((m) => m.total));
   const valorPorFaturar = R.porFaturar.reduce((s, x) => s + (x.r.total ?? 0), 0);
   const diasAno = (Date.UTC(ano + 1, 0, 1) - Date.UTC(ano, 0, 1)) / 86_400_000;
@@ -140,7 +141,10 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
       <div className="border-t border-black/10 pt-6">
         <Hoje reservas={todas} hoje={hoje} />
       </div>
-      <h2 className="border-t border-black/10 pt-6 font-display text-2xl">Números do ano</h2>
+      <div className="border-t border-black/10 pt-6">
+        <h2 className="font-display text-2xl">Números do ano</h2>
+        <p className="mt-1 text-xs text-cinza">Só reservas com fatura emitida no CentralGest, pelo ano da entrada. As outras estão à parte, mais abaixo.</p>
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form className="grid w-full grid-cols-2 gap-3 sm:w-auto sm:min-w-[24rem]">
           <SelectAuto name="ano" rotulo="Ano" value={String(ano)} opcoes={anosDisp.map((a) => ({ valor: String(a), texto: String(a) }))} />
@@ -168,12 +172,14 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
         <Kpi rotulo="Comissões" valor={eur(g.comissao, 0)} />
         <Kpi rotulo="IVA" valor={eur(g.iva, 0)} />
         <Kpi rotulo="Líquido empresa" valor={eur(g.liquido, 0)} destaque />
-        <Kpi rotulo="Reservas" valor={inteiro(g.reservas)} />
-        <Kpi rotulo="Noites" valor={inteiro(g.noites)} />
+        <Kpi rotulo="Reservas faturadas" valor={inteiro(g.reservas)} />
+        <Kpi rotulo="Noites faturadas" valor={inteiro(g.noites)} />
         <Kpi rotulo="€ por noite (média)" valor={porNoite(g)} />
         <Kpi rotulo="Por faturar" valor={`${R.porFaturar.length} · ${eur(valorPorFaturar, 0)}`} />
         <Kpi rotulo="Sem valor (vindas do calendário)" valor={inteiro(semValor)} />
       </div>
+
+      <NaoFaturadas dados={R.naoFaturadas} ano={ano} al={al} />
 
       {R.porFaturar.length > 0 && (
         <section className={cartao}>
@@ -244,11 +250,11 @@ export default async function Painel({ searchParams }: { searchParams: Promise<R
             <Tabela
               cab={["Alojamento", "Reservas", "Noites", "Ocupação", "Total c/ IVA", "Líquido", "€/noite"]}
               linhas={R.alojamentos
-                .filter((a) => a.l.reservas > 0)
-                .map((a) => [a.nome, a.l.reservas, a.l.noites, pct(a.l.noites / diasAno), eur(a.l.total), eur(a.l.liquido), porNoite(a.l)])}
+                .filter((a) => a.l.reservas > 0 || a.noitesTodas > 0)
+                .map((a) => [a.nome, a.l.reservas, a.l.noites, pct(a.noitesTodas / diasAno), eur(a.l.total), eur(a.l.liquido), porNoite(a.l)])}
             />
           </div>
-          <p className="mt-2 text-xs text-cinza">Ocupação = noites vendidas ÷ dias do ano.</p>
+          <p className="mt-2 text-xs text-cinza">Ocupação = todas as noites ocupadas (com ou sem fatura) ÷ dias do ano.</p>
         </section>
       </div>
 
